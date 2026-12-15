@@ -14,6 +14,10 @@ LOG_FILE="${BASE_DIR}/ssaid_bootguard.log"
 
 [ -f "${MODDIR}/disable" ] && exit 0
 
+if [ -f "${MODDIR}/common/stealth.sh" ]; then
+    sh "${MODDIR}/common/stealth.sh" apply >/dev/null 2>&1 &
+fi
+
 mkdir -p "$STATE_DIR" 2>/dev/null
 chmod 700 "$STATE_DIR" 2>/dev/null
 

@@ -65,15 +65,19 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
     'hardware',
     'board',
     'soc_model',
+    'soc_platform',
     'name',
     'marketname',
     'fingerprint',
+    'vendor_fingerprint',
     'build_id',
     'display_id',
     'incremental',
     'security_patch',
+    'serial',
     'characteristics',
     'android_version',
+    'drm_security_level',
   ] as const
 
   for (const key of strKeys) {
@@ -83,6 +87,8 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
 
   const sdkInt = asOptionalNumericSetting(source.sdk_int)
   if (sdkInt !== undefined) normalized.sdk_int = sdkInt
+  const firstApi = asOptionalInteger(source.first_api_level)
+  if (firstApi !== undefined && firstApi > 0) normalized.first_api_level = firstApi
 
   const dpi = asOptionalInteger(source.dpi)
   if (dpi !== undefined && dpi >= 120 && dpi <= 640) normalized.dpi = dpi
@@ -188,6 +194,18 @@ export function sanitizeConfigForSave(input: Config): Config {
   }
   if (typeof input.debug === 'boolean') {
     sanitized.debug = input.debug
+  }
+  if (typeof input.stealth_boot_state === 'boolean') {
+    sanitized.stealth_boot_state = input.stealth_boot_state
+  }
+  if (typeof input.stealth_selinux === 'boolean') {
+    sanitized.stealth_selinux = input.stealth_selinux
+  }
+  if (typeof input.stealth_adb_usb === 'boolean') {
+    sanitized.stealth_adb_usb = input.stealth_adb_usb
+  }
+  if (typeof input.stealth_anti_emulator === 'boolean') {
+    sanitized.stealth_anti_emulator = input.stealth_anti_emulator
   }
 
   const globalCfg = sanitizeGlobalConfig(input.global)

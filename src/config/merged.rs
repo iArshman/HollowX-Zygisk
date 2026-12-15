@@ -5,6 +5,7 @@
 //! 合并后的应用配置：模板/直配合并 + 指纹补全。
 
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use super::{
     fields::{NumberSetting, fill_profile_default, has_profile_value, valid_dpi},
@@ -39,14 +40,19 @@ struct Profile<'a> {
     hardware: &'a Option<String>,
     board: &'a Option<String>,
     soc_model: &'a Option<String>,
+    soc_platform: &'a Option<String>,
     fingerprint: &'a Option<String>,
+    vendor_fingerprint: &'a Option<String>,
     build_id: &'a Option<String>,
     display_id: &'a Option<String>,
     incremental: &'a Option<String>,
     security_patch: &'a Option<String>,
+    serial: &'a Option<String>,
     characteristics: &'a Option<String>,
     android_version: &'a Option<String>,
     sdk_int: Option<NumberSetting>,
+    first_api_level: Option<u32>,
+    drm_security_level: &'a Option<String>,
     dpi: Option<u32>,
     custom_props: &'a Option<HashMap<String, String>>,
     force_denylist_unmount: Option<bool>,
@@ -73,14 +79,19 @@ macro_rules! impl_profile_source {
                     hardware,
                     board,
                     soc_model,
+                    soc_platform,
                     fingerprint,
+                    vendor_fingerprint,
                     build_id,
                     display_id,
                     incremental,
                     security_patch,
+                    serial,
                     characteristics,
                     android_version,
                     sdk_int,
+                    first_api_level,
+                    drm_security_level,
                     dpi,
                     custom_props,
                     force_denylist_unmount,
@@ -98,14 +109,19 @@ macro_rules! impl_profile_source {
                     hardware,
                     board,
                     soc_model,
+                    soc_platform,
                     fingerprint,
+                    vendor_fingerprint,
                     build_id,
                     display_id,
                     incremental,
                     security_patch,
+                    serial,
                     characteristics,
                     android_version,
                     sdk_int: *sdk_int,
+                    first_api_level: *first_api_level,
+                    drm_security_level,
                     dpi: *dpi,
                     custom_props,
                     force_denylist_unmount: *force_denylist_unmount,
@@ -169,14 +185,19 @@ impl Config {
             hardware: p.hardware.clone(),
             board: p.board.clone(),
             soc_model: p.soc_model.clone(),
+            soc_platform: p.soc_platform.clone(),
             fingerprint: p.fingerprint.clone(),
+            vendor_fingerprint: p.vendor_fingerprint.clone(),
             build_id: p.build_id.clone(),
             display_id: p.display_id.clone(),
             incremental: p.incremental.clone(),
             security_patch: p.security_patch.clone(),
+            serial: p.serial.clone(),
             characteristics: p.characteristics.clone(),
             android_version: p.android_version.clone(),
             sdk_int: p.sdk_int,
+            first_api_level: p.first_api_level,
+            drm_security_level: p.drm_security_level.clone(),
             dpi: valid_dpi(p.dpi),
             custom_props: p.custom_props.clone(),
             force_denylist_unmount: p
@@ -211,7 +232,9 @@ pub struct MergedAppConfig {
     pub hardware: Option<String>,
     pub board: Option<String>,
     pub soc_model: Option<String>,
+    pub soc_platform: Option<String>,
     pub fingerprint: Option<String>,
+    pub vendor_fingerprint: Option<String>,
     pub build_id: Option<String>,
     /// 系统版本号 → Build.DISPLAY + ro.build.display.id
     pub display_id: Option<String>,
@@ -219,9 +242,12 @@ pub struct MergedAppConfig {
     pub incremental: Option<String>,
     /// 安全补丁日期 → Build.VERSION.SECURITY_PATCH + ro.build.version.security_patch 族
     pub security_patch: Option<String>,
+    pub serial: Option<String>,
     pub characteristics: Option<String>,
     pub android_version: Option<String>,
     pub sdk_int: Option<NumberSetting>,
+    pub first_api_level: Option<u32>,
+    pub drm_security_level: Option<String>,
     /// 最终显示密度覆盖值，超出 120–640 的配置会被忽略
     pub dpi: Option<u32>,
     pub custom_props: Option<HashMap<String, String>>,
@@ -249,14 +275,19 @@ impl MergedAppConfig {
         if p.hardware.is_some() { self.hardware = p.hardware.clone(); }
         if p.board.is_some() { self.board = p.board.clone(); }
         if p.soc_model.is_some() { self.soc_model = p.soc_model.clone(); }
+        if p.soc_platform.is_some() { self.soc_platform = p.soc_platform.clone(); }
         if p.fingerprint.is_some() { self.fingerprint = p.fingerprint.clone(); }
+        if p.vendor_fingerprint.is_some() { self.vendor_fingerprint = p.vendor_fingerprint.clone(); }
         if p.build_id.is_some() { self.build_id = p.build_id.clone(); }
         if p.display_id.is_some() { self.display_id = p.display_id.clone(); }
         if p.incremental.is_some() { self.incremental = p.incremental.clone(); }
         if p.security_patch.is_some() { self.security_patch = p.security_patch.clone(); }
+        if p.serial.is_some() { self.serial = p.serial.clone(); }
         if p.characteristics.is_some() { self.characteristics = p.characteristics.clone(); }
         if p.android_version.is_some() { self.android_version = p.android_version.clone(); }
         if p.sdk_int.is_some() { self.sdk_int = p.sdk_int; }
+        if p.first_api_level.is_some() { self.first_api_level = p.first_api_level; }
+        if p.drm_security_level.is_some() { self.drm_security_level = p.drm_security_level.clone(); }
         if let Some(dpi) = valid_dpi(p.dpi) { self.dpi = Some(dpi); }
         if let Some(force) = p.force_denylist_unmount { self.force_denylist_unmount = force; }
         if let Some(hide_maps) = p.hide_maps { self.hide_maps = hide_maps.clone(); }
@@ -280,14 +311,19 @@ impl MergedAppConfig {
             || self.hardware.is_some()
             || self.board.is_some()
             || self.soc_model.is_some()
+            || self.soc_platform.is_some()
             || self.fingerprint.is_some()
+            || self.vendor_fingerprint.is_some()
             || self.build_id.is_some()
             || self.display_id.is_some()
             || self.incremental.is_some()
             || self.security_patch.is_some()
+            || self.serial.is_some()
             || self.characteristics.is_some()
             || self.android_version.is_some()
             || self.sdk_int.is_some()
+            || self.first_api_level.is_some()
+            || self.drm_security_level.is_some()
             || self.dpi.is_some()
             || self.custom_props.as_ref().is_some_and(|m| !m.is_empty())
     }
@@ -298,6 +334,17 @@ impl MergedAppConfig {
     /// 品牌、设备代号等。指纹携带的 incremental/type/tags 以 custom_props
     /// 条目形式补入（不覆盖用户显式配置），随后按属性族展开生效。
     fn complete_device_profile(&mut self) {
+        if let Some(NumberSetting::Value(target_sdk)) = self.sdk_int
+            && let Some(real_sdk) = real_framework_sdk()
+            && target_sdk > real_sdk
+        {
+            log::warn!(
+                "Clamping spoofed sdk_int {} down to host framework SDK {} to prevent softloop",
+                target_sdk,
+                real_sdk
+            );
+            self.sdk_int = Some(NumberSetting::Value(real_sdk));
+        }
         let parsed = self
             .fingerprint
             .as_deref()
@@ -348,4 +395,21 @@ impl MergedAppConfig {
             }
         }
     }
+}
+
+/// Hard SDK-Cap Anti-Softloop Guard: read the real framework SDK from `/system/build.prop`
+/// (cached once per process) and prevent spoofing `sdk_int` higher than the host framework.
+fn real_framework_sdk() -> Option<u32> {
+    static REAL_SDK: OnceLock<Option<u32>> = OnceLock::new();
+    *REAL_SDK.get_or_init(|| {
+        let text = std::fs::read_to_string("/system/build.prop").ok()?;
+        for line in text.lines() {
+            if let Some(val) = line.trim().strip_prefix("ro.build.version.sdk=")
+                && let Ok(parsed) = val.trim().parse::<u32>()
+            {
+                return Some(parsed);
+            }
+        }
+        None
+    })
 }

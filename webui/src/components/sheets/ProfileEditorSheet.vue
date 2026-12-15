@@ -2,7 +2,7 @@
   <M3Sheet
     :model-value="modelValue"
     :title="templateName ? `Edit ${templateName}` : 'New Persona'"
-    subtitle="Edit device properties, DPI, carrier & stealth flags"
+    subtitle="Edit device properties, DPI, Widevine DRM & carrier flags"
     full-height
     @update:model-value="$emit('update:modelValue', $event)"
   >
@@ -11,7 +11,6 @@
         <label class="t-label-md pe-label">Persona / Template Name</label>
         <input v-model="nameInput" type="text" class="st-input" placeholder="Pixel 9 Pro XL" />
       </div>
-
       <div class="pe-grid">
         <div class="pe-field">
           <label class="t-label-md pe-label">Brand</label>
@@ -50,12 +49,55 @@
           <label class="t-label-md pe-label">SoC Model</label>
           <input v-model="form.soc_model" type="text" class="st-input" placeholder="Tensor G4" />
         </div>
+        <div class="pe-field">
+          <label class="t-label-md pe-label">SoC Platform</label>
+          <input v-model="form.soc_platform" type="text" class="st-input" placeholder="zumapro" />
+        </div>
+        <div class="pe-field">
+          <label class="t-label-md pe-label">Serial</label>
+          <input
+            v-model="form.serial"
+            type="text"
+            class="st-input t-mono-sm"
+            placeholder="Optional"
+          />
+        </div>
+        <div class="pe-field">
+          <label class="t-label-md pe-label">First API Level</label>
+          <input v-model="firstApiInput" type="number" class="st-input tabular" placeholder="35" />
+        </div>
       </div>
-
       <div class="pe-field">
         <label class="t-label-md pe-label">Build Fingerprint</label>
         <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
       </div>
+      <div class="pe-field">
+        <label class="t-label-md pe-label">Vendor Fingerprint</label>
+        <textarea
+          v-model="form.vendor_fingerprint"
+          rows="2"
+          class="st-textarea"
+          placeholder="Optional ro.vendor.build.fingerprint"
+        />
+      </div>
+    </article>
+
+    <!-- Widevine DRM Level -->
+    <article class="pe-card">
+      <div class="pe-row">
+        <div class="pe-copy">
+          <span class="t-title-md pe-title">Widevine DRM Level</span>
+          <span class="t-body-sm pe-sub">Override MediaDrm security level (L1 or L3)</span>
+        </div>
+      </div>
+      <M3Segmented
+        v-model="drmLevel"
+        :options="[
+          { value: '', label: 'Off' },
+          { value: 'L1', label: 'Widevine L1' },
+          { value: 'L3', label: 'Widevine L3' },
+        ]"
+      />
     </article>
 
     <!-- Carrier & Region -->
@@ -126,6 +168,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import M3Sheet from '../m3/M3Sheet.vue'
+import M3Segmented from '../m3/M3Segmented.vue'
 import CarrierPickerSheet from '../m3/CarrierPickerSheet.vue'
 import { useConfigStore } from '../../stores/config'
 import type { Template } from '../../types'
@@ -150,6 +193,8 @@ const configStore = useConfigStore()
 
 const nameInput = ref('')
 const dpiInput = ref('')
+const firstApiInput = ref('')
+const drmLevel = ref('')
 const rawProps = ref('')
 const saving = ref(false)
 const carrierPickerOpen = ref(false)
@@ -161,9 +206,12 @@ const form = reactive({
   device: '',
   product: '',
   fingerprint: '',
+  vendor_fingerprint: '',
   android_version: '',
   security_patch: '',
   soc_model: '',
+  soc_platform: '',
+  serial: '',
 })
 
 const carrier = reactive<CarrierState>({
@@ -188,10 +236,15 @@ watch(
     form.device = t?.device || ''
     form.product = t?.product || ''
     form.fingerprint = t?.fingerprint || ''
+    form.vendor_fingerprint = t?.vendor_fingerprint || ''
     form.android_version = t?.android_version || ''
     form.security_patch = t?.security_patch || ''
     form.soc_model = t?.soc_model || ''
+    form.soc_platform = t?.soc_platform || ''
+    form.serial = t?.serial || ''
     dpiInput.value = t?.dpi ? String(t.dpi) : ''
+    firstApiInput.value = t?.first_api_level ? String(t.first_api_level) : ''
+    drmLevel.value = t?.drm_security_level ? String(t.drm_security_level) : ''
 
     const c = extractCarrierState(t?.custom_props)
     carrier.carrierName = c.carrierName
@@ -228,6 +281,7 @@ async function onSave() {
   saving.value = true
   try {
     const dpiNum = parseInt(String(dpiInput.value || '').trim(), 10)
+    const firstApiNum = parseInt(String(firstApiInput.value || '').trim(), 10)
     const customProps = mergeCarrierAndRawProps(carrier, rawProps.value)
     const next: Template = {
       ...(props.templateData || {}),
@@ -237,9 +291,14 @@ async function onSave() {
       device: form.device.trim() || undefined,
       product: form.product.trim() || undefined,
       fingerprint: form.fingerprint.trim() || undefined,
+      vendor_fingerprint: form.vendor_fingerprint.trim() || undefined,
       android_version: form.android_version.trim() || undefined,
       security_patch: form.security_patch.trim() || undefined,
       soc_model: form.soc_model.trim() || undefined,
+      soc_platform: form.soc_platform.trim() || undefined,
+      serial: form.serial.trim() || undefined,
+      first_api_level: !Number.isNaN(firstApiNum) && firstApiNum > 0 ? firstApiNum : undefined,
+      drm_security_level: drmLevel.value ? (drmLevel.value as 'L1' | 'L3') : undefined,
       dpi: !Number.isNaN(dpiNum) && dpiNum > 0 ? dpiNum : undefined,
       custom_props: customProps,
     }

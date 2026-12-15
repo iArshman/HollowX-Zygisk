@@ -3,10 +3,18 @@ import { execCommand } from './ksu'
 export interface RealHardwareInfo {
   model: string
   brand: string
+  manufacturer: string
   device: string
-  androidVersion: string
-  securityPatch: string
+  name: string
   fingerprint: string
+  vendorFingerprint: string
+  buildId: string
+  securityPatch: string
+  serial: string
+  socPlatform: string
+  hardware: string
+  androidVersion: string
+  sdkInt: string
   androidId: string
 }
 
@@ -21,12 +29,22 @@ export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
 
   if (import.meta.env?.DEV) {
     cachedHardware = {
-      model: 'OnePlus 12',
+      model: 'CPH2645',
       brand: 'OnePlus',
-      device: 'OP595DL1',
-      androidVersion: '14',
-      securityPatch: '2025-11-05',
-      fingerprint: 'OnePlus/CPH2581/OP595DL1:14/UKQ1.230924.001/T.198a3f2_1:user/release-keys',
+      manufacturer: 'OnePlus',
+      device: 'OP5D3BL1',
+      name: 'CPH2645',
+      fingerprint:
+        'OnePlus/CPH2645/OP5D3BL1:15/UKQ1.231108.001/V.R4T3.220ef38-2f6786-311918:user/release-keys',
+      vendorFingerprint:
+        'OnePlus/CPH2645/OP5D3BL1:15/UKQ1.231108.001/V.R4T3.220ef38-2f6786-311918:user/release-keys',
+      buildId: 'UKQ1.231108.001',
+      securityPatch: '2026-11-05',
+      serial: '3B15B701GQT00000',
+      socPlatform: 'pineapple',
+      hardware: 'qcom',
+      androidVersion: '15',
+      sdkInt: '35',
       androidId: '9f2b14c8d70e3a51',
     }
     return cachedHardware
@@ -37,10 +55,18 @@ export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
       [
         'printf "%s\\n" "$(getprop ro.product.model)"',
         'printf "%s\\n" "$(getprop ro.product.brand)"',
+        'printf "%s\\n" "$(getprop ro.product.manufacturer)"',
         'printf "%s\\n" "$(getprop ro.product.device)"',
-        'printf "%s\\n" "$(getprop ro.build.version.release)"',
-        'printf "%s\\n" "$(getprop ro.build.version.security_patch)"',
+        'printf "%s\\n" "$(getprop ro.product.name)"',
         'printf "%s\\n" "$(getprop ro.build.fingerprint)"',
+        'printf "%s\\n" "$(getprop ro.vendor.build.fingerprint)"',
+        'printf "%s\\n" "$(getprop ro.build.id)"',
+        'printf "%s\\n" "$(getprop ro.build.version.security_patch)"',
+        'printf "%s\\n" "$(getprop ro.serialno)"',
+        'printf "%s\\n" "$(getprop ro.board.platform)"',
+        'printf "%s\\n" "$(getprop ro.hardware)"',
+        'printf "%s\\n" "$(getprop ro.build.version.release)"',
+        'printf "%s\\n" "$(getprop ro.build.version.sdk)"',
         'printf "%s\\n" "$(settings get secure android_id 2>/dev/null || echo unavailable)"',
       ].join('; ')
     )
@@ -48,20 +74,36 @@ export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
     cachedHardware = {
       model: lines[0] || 'Unknown',
       brand: lines[1] || 'Unknown',
-      device: lines[2] || 'Unknown',
-      androidVersion: lines[3] || '?',
-      securityPatch: lines[4] || 'Unknown',
+      manufacturer: lines[2] || 'Unknown',
+      device: lines[3] || 'Unknown',
+      name: lines[4] || 'Unknown',
       fingerprint: lines[5] || 'Unavailable',
-      androidId: lines[6] || 'Unavailable',
+      vendorFingerprint: lines[6] || lines[5] || 'Unavailable',
+      buildId: lines[7] || 'Unknown',
+      securityPatch: lines[8] || 'Unknown',
+      serial: lines[9] || 'Unknown',
+      socPlatform: lines[10] || 'Unknown',
+      hardware: lines[11] || 'Unknown',
+      androidVersion: lines[12] || '?',
+      sdkInt: lines[13] || '?',
+      androidId: lines[14] || 'Unavailable',
     }
   } catch {
     cachedHardware = {
       model: 'Unknown',
       brand: 'Unknown',
+      manufacturer: 'Unknown',
       device: 'Unknown',
-      androidVersion: '?',
-      securityPatch: 'Unknown',
+      name: 'Unknown',
       fingerprint: 'Unavailable',
+      vendorFingerprint: 'Unavailable',
+      buildId: 'Unknown',
+      securityPatch: 'Unknown',
+      serial: 'Unknown',
+      socPlatform: 'Unknown',
+      hardware: 'Unknown',
+      androidVersion: '?',
+      sdkInt: '?',
       androidId: 'Unavailable',
     }
   }

@@ -85,9 +85,19 @@ impl Config {
         if let Some(soc_model) = field_str(&merged.soc_model) {
             map.insert("ro.soc.model".to_string(), soc_model.to_string());
         }
+        if let Some(soc_platform) = field_str(&merged.soc_platform) {
+            map.insert("ro.board.platform".to_string(), soc_platform.to_string());
+        }
 
         if let Some(fingerprint) = field_str(&merged.fingerprint) {
             insert_build_family(&mut map, "fingerprint", fingerprint);
+        }
+        if let Some(vendor_fp) = field_str(&merged.vendor_fingerprint) {
+            map.insert(
+                "ro.vendor.build.fingerprint".to_string(),
+                vendor_fp.to_string(),
+            );
+            map.insert("ro.odm.build.fingerprint".to_string(), vendor_fp.to_string());
         }
 
         if let Some(build_id) = field_str(&merged.build_id) {
@@ -114,11 +124,24 @@ impl Config {
             );
         }
 
+        if let Some(serial) = field_str(&merged.serial) {
+            map.insert("ro.serialno".to_string(), serial.to_string());
+            map.insert("ro.boot.serialno".to_string(), serial.to_string());
+        }
         if let Some(characteristics) = field_str(&merged.characteristics) {
             map.insert(
                 "ro.build.characteristics".to_string(),
                 characteristics.to_string(),
             );
+        }
+        if let Some(first_api) = merged.first_api_level
+            && first_api > 0
+        {
+            map.insert(
+                "ro.product.first_api_level".to_string(),
+                first_api.to_string(),
+            );
+            map.insert("ro.build.first_api_level".to_string(), first_api.to_string());
         }
 
         // Android 版本伪装属性
@@ -210,6 +233,17 @@ impl Config {
         }
         if is_delete(&merged.soc_model) {
             delete_props.push("ro.soc.model".to_string());
+        }
+        if is_delete(&merged.soc_platform) {
+            delete_props.push("ro.board.platform".to_string());
+        }
+        if is_delete(&merged.vendor_fingerprint) {
+            delete_props.push("ro.vendor.build.fingerprint".to_string());
+            delete_props.push("ro.odm.build.fingerprint".to_string());
+        }
+        if is_delete(&merged.serial) {
+            delete_props.push("ro.serialno".to_string());
+            delete_props.push("ro.boot.serialno".to_string());
         }
         if is_delete(&merged.android_version) {
             delete_build_family(&mut delete_props, "version.release");

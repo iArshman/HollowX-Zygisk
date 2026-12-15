@@ -1,8 +1,7 @@
 export type CustomProps = Record<string, string>
-
 export type NumericSetting = number | '__DELETE__'
-
 export type AccentSeed = 'cobalt' | 'emerald' | 'violet' | 'amber' | 'crimson'
+export type DrmLevel = 'L1' | 'L3'
 
 export interface DeviceInfo {
   manufacturer?: string
@@ -13,16 +12,21 @@ export interface DeviceInfo {
   hardware?: string
   board?: string
   soc_model?: string
+  soc_platform?: string
   name?: string
   marketname?: string
   fingerprint?: string
+  vendor_fingerprint?: string
   build_id?: string
   display_id?: string
   incremental?: string
   security_patch?: string
+  serial?: string
   characteristics?: string
   android_version?: string
   sdk_int?: NumericSetting
+  first_api_level?: number
+  drm_security_level?: DrmLevel | string
   dpi?: number
   custom_props?: CustomProps
   force_denylist_unmount?: boolean
@@ -57,6 +61,10 @@ export interface TemplateMeta {
 export interface Config {
   default_force_denylist_unmount?: boolean
   debug?: boolean
+  stealth_boot_state?: boolean
+  stealth_selinux?: boolean
+  stealth_adb_usb?: boolean
+  stealth_anti_emulator?: boolean
   global?: GlobalConfig
   templates?: Record<string, Template>
   apps?: AppConfig[]

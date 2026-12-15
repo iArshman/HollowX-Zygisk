@@ -196,6 +196,9 @@
           >
             Device ID
           </span>
+          <span v-if="appDrmTag(app.packageName)" class="mode-pill mode-pill--primary t-label-md">
+            {{ appDrmTag(app.packageName) }}
+          </span>
           <span
             v-if="appCarrierTag(app.packageName)"
             class="mode-pill mode-pill--surface t-label-md"
@@ -353,6 +356,17 @@ function appDeviceLabel(pkg: string): string {
   if (tplName) return tplName
   const direct = configStore.getAppConfig(pkg)
   if (direct) return direct.model || direct.marketname || direct.brand || 'Custom Device'
+  return ''
+}
+
+function appDrmTag(pkg: string): string {
+  const direct = configStore.getAppConfig(pkg)
+  if (direct?.drm_security_level) return `DRM ${direct.drm_security_level}`
+  const tplName = configStore.getAppTemplate(pkg)
+  if (tplName) {
+    const tpl = configStore.getTemplate(tplName)
+    if (tpl?.drm_security_level) return `DRM ${tpl.drm_security_level}`
+  }
   return ''
 }
 

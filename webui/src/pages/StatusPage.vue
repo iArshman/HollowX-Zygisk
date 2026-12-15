@@ -124,16 +124,16 @@
       </span>
     </button>
 
-    <!-- 4. Friendly Live Identity Readout with Spoofed vs Original Toggle -->
+    <!-- 4. Complete 12-Field Live Identity Inspector (Spoofed vs Original Toggle) -->
     <article class="identity-card">
       <header class="identity-header">
         <div class="identity-titles">
-          <h3 class="t-title-md identity-heading">Device Identity</h3>
+          <h3 class="t-title-md identity-heading">Live Identity Values</h3>
           <p class="t-body-sm identity-sub">
             {{
               identityView === 'spoofed'
-                ? 'Showing active spoofed values'
-                : 'Showing original hardware backup'
+                ? `${spoofedFieldCount}/${liveRows.length} properties spoofed globally`
+                : 'Showing real unspoofed hardware'
             }}
           </p>
         </div>
@@ -158,36 +158,49 @@
         </div>
       </header>
 
-      <!-- Spoofed View -->
-      <div v-if="identityView === 'spoofed'" class="prop-grid">
-        <div class="prop-cell">
-          <div class="t-body-sm prop-label">Model</div>
-          <div class="t-mono-md prop-val prop-val--primary truncate">{{ spoofedModel }}</div>
-        </div>
-        <div class="prop-cell">
-          <div class="t-body-sm prop-label">Brand &amp; Patch</div>
-          <div class="t-mono-md prop-val truncate">{{ spoofedBrandPatch }}</div>
-        </div>
-        <div class="prop-cell prop-cell--full">
-          <div class="t-body-sm prop-label">Build Fingerprint</div>
-          <div class="t-mono-md prop-val prop-val--primary break-all">{{ spoofedFingerprint }}</div>
+      <!-- Live Inspector Rows -->
+      <div v-if="identityView === 'spoofed'" class="live-list">
+        <div v-for="row in liveRows" :key="row.label" class="live-row">
+          <div class="live-row-top">
+            <span class="t-title-sm live-label">{{ row.label }}</span>
+            <span
+              class="live-status-pill"
+              :class="row.spoofed ? 'live-status-pill--spoofed' : 'live-status-pill--raw'"
+            >
+              {{ row.spoofed ? 'SPOOFED' : 'NOT SPOOFED' }}
+            </span>
+          </div>
+          <div
+            class="t-mono-md live-val"
+            :class="[
+              row.spoofed ? 'live-val--spoofed' : 'live-val--raw',
+              row.multiline ? 'break-all' : 'truncate',
+            ]"
+          >
+            {{ row.value || 'Unavailable' }}
+          </div>
+          <div
+            v-if="row.spoofed && row.original && row.original !== row.value"
+            class="t-mono-sm live-orig"
+            :class="row.multiline ? 'break-all' : 'truncate'"
+          >
+            Original: {{ row.original }}
+          </div>
         </div>
       </div>
 
-      <!-- Original Hardware View -->
-      <div v-else class="prop-grid">
-        <div class="prop-cell">
-          <div class="t-body-sm prop-label">Real Model</div>
-          <div class="t-mono-md prop-val prop-val--tertiary truncate">{{ realHardware.model }}</div>
-        </div>
-        <div class="prop-cell">
-          <div class="t-body-sm prop-label">Real Android ID</div>
-          <div class="t-mono-md prop-val truncate">{{ realHardware.androidId }}</div>
-        </div>
-        <div class="prop-cell prop-cell--full">
-          <div class="t-body-sm prop-label">Original Fingerprint</div>
-          <div class="t-mono-md prop-val prop-val--muted break-all">
-            {{ realHardware.fingerprint }}
+      <!-- Original Hardware Snapshot -->
+      <div v-else class="live-list">
+        <div v-for="row in originalRows" :key="row.label" class="live-row">
+          <div class="live-row-top">
+            <span class="t-title-sm live-label">{{ row.label }}</span>
+            <span class="live-status-pill live-status-pill--raw">HARDWARE</span>
+          </div>
+          <div
+            class="t-mono-md live-val live-val--tertiary"
+            :class="row.multiline ? 'break-all' : 'truncate'"
+          >
+            {{ row.value || 'Unavailable' }}
           </div>
         </div>
       </div>
@@ -207,6 +220,7 @@ import { evaluateDeviceSafety } from '../utils/propSafety'
 import { readRealHardwareInfo, type RealHardwareInfo } from '../utils/hardwareProps'
 import { OFFLINE_DEVICE_PRESETS, presetToTemplate } from '../utils/offlinePresets'
 import { showToast } from '../utils/toast'
+import type { DeviceInfo } from '../types'
 
 const configStore = useConfigStore()
 const appsStore = useAppsStore()
@@ -217,10 +231,18 @@ const identityView = ref<'spoofed' | 'original'>('spoofed')
 const realHardware = ref<RealHardwareInfo>({
   model: 'Loading...',
   brand: '—',
+  manufacturer: '—',
   device: '—',
-  androidVersion: '?',
-  securityPatch: '—',
+  name: '—',
   fingerprint: 'Reading system properties...',
+  vendorFingerprint: '—',
+  buildId: '—',
+  securityPatch: '—',
+  serial: '—',
+  socPlatform: '—',
+  hardware: '—',
+  androidVersion: '?',
+  sdkInt: '?',
   androidId: '—',
 })
 
@@ -230,14 +252,47 @@ onMounted(async () => {
 
 const globalSummary = computed(() => configStore.getGlobalDeviceSummary())
 
-const effectiveGlobalProps = computed(() => {
+function parseFingerprintParts(fp?: string) {
+  if (!fp) return null
+  const [identity, rest] = fp.split(':')
+  if (!identity || !rest) return null
+  const [ver] = rest.split(':')
+  if (!ver) return null
+  const idParts = identity.split('/')
+  const verParts = ver.split('/')
+  if (idParts.length < 3 || verParts.length < 3) return null
+  return {
+    brand: idParts[0],
+    product: idParts[1],
+    device: idParts[2],
+    release: verParts[0],
+    buildId: verParts[1],
+  }
+}
+
+const effectiveGlobalProps = computed<DeviceInfo | null>(() => {
   const g = configStore.globalConfig
   if (!g) return null
-  if (g.template) {
-    const tpl = configStore.getTemplate(g.template)
-    if (tpl) return { ...tpl, ...g }
+  const tpl = g.template ? configStore.getTemplate(g.template) : null
+  const combined: DeviceInfo = {
+    ...(tpl || {}),
+    ...g,
+    custom_props: {
+      ...(tpl?.custom_props || {}),
+      ...(g.custom_props || {}),
+    },
   }
-  return g
+  const parsed = parseFingerprintParts(combined.fingerprint)
+  if (parsed) {
+    if (!combined.brand) combined.brand = parsed.brand
+    if (!combined.product) combined.product = parsed.product
+    if (!combined.device) combined.device = parsed.device
+    if (!combined.build_id) combined.build_id = parsed.buildId
+    if (!combined.android_version) combined.android_version = parsed.release
+  }
+  if (!combined.name && combined.product) combined.name = combined.product
+  if (!combined.product && combined.name) combined.product = combined.name
+  return combined
 })
 
 const customAppsCount = computed(() => {
@@ -354,28 +409,122 @@ const healthSubtitle = computed(() => {
   return 'All hooks OK • Zygisk running'
 })
 
-const spoofedModel = computed(() => {
-  if (!configStore.isGlobalEnabled) return 'Not spoofed globally'
-  return effectiveGlobalProps.value?.model || globalSummary.value || '—'
-})
+interface LiveRow {
+  label: string
+  value: string
+  original?: string
+  spoofed: boolean
+  multiline?: boolean
+}
 
-const spoofedBrandPatch = computed(() => {
-  if (!configStore.isGlobalEnabled) return 'Per-app only'
-  const p = effectiveGlobalProps.value
-  const parts = [
-    p?.brand || p?.manufacturer || '',
-    formatPatchShort(p?.security_patch) || '',
-  ].filter(Boolean)
-  return parts.join(' • ') || '—'
-})
+const liveRows = computed<LiveRow[]>(() => {
+  const active = configStore.isGlobalEnabled
+  const g = effectiveGlobalProps.value
+  const cp = g?.custom_props || {}
+  const hw = realHardware.value
 
-const spoofedFingerprint = computed(() => {
-  if (!configStore.isGlobalEnabled) {
-    return customAppsCount.value > 0
-      ? 'Global spoofing is off — only selected apps receive custom fingerprints.'
-      : 'Global spoofing is off — device reports original hardware fingerprint.'
+  const pick = (
+    spoofVal: string | undefined,
+    realVal: string
+  ): { val: string; spoofed: boolean } => {
+    const clean = spoofVal?.trim()
+    if (active && clean && clean !== '__DELETE__') {
+      return { val: clean === '__EMPTY__' ? '' : clean, spoofed: true }
+    }
+    return { val: realVal, spoofed: false }
   }
-  return effectiveGlobalProps.value?.fingerprint || 'Inherited from system / template'
+
+  const m = pick(g?.model || cp['ro.product.model'], hw.model)
+  const b = pick(g?.brand || cp['ro.product.brand'], hw.brand)
+  const mfg = pick(g?.manufacturer || cp['ro.product.manufacturer'], hw.manufacturer)
+  const dev = pick(g?.device || cp['ro.product.device'], hw.device)
+  const nm = pick(g?.product || g?.name || cp['ro.product.name'], hw.name)
+  const fp = pick(g?.fingerprint || cp['ro.build.fingerprint'], hw.fingerprint)
+  const vfp = pick(
+    g?.vendor_fingerprint || cp['ro.vendor.build.fingerprint'] || g?.fingerprint,
+    hw.vendorFingerprint
+  )
+  const bid = pick(g?.build_id || cp['ro.build.id'], hw.buildId)
+  const patch = pick(g?.security_patch || cp['ro.build.version.security_patch'], hw.securityPatch)
+  const ser = pick(g?.serial || cp['ro.serialno'], hw.serial)
+  const socPlat = pick(g?.soc_platform || cp['ro.board.platform'], hw.socPlatform)
+  const hardw = pick(g?.hardware || cp['ro.hardware'], hw.hardware)
+
+  const rows: LiveRow[] = [
+    { label: 'Model', value: m.val, original: hw.model, spoofed: m.spoofed },
+    { label: 'Brand', value: b.val, original: hw.brand, spoofed: b.spoofed },
+    { label: 'Manufacturer', value: mfg.val, original: hw.manufacturer, spoofed: mfg.spoofed },
+    { label: 'Device', value: dev.val, original: hw.device, spoofed: dev.spoofed },
+    { label: 'Name', value: nm.val, original: hw.name, spoofed: nm.spoofed },
+    {
+      label: 'Build fingerprint',
+      value: fp.val,
+      original: hw.fingerprint,
+      spoofed: fp.spoofed,
+      multiline: true,
+    },
+    {
+      label: 'Vendor fingerprint',
+      value: vfp.val,
+      original: hw.vendorFingerprint,
+      spoofed: vfp.spoofed,
+      multiline: true,
+    },
+    { label: 'Build ID', value: bid.val, original: hw.buildId, spoofed: bid.spoofed },
+    {
+      label: 'Security patch',
+      value: patch.val,
+      original: hw.securityPatch,
+      spoofed: patch.spoofed,
+    },
+    { label: 'Serial', value: ser.val, original: hw.serial, spoofed: ser.spoofed },
+    {
+      label: 'SoC platform',
+      value: socPlat.val,
+      original: hw.socPlatform,
+      spoofed: socPlat.spoofed,
+    },
+    { label: 'Hardware', value: hardw.val, original: hw.hardware, spoofed: hardw.spoofed },
+  ]
+
+  if (active && g?.drm_security_level) {
+    rows.push({
+      label: 'Widevine DRM',
+      value: String(g.drm_security_level).toUpperCase(),
+      spoofed: true,
+    })
+  }
+  return rows
+})
+
+const spoofedFieldCount = computed(() => liveRows.value.filter((r) => r.spoofed).length)
+
+const originalRows = computed<LiveRow[]>(() => {
+  const hw = realHardware.value
+  return [
+    { label: 'Real Model', value: hw.model, spoofed: false },
+    { label: 'Real Brand', value: hw.brand, spoofed: false },
+    { label: 'Real Manufacturer', value: hw.manufacturer, spoofed: false },
+    { label: 'Real Device', value: hw.device, spoofed: false },
+    {
+      label: 'Android / SDK',
+      value: `Android ${hw.androidVersion} (SDK ${hw.sdkInt})`,
+      spoofed: false,
+    },
+    { label: 'Android ID (SSAID)', value: hw.androidId, spoofed: false },
+    { label: 'Original Build Fingerprint', value: hw.fingerprint, spoofed: false, multiline: true },
+    {
+      label: 'Original Vendor Fingerprint',
+      value: hw.vendorFingerprint,
+      spoofed: false,
+      multiline: true,
+    },
+    { label: 'Build ID', value: hw.buildId, spoofed: false },
+    { label: 'Security Patch', value: hw.securityPatch, spoofed: false },
+    { label: 'Serial', value: hw.serial, spoofed: false },
+    { label: 'SoC Platform', value: hw.socPlatform, spoofed: false },
+    { label: 'Hardware', value: hw.hardware, spoofed: false },
+  ]
 })
 
 async function onToggleGlobal(next: boolean) {
@@ -639,7 +788,7 @@ async function onToggleGlobal(next: boolean) {
   flex-shrink: 0;
 }
 
-/* 4. Live Device Identity Card */
+/* 4. Live Device Identity Inspector */
 .identity-card {
   border-radius: 16px;
   background: var(--md-surface-container-low);
@@ -692,42 +841,72 @@ async function onToggleGlobal(next: boolean) {
   color: var(--md-on-secondary-container);
 }
 
-.prop-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.live-list {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-.prop-cell {
+.live-row {
   border-radius: 12px;
   background: var(--md-surface-container);
-  padding: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 
-.prop-cell--full {
-  grid-column: span 2;
+.live-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.prop-label {
+.live-label {
+  color: var(--md-on-surface);
+}
+
+.live-status-pill {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.live-status-pill--spoofed {
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+}
+
+.live-status-pill--raw {
+  background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
 }
 
-.prop-val {
-  color: var(--md-on-surface);
-  margin-top: 2px;
+.live-val {
+  min-width: 0;
 }
 
-.prop-val--primary {
+.live-val--spoofed {
   color: var(--md-primary);
 }
 
-.prop-val--tertiary {
+.live-val--raw {
+  color: var(--md-on-surface-variant);
+}
+
+.live-val--tertiary {
   color: var(--md-tertiary);
 }
 
-.prop-val--muted {
+.live-orig {
   color: var(--md-on-surface-variant);
+  opacity: 0.78;
 }
 
 .break-all {

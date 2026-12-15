@@ -50,6 +50,21 @@ pub fn fake_build_fields(
         )
         .map_err(opaque_jni_error)?;
 
+        let product_or_name = field_str(&merged_config.product).or_else(|| field_str(&merged_config.name));
+        set_optional_string_fields(
+            jenv,
+            &build_class,
+            &[
+                (jni_str!("SERIAL"), field_str(&merged_config.serial)),
+                (jni_str!("ODM_SKU"), product_or_name),
+                (jni_str!("SKU"), field_str(&merged_config.hardware)),
+                (
+                    jni_str!("SOC_MANUFACTURER"),
+                    field_str(&merged_config.manufacturer),
+                ),
+            ],
+        )
+        .map_err(opaque_jni_error)?;
         fake_attestation_fields(jenv, &build_class, merged_config).map_err(opaque_jni_error)?;
         fake_version_fields(jenv, merged_config).map_err(opaque_jni_error)?;
 
@@ -126,6 +141,44 @@ fn fake_attestation_fields(
 ///
 /// `get_static_field_id` 内部会捕获并清除 `NoSuchFieldError`（jni crate 行为），
 /// 因此探测失败不会给后续 JNI 调用留下挂起异常。
+fn set_optional_string_fields(
+    env: &mut Env,
+    class: &JClass,
+    fields: &[(&JNIStr, Option<&str>)],
+) -> anyhow::Result<()> {
+    for (field_name, value) in fields {
+        let Some(value) = value else {
+            continue;
+        };
+        if env
+            .get_static_field_id(class, field_name, jni_sig!("Ljava/lang/String;"))
+            .is_err()
+        {
+            continue;
+        }
+        set_build_field(env, class, field_name, value)?;
+    }
+    Ok(())
+}
+
+fn set_optional_int_field(
+    env: &mut Env,
+    class: &JClass,
+    field_name: &JNIStr,
+    value: i32,
+) -> anyhow::Result<()> {
+    if value <= 0 {
+        return Ok(());
+    }
+    if env
+        .get_static_field_id(class, field_name, jni_sig!("I"))
+        .is_err()
+    {
+        return Ok(());
+    }
+    set_build_int_field(env, class, field_name, value)
+}
+
 fn set_attestation_field(
     env: &mut Env,
     build_class: &JClass,
@@ -190,6 +243,22 @@ fn fake_version_fields(env: &mut Env, merged_config: &MergedAppConfig) -> anyhow
             ),
         ],
     )?;
+    set_optional_string_fields(
+        env,
+        &version_class,
+        &[(
+            jni_str!("RELEASE_OR_CODENAME"),
+            field_str(&merged_config.android_version),
+        )],
+    )?;
+    if let Some(first_api) = merged_config.first_api_level {
+        set_optional_int_field(
+            env,
+            &version_class,
+            jni_str!("DEVICE_INITIAL_SDK_INT"),
+            first_api as i32,
+        )?;
+    }
 
     Ok(())
 }

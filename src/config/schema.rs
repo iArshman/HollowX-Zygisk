@@ -42,7 +42,11 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub soc_model: Option<String>,
     #[serde(default)]
+    pub soc_platform: Option<String>,
+    #[serde(default)]
     pub fingerprint: Option<String>,
+    #[serde(default)]
+    pub vendor_fingerprint: Option<String>,
     #[serde(default)]
     pub build_id: Option<String>,
     #[serde(default)]
@@ -52,11 +56,17 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub security_patch: Option<String>,
     #[serde(default)]
+    pub serial: Option<String>,
+    #[serde(default)]
     pub characteristics: Option<String>,
     #[serde(default)]
     pub android_version: Option<String>,
     #[serde(default)]
     pub sdk_int: Option<NumberSetting>,
+    #[serde(default)]
+    pub first_api_level: Option<u32>,
+    #[serde(default)]
+    pub drm_security_level: Option<String>,
     #[serde(default)]
     pub dpi: Option<u32>,
     #[serde(default)]
@@ -96,7 +106,11 @@ pub struct DeviceTemplate {
     #[serde(default)]
     pub soc_model: Option<String>,
     #[serde(default)]
+    pub soc_platform: Option<String>,
+    #[serde(default)]
     pub fingerprint: Option<String>,
+    #[serde(default)]
+    pub vendor_fingerprint: Option<String>,
     #[serde(default)]
     pub build_id: Option<String>,
     #[serde(default)]
@@ -106,11 +120,17 @@ pub struct DeviceTemplate {
     #[serde(default)]
     pub security_patch: Option<String>,
     #[serde(default)]
+    pub serial: Option<String>,
+    #[serde(default)]
     pub characteristics: Option<String>,
     #[serde(default)]
     pub android_version: Option<String>,
     #[serde(default)]
     pub sdk_int: Option<NumberSetting>,
+    #[serde(default)]
+    pub first_api_level: Option<u32>,
+    #[serde(default)]
+    pub drm_security_level: Option<String>,
     #[serde(default)]
     pub dpi: Option<u32>,
     #[serde(default)]
@@ -148,7 +168,11 @@ pub struct AppConfig {
     #[serde(default)]
     pub soc_model: Option<String>,
     #[serde(default)]
+    pub soc_platform: Option<String>,
+    #[serde(default)]
     pub fingerprint: Option<String>,
+    #[serde(default)]
+    pub vendor_fingerprint: Option<String>,
     #[serde(default)]
     pub build_id: Option<String>,
     #[serde(default)]
@@ -158,11 +182,17 @@ pub struct AppConfig {
     #[serde(default)]
     pub security_patch: Option<String>,
     #[serde(default)]
+    pub serial: Option<String>,
+    #[serde(default)]
     pub characteristics: Option<String>,
     #[serde(default)]
     pub android_version: Option<String>,
     #[serde(default)]
     pub sdk_int: Option<NumberSetting>,
+    #[serde(default)]
+    pub first_api_level: Option<u32>,
+    #[serde(default)]
+    pub drm_security_level: Option<String>,
     #[serde(default)]
     pub dpi: Option<u32>,
     #[serde(default)]
@@ -181,6 +211,14 @@ pub struct Config {
     pub default_force_denylist_unmount: bool,
     #[serde(default)]
     pub debug: bool,
+    #[serde(default)]
+    pub stealth_boot_state: bool,
+    #[serde(default)]
+    pub stealth_selinux: bool,
+    #[serde(default)]
+    pub stealth_adb_usb: bool,
+    #[serde(default)]
+    pub stealth_anti_emulator: bool,
     /// Optional global device profile applied alongside per-app rules
     #[serde(default)]
     pub global: Option<GlobalConfig>,

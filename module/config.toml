@@ -3,6 +3,10 @@
 
 default_force_denylist_unmount = false
 debug = false
+stealth_boot_state = false
+stealth_selinux = false
+stealth_adb_usb = false
+stealth_anti_emulator = false
 
 [global]
 enabled = false

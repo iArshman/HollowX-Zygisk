@@ -63,7 +63,71 @@
       </div>
     </article>
 
-    <!-- 2. Safety & Recovery Card -->
+    <!-- 2. Stealth & Anti-Detection (COPG Hardening) -->
+    <article class="set-card">
+      <div class="set-card-head">
+        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
+          shield_lock
+        </span>
+        <h2 class="t-title-md set-heading">Stealth &amp; Hardening</h2>
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Verified Boot &amp; Locked State</span>
+          <span class="t-body-sm set-sub">
+            Report green verified boot &amp; locked bootloader properties
+          </span>
+        </div>
+        <M3Switch
+          size="md"
+          :model-value="Boolean(configStore.config.stealth_boot_state)"
+          @update:model-value="onToggleStealth('stealth_boot_state', $event)"
+        />
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">SELinux Enforcing Props</span>
+          <span class="t-body-sm set-sub">
+            Mask bootmode &amp; report ro.boot.selinux=enforcing
+          </span>
+        </div>
+        <M3Switch
+          size="md"
+          :model-value="Boolean(configStore.config.stealth_selinux)"
+          @update:model-value="onToggleStealth('stealth_selinux', $event)"
+        />
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Hide ADB &amp; USB Debug Props</span>
+          <span class="t-body-sm set-sub">
+            Report adb_secure=1 &amp; stopped adbd service status
+          </span>
+        </div>
+        <M3Switch
+          size="md"
+          :model-value="Boolean(configStore.config.stealth_adb_usb)"
+          @update:model-value="onToggleStealth('stealth_adb_usb', $event)"
+        />
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Anti-Emulator &amp; Debuggable</span>
+          <span class="t-body-sm set-sub"> Set ro.debuggable=0 &amp; clear emulator flags </span>
+        </div>
+        <M3Switch
+          size="md"
+          :model-value="Boolean(configStore.config.stealth_anti_emulator)"
+          @update:model-value="onToggleStealth('stealth_anti_emulator', $event)"
+        />
+      </div>
+    </article>
+
+    <!-- 3. Safety & Recovery Card -->
     <article class="set-card">
       <div class="set-card-head">
         <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
@@ -110,9 +174,23 @@
           {{ restoringSsaid ? 'Restoring...' : 'Restore' }}
         </button>
       </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Reset Config to Default</span>
+          <span class="t-body-sm set-sub">Clear all apps &amp; reset config.toml cleanly</span>
+        </div>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--error"
+          @click="resetConfirmOpen = true"
+        >
+          Reset
+        </button>
+      </div>
     </article>
 
-    <!-- 3. Engine & Tools Card -->
+    <!-- 4. Engine & Tools Card -->
     <article class="set-card">
       <div class="set-card-head">
         <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
@@ -171,7 +249,7 @@
       </div>
     </article>
 
-    <!-- 4. About HollowX Card -->
+    <!-- 5. About HollowX Card -->
     <article class="set-card about-card">
       <div class="about-top">
         <div class="about-badge">
@@ -189,9 +267,35 @@
       <div class="about-pills">
         <span class="about-pill t-mono-sm">54,827 Certified Devices</span>
         <span class="about-pill t-mono-sm">1,670 Carriers</span>
+        <span class="about-pill t-mono-sm">Widevine DRM</span>
         <span class="about-pill t-mono-sm">Global + Per-App</span>
       </div>
     </article>
+
+    <M3Sheet v-model="resetConfirmOpen" title="Reset Configuration" subtitle="Clean factory state">
+      <p class="t-body-md reset-copy">
+        This clears all per-app overrides, custom personas, and resets
+        /data/adb/hollowx/config/config.toml to the clean default Pixel 9 Pro XL preset (Global
+        off).
+      </p>
+      <template #footer>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--surface"
+          @click="resetConfirmOpen = false"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--error"
+          :disabled="resettingConfig"
+          @click="confirmResetConfig"
+        >
+          {{ resettingConfig ? 'Resetting...' : 'Reset Now' }}
+        </button>
+      </template>
+    </M3Sheet>
   </main>
 </template>
 
@@ -200,6 +304,7 @@ import { ref } from 'vue'
 import TopAppBar from '../components/m3/TopAppBar.vue'
 import M3Segmented from '../components/m3/M3Segmented.vue'
 import M3Switch from '../components/m3/M3Switch.vue'
+import M3Sheet from '../components/m3/M3Sheet.vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useSsaidStore } from '../stores/ssaid'
@@ -218,6 +323,8 @@ const ssaidStore = useSsaidStore()
 const navStore = useNavigationStore()
 
 const restoringSsaid = ref(false)
+const resetConfirmOpen = ref(false)
+const resettingConfig = ref(false)
 const convertInput = ref<{ click: () => void; value: string } | null>(null)
 
 const accentSeeds: { id: AccentSeed; label: string; swatch: string }[] = [
@@ -234,6 +341,18 @@ function onThemeChange(val: string) {
 
 function onLanguageChange(val: string) {
   settingsStore.setLanguage(val as Settings['language'])
+}
+
+async function onToggleStealth(
+  flag: 'stealth_boot_state' | 'stealth_selinux' | 'stealth_adb_usb' | 'stealth_anti_emulator',
+  next: boolean
+) {
+  try {
+    await configStore.setStealthFlag(flag, next)
+    showToast(next ? 'Stealth hardening applied' : 'Stealth toggle disabled (reboot restores prop)')
+  } catch {
+    showToast('Failed to update stealth setting', 'error')
+  }
 }
 
 async function onToggleBootGuard(next: boolean) {
@@ -254,6 +373,19 @@ async function onRestoreSsaid() {
     showToast('Failed to restore Android IDs', 'error')
   } finally {
     restoringSsaid.value = false
+  }
+}
+
+async function confirmResetConfig() {
+  resettingConfig.value = true
+  try {
+    await configStore.resetToDefaultConfig()
+    resetConfirmOpen.value = false
+    showToast('Configuration reset to clean defaults', 'success')
+  } catch {
+    showToast('Failed to reset config', 'error')
+  } finally {
+    resettingConfig.value = false
   }
 }
 
@@ -435,6 +567,11 @@ async function onConvertFile(e: Event) {
   padding: 4px 10px;
   border-radius: 9999px;
   background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+}
+
+.reset-copy {
+  margin: 0;
   color: var(--md-on-surface-variant);
 }
 </style>

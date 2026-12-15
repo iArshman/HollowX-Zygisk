@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Config, Template, AppConfig, GlobalConfig } from '../types'
-import { readFile, writeFile, fileExists, mkdir, getModuleInfo } from '../utils/ksu'
+import { readFile, writeFile, fileExists, mkdir, getModuleInfo, execCommand } from '../utils/ksu'
 import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
 import {
   mergeAppConfigWithExisting,
@@ -485,6 +485,56 @@ export const useConfigStore = defineStore('config', () => {
     await saveConfig()
   }
 
+  async function setStealthFlag(
+    flag: 'stealth_boot_state' | 'stealth_selinux' | 'stealth_adb_usb' | 'stealth_anti_emulator',
+    enabled: boolean
+  ) {
+    config.value[flag] = enabled
+    await saveConfig()
+    if (enabled && !import.meta.env?.DEV) {
+      try {
+        await execCommand('sh /data/adb/modules/hollowx/common/stealth.sh apply')
+      } catch {
+        // Applies cleanly on next reboot if live resetprop is unavailable
+      }
+    }
+  }
+
+  async function resetToDefaultConfig() {
+    config.value = {
+      default_force_denylist_unmount: false,
+      debug: false,
+      stealth_boot_state: false,
+      stealth_selinux: false,
+      stealth_adb_usb: false,
+      stealth_anti_emulator: false,
+      global: {
+        enabled: false,
+        exclude_packages: [],
+      },
+      templates: {
+        pixel_9_pro_xl: {
+          manufacturer: 'Google',
+          brand: 'google',
+          marketname: 'Pixel 9 Pro XL',
+          model: 'Pixel 9 Pro XL',
+          name: 'komodo',
+          device: 'komodo',
+          product: 'komodo',
+          fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
+          build_id: 'AP4A.250205.002',
+          incremental: '12821495',
+          android_version: '15',
+          sdk_int: 35,
+          soc_model: 'Tensor G4',
+          packages: [],
+        },
+      },
+      apps: [],
+    }
+    await saveConfig()
+  }
+
   // --- Computed Metrics ---
   const templateCount = computed(() => Object.keys(config.value.templates || {}).length)
 
@@ -546,6 +596,8 @@ export const useConfigStore = defineStore('config', () => {
     clearAppConfig,
     setDebug,
     setDefaultForceDenylistUnmount,
+    setStealthFlag,
+    resetToDefaultConfig,
     isPackageConfigured,
   }
 })

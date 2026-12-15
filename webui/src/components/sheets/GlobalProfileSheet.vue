@@ -110,11 +110,51 @@
             placeholder="2025-11-05"
           />
         </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">SoC Platform</label>
+          <input v-model="form.soc_platform" type="text" class="st-input" placeholder="zumapro" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Serial</label>
+          <input
+            v-model="form.serial"
+            type="text"
+            class="st-input t-mono-sm"
+            placeholder="Optional"
+          />
+        </div>
       </div>
       <div class="gp-field">
         <label class="t-label-md gp-label">Build Fingerprint</label>
         <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
       </div>
+      <div class="gp-field">
+        <label class="t-label-md gp-label">Vendor Fingerprint</label>
+        <textarea
+          v-model="form.vendor_fingerprint"
+          rows="2"
+          class="st-textarea"
+          placeholder="Optional ro.vendor.build.fingerprint"
+        />
+      </div>
+    </article>
+
+    <!-- Widevine DRM Security Level -->
+    <article class="gp-card">
+      <div class="gp-copy">
+        <h3 class="t-title-md gp-title">Widevine DRM Level</h3>
+        <p class="t-body-sm gp-sub">
+          Force Widevine MediaDrm security level globally across non-excluded apps.
+        </p>
+      </div>
+      <M3Segmented
+        v-model="drmLevel"
+        :options="[
+          { value: '', label: 'Off' },
+          { value: 'L1', label: 'Widevine L1' },
+          { value: 'L3', label: 'Widevine L3' },
+        ]"
+      />
     </article>
 
     <!-- Excluded Packages Summary -->
@@ -170,6 +210,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import M3Sheet from '../m3/M3Sheet.vue'
 import M3Switch from '../m3/M3Switch.vue'
+import M3Segmented from '../m3/M3Segmented.vue'
 import DevicePickerSheet, { type DevicePickResult } from '../m3/DevicePickerSheet.vue'
 import CarrierPickerSheet from '../m3/CarrierPickerSheet.vue'
 import { useConfigStore } from '../../stores/config'
@@ -194,6 +235,7 @@ const excludedPackages = ref<string[]>([])
 const saving = ref(false)
 const devicePickerOpen = ref(false)
 const carrierPickerOpen = ref(false)
+const drmLevel = ref('')
 
 const form = reactive({
   brand: '',
@@ -202,9 +244,12 @@ const form = reactive({
   device: '',
   product: '',
   fingerprint: '',
+  vendor_fingerprint: '',
   android_version: '',
   security_patch: '',
+  serial: '',
   soc_model: '',
+  soc_platform: '',
   build_id: '',
   display_id: '',
   incremental: '',
@@ -240,9 +285,13 @@ function hydrate() {
   form.device = merged.device || ''
   form.product = merged.product || ''
   form.fingerprint = merged.fingerprint || ''
+  form.vendor_fingerprint = merged.vendor_fingerprint || ''
   form.android_version = merged.android_version || ''
   form.security_patch = merged.security_patch || ''
+  form.serial = merged.serial || ''
   form.soc_model = merged.soc_model || ''
+  form.soc_platform = merged.soc_platform || ''
+  drmLevel.value = merged.drm_security_level ? String(merged.drm_security_level) : ''
   form.build_id = merged.build_id || ''
   form.display_id = merged.display_id || ''
   form.incremental = merged.incremental || ''
@@ -278,9 +327,13 @@ async function onPickDevice(result: DevicePickResult) {
   form.device = t.device || ''
   form.product = t.product || ''
   form.fingerprint = t.fingerprint || ''
+  form.vendor_fingerprint = t.vendor_fingerprint || ''
   form.android_version = t.android_version || ''
   form.security_patch = t.security_patch || ''
+  form.serial = t.serial || ''
   form.soc_model = t.soc_model || ''
+  form.soc_platform = t.soc_platform || ''
+  drmLevel.value = t.drm_security_level ? String(t.drm_security_level) : ''
   form.build_id = t.build_id || ''
   form.display_id = t.display_id || ''
   form.incremental = t.incremental || ''
@@ -323,9 +376,17 @@ async function onSave() {
       ...(form.device.trim() ? { device: form.device.trim() } : {}),
       ...(form.product.trim() ? { product: form.product.trim() } : {}),
       ...(form.fingerprint.trim() ? { fingerprint: form.fingerprint.trim() } : {}),
+      ...(form.vendor_fingerprint.trim()
+        ? { vendor_fingerprint: form.vendor_fingerprint.trim() }
+        : {}),
       ...(form.android_version.trim() ? { android_version: form.android_version.trim() } : {}),
       ...(form.security_patch.trim() ? { security_patch: form.security_patch.trim() } : {}),
+      ...(form.serial.trim() ? { serial: form.serial.trim() } : {}),
       ...(form.soc_model.trim() ? { soc_model: form.soc_model.trim() } : {}),
+      ...(form.soc_platform.trim() ? { soc_platform: form.soc_platform.trim() } : {}),
+      ...(drmLevel.value === 'L1' || drmLevel.value === 'L3'
+        ? { drm_security_level: drmLevel.value }
+        : {}),
       ...(form.build_id.trim() ? { build_id: form.build_id.trim() } : {}),
       ...(form.display_id.trim() ? { display_id: form.display_id.trim() } : {}),
       ...(form.incremental.trim() ? { incremental: form.incremental.trim() } : {}),

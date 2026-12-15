@@ -144,6 +144,18 @@
               }}
             </p>
           </div>
+
+          <div v-if="appMode === 'full'" class="mode-block">
+            <span class="t-label-md field-label">Widevine DRM Level</span>
+            <M3Segmented
+              v-model="drmLevel"
+              :options="[
+                { value: '', label: 'Off' },
+                { value: 'L1', label: 'L1' },
+                { value: 'L3', label: 'L3' },
+              ]"
+            />
+          </div>
         </article>
 
         <!-- 3. Full Device ID Card (Per-App Android ID / SSAID) -->
@@ -364,6 +376,43 @@
                 <label class="t-label-md field-label">SoC Model</label>
                 <input v-model="form.soc_model" type="text" placeholder="SM8650" class="st-input" />
               </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">SoC Platform</label>
+                <input
+                  v-model="form.soc_platform"
+                  type="text"
+                  placeholder="pineapple"
+                  class="st-input"
+                />
+              </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">First API Level</label>
+                <input
+                  v-model="firstApiInput"
+                  type="number"
+                  placeholder="34"
+                  class="st-input tabular"
+                />
+              </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">Serial Number</label>
+                <input
+                  v-model="form.serial"
+                  type="text"
+                  placeholder="Optional hardware serial"
+                  class="st-input"
+                />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="t-label-md field-label">Vendor Build Fingerprint</label>
+              <textarea
+                v-model="form.vendor_fingerprint"
+                rows="2"
+                placeholder="Optional override for ro.vendor.build.fingerprint"
+                class="st-textarea"
+              />
             </div>
 
             <div class="toggle-row adv-switch-row">
@@ -468,6 +517,8 @@ const relaunching = ref(false)
 
 const ssaidEnabled = ref(false)
 const ssaidHex = ref('')
+const drmLevel = ref('')
+const firstApiInput = ref('')
 
 const form = reactive({
   brand: '',
@@ -476,9 +527,12 @@ const form = reactive({
   device: '',
   product: '',
   fingerprint: '',
+  vendor_fingerprint: '',
   android_version: '',
   security_patch: '',
+  serial: '',
   soc_model: '',
+  soc_platform: '',
   build_id: '',
   display_id: '',
   incremental: '',
@@ -550,9 +604,14 @@ function applyDeviceInfoToForm(info?: DeviceInfo | null) {
   form.device = info?.device || ''
   form.product = info?.product || ''
   form.fingerprint = info?.fingerprint || ''
+  form.vendor_fingerprint = info?.vendor_fingerprint || ''
   form.android_version = info?.android_version || ''
   form.security_patch = info?.security_patch || ''
+  form.serial = info?.serial || ''
   form.soc_model = info?.soc_model || ''
+  form.soc_platform = info?.soc_platform || ''
+  drmLevel.value = info?.drm_security_level ? String(info.drm_security_level) : ''
+  firstApiInput.value = info?.first_api_level ? String(info.first_api_level) : ''
   form.build_id = info?.build_id || ''
   form.display_id = info?.display_id || ''
   form.incremental = info?.incremental || ''
@@ -654,6 +713,7 @@ function buildDeviceInfoPayload(): DeviceInfo {
   const { hardware, board } = splitBoardHardware(boardHardware.value)
   const dpiNum = parseInt(String(dpiInput.value || '').trim(), 10)
   const sdkNum = parseInt(String(sdkInput.value || '').trim(), 10)
+  const firstApiNum = parseInt(String(firstApiInput.value || '').trim(), 10)
   const customProps = mergeCarrierAndRawProps(carrier, rawCustomProps.value)
 
   const info: DeviceInfo = {}
@@ -665,9 +725,16 @@ function buildDeviceInfoPayload(): DeviceInfo {
   if (hardware) info.hardware = hardware
   if (board) info.board = board
   if (form.fingerprint.trim()) info.fingerprint = form.fingerprint.trim()
+  if (form.vendor_fingerprint.trim()) info.vendor_fingerprint = form.vendor_fingerprint.trim()
   if (form.android_version.trim()) info.android_version = form.android_version.trim()
   if (form.security_patch.trim()) info.security_patch = form.security_patch.trim()
+  if (form.serial.trim()) info.serial = form.serial.trim()
   if (form.soc_model.trim()) info.soc_model = form.soc_model.trim()
+  if (form.soc_platform.trim()) info.soc_platform = form.soc_platform.trim()
+  if (drmLevel.value === 'L1' || drmLevel.value === 'L3') {
+    info.drm_security_level = drmLevel.value
+  }
+  if (!Number.isNaN(firstApiNum) && firstApiNum > 0) info.first_api_level = firstApiNum
   if (form.build_id.trim()) info.build_id = form.build_id.trim()
   if (form.display_id.trim()) info.display_id = form.display_id.trim()
   if (form.incremental.trim()) info.incremental = form.incremental.trim()

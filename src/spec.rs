@@ -158,13 +158,23 @@ fn app_table(merged: &MergedAppConfig, package: &str) -> toml::Value {
     push_opt(&mut app, "hardware", &merged.hardware);
     push_opt(&mut app, "board", &merged.board);
     push_opt(&mut app, "soc_model", &merged.soc_model);
+    push_opt(&mut app, "soc_platform", &merged.soc_platform);
     push_opt(&mut app, "fingerprint", &merged.fingerprint);
+    push_opt(&mut app, "vendor_fingerprint", &merged.vendor_fingerprint);
     push_opt(&mut app, "build_id", &merged.build_id);
     push_opt(&mut app, "display_id", &merged.display_id);
     push_opt(&mut app, "incremental", &merged.incremental);
     push_opt(&mut app, "security_patch", &merged.security_patch);
+    push_opt(&mut app, "serial", &merged.serial);
     push_opt(&mut app, "characteristics", &merged.characteristics);
     push_opt(&mut app, "android_version", &merged.android_version);
+    push_opt(&mut app, "drm_security_level", &merged.drm_security_level);
+    if let Some(first_api) = merged.first_api_level {
+        app.insert(
+            "first_api_level".to_string(),
+            toml::Value::Integer(i64::from(first_api)),
+        );
+    }
 
     match &merged.sdk_int {
         Some(NumberSetting::Value(value)) => {

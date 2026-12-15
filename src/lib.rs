@@ -7,6 +7,7 @@ mod atexit;
 mod companion;
 mod config;
 mod cow_props;
+mod drm;
 mod fake;
 #[cfg(target_os = "android")]
 mod fg_observer;
@@ -18,6 +19,7 @@ mod spec;
 mod sys;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use companion::{handle_companion_request, spoof_system_props_via_companion};
 use config::Config;
@@ -31,6 +33,7 @@ use zygisk_api::{
 };
 
 pub(crate) const CONFIG_PATH: &str = "/data/adb/hollowx/config/config.toml";
+static KEEP_RESIDENT: AtomicBool = AtomicBool::new(false);
 
 /// 版本 banner 用的构建标识，格式为
 /// `v<版本> (<git hash>, built <YYYY-MM-DD HH:MM:SS ±HH:MM>) <上游仓库>`，例如
@@ -96,7 +99,9 @@ impl ZygiskModule for MyModule {
         _env: EnvUnowned,
         _args: &<V4 as ZygiskRaw>::AppSpecializeArgs,
     ) {
-        api.set_option(ZygiskOption::DlCloseModuleLibrary);
+        if !KEEP_RESIDENT.load(Ordering::Acquire) {
+            api.set_option(ZygiskOption::DlCloseModuleLibrary);
+        }
     }
 
     fn pre_server_specialize(
@@ -207,6 +212,12 @@ impl MyModule {
         // ── 统一执行流（按需调度）──────────────────────────────────────────
         // ① JNI 字段覆写（始终执行）
         fake_build_fields(env, &merged)?;
+        if let Some(level) = merged.drm_security_level.as_deref()
+            && !level.trim().is_empty()
+            && drm::install_drm_hook(api, env, level.trim())
+        {
+            KEEP_RESIDENT.store(true, Ordering::Release);
+        }
         if config.debug {
             info!("Build fields faked successfully");
         }
@@ -325,8 +336,10 @@ impl MyModule {
             warn!("Unreadable-context property synth failed: {e:#}");
         }
 
-        // ③ DlClose（始终执行）
-        api.set_option(ZygiskOption::DlCloseModuleLibrary);
+        // ③ DlClose（DRM hook 驻留时保留库，其余进程始终卸载）
+        if !KEEP_RESIDENT.load(Ordering::Acquire) {
+            api.set_option(ZygiskOption::DlCloseModuleLibrary);
+        }
         Ok(())
     }
 
