@@ -4,7 +4,7 @@
       <div
         v-if="activeToast"
         :key="activeToast.id"
-        class="m3-toast"
+        class="m3-toast t-body-md"
         :class="`m3-toast--${activeToast.tone}`"
         role="status"
         @click="dismissToast"
@@ -25,34 +25,35 @@ import { activeToast, dismissToast } from '../../utils/toast'
   left: 16px;
   right: 16px;
   bottom: calc(var(--nav-height) + var(--safe-bottom) + 12px);
-  max-width: 480px;
+  max-width: 420px;
   margin: 0 auto;
   z-index: 2000;
-  padding: 13px 18px;
+  padding: 12px 18px;
   border-radius: 14px;
-  background: #232830;
-  color: #f3f6fa;
-  font-size: 14px;
-  font-weight: 500;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-subtle);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
 
-:root.dark .m3-toast {
-  background: #e3e8f0;
-  color: #141820;
+.m3-toast--error {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  border-color: transparent;
 }
 
-.m3-toast--error {
-  background: var(--md-error);
-  color: #ffffff;
+.m3-toast--success {
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+  border-color: transparent;
 }
 
 .m3-toast-enter-active,
 .m3-toast-leave-active {
   transition:
     opacity 180ms ease,
-    transform 220ms var(--ease-emphasized);
+    transform 240ms var(--ease-enter);
 }
 
 .m3-toast-enter-from,

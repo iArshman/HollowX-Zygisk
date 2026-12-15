@@ -1,334 +1,511 @@
 <template>
-  <div class="hx-page">
-    <header class="hx-top-bar">
-      <h1 class="hx-page-title">{{ t('apps.title') }}</h1>
-      <span class="apps-count tabular">
-        {{
-          configStore.isGlobalEnabled
-            ? `Global · ${configStore.configuredAppCount} custom`
-            : `${configStore.configuredAppCount} active`
-        }}
-      </span>
-    </header>
+  <TopAppBar />
 
-    <!-- M3 Pill Search Bar -->
-    <div class="hx-search-bar">
-      <Search :size="18" />
+  <main class="st-main">
+    <!-- Native M3 Expressive Search Pill -->
+    <div class="st-search-pill">
+      <span class="material-symbols-outlined search-ico" style="font-size: 20px" aria-hidden="true">
+        search
+      </span>
       <input
         v-model="searchQuery"
         type="search"
-        :placeholder="t('apps.search_placeholder')"
+        placeholder="Search apps or package names..."
         autocomplete="off"
-        spellcheck="false"
       />
-      <button v-if="searchQuery" type="button" class="hx-icon-btn" @click="searchQuery = ''">
-        <X :size="16" />
+      <button
+        v-if="searchQuery"
+        type="button"
+        class="clear-btn"
+        aria-label="Clear search"
+        @click="searchQuery = ''"
+      >
+        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+          close
+        </span>
       </button>
     </div>
 
-    <!-- Clean Single-Line Filter Chips -->
-    <div class="hx-chip-row">
+    <!-- Expressive Filter Chips -->
+    <div class="st-chip-row">
       <button
         type="button"
-        class="hx-chip"
-        :class="{ 'hx-chip--active': filter === 'all' }"
-        @click="filter = 'all'"
+        class="st-chip"
+        :class="{ 'is-active': activeFilter === 'active' }"
+        :aria-pressed="activeFilter === 'active'"
+        @click="selectFilter('active')"
       >
-        {{ t('apps.filter.all') }}
+        <span
+          v-if="activeFilter === 'active'"
+          class="material-symbols-outlined"
+          style="font-size: 16px"
+          aria-hidden="true"
+        >
+          check
+        </span>
+        <span>Active ({{ activeOverrideCount }})</span>
       </button>
+
       <button
         type="button"
-        class="hx-chip"
-        :class="{ 'hx-chip--active': filter === 'spoofed' }"
-        @click="filter = 'spoofed'"
+        class="st-chip"
+        :class="{ 'is-active': activeFilter === 'user' }"
+        :aria-pressed="activeFilter === 'user'"
+        @click="selectFilter('user')"
       >
-        {{ t('apps.filter.spoofed') }}
+        <span
+          v-if="activeFilter === 'user'"
+          class="material-symbols-outlined"
+          style="font-size: 16px"
+          aria-hidden="true"
+        >
+          check
+        </span>
+        <span>User Apps</span>
       </button>
+
       <button
         type="button"
-        class="hx-chip"
-        :class="{ 'hx-chip--active': filter === 'custom' }"
-        @click="filter = 'custom'"
+        class="st-chip"
+        :class="{ 'is-active': activeFilter === 'system' }"
+        :aria-pressed="activeFilter === 'system'"
+        @click="selectFilter('system')"
       >
-        {{ t('apps.filter.custom') }} ({{ configStore.configuredAppCount }})
+        <span
+          v-if="activeFilter === 'system'"
+          class="material-symbols-outlined"
+          style="font-size: 16px"
+          aria-hidden="true"
+        >
+          check
+        </span>
+        <span>System Apps</span>
       </button>
-      <button
-        v-if="configStore.isGlobalEnabled"
-        type="button"
-        class="hx-chip"
-        :class="{ 'hx-chip--active': filter === 'excluded' }"
-        @click="filter = 'excluded'"
-      >
-        {{ t('apps.filter.excluded') }}
-      </button>
+
       <button
         type="button"
-        class="hx-chip"
-        :class="{ 'hx-chip--active': showSystem }"
-        @click="toggleSystemApps"
+        class="st-chip"
+        :class="{ 'is-active': activeFilter === 'all' }"
+        :aria-pressed="activeFilter === 'all'"
+        @click="selectFilter('all')"
       >
-        {{ t('apps.filter.system') }}
+        <span
+          v-if="activeFilter === 'all'"
+          class="material-symbols-outlined"
+          style="font-size: 16px"
+          aria-hidden="true"
+        >
+          check
+        </span>
+        <span>All</span>
       </button>
     </div>
 
-    <!-- Loading Skeleton -->
-    <div v-if="appsStore.loading && visibleApps.length === 0" class="hx-group">
-      <div v-for="n in 8" :key="n" class="hx-row">
-        <div class="skel-icon" />
-        <div class="hx-row-body">
-          <div class="skel-line skel-line--title" />
-          <div class="skel-line skel-line--sub" />
-        </div>
-      </div>
+    <!-- Loading State -->
+    <div v-if="appsStore.loading && displayedApps.length === 0" class="apps-empty">
+      <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+        hourglass_top
+      </span>
+      <p class="t-body-md">Loading installed apps...</p>
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="visibleApps.length === 0" class="empty-state">
-      <Smartphone :size="28" />
-      <p>{{ t('apps.empty') }}</p>
+    <div v-else-if="displayedApps.length === 0" class="apps-empty">
+      <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+        apps
+      </span>
+      <p class="t-body-md">
+        {{
+          activeFilter === 'active'
+            ? 'No custom per-app overrides yet. Switch to User Apps to configure any app.'
+            : 'No apps match your search.'
+        }}
+      </p>
+      <button
+        v-if="activeFilter === 'active'"
+        type="button"
+        class="st-pill-btn st-pill-btn--secondary"
+        @click="selectFilter('user')"
+      >
+        Browse User Apps
+      </button>
     </div>
 
-    <!-- Native Grouped Android App List -->
-    <div v-else class="hx-group">
+    <!-- Expressive Per-App Cards -->
+    <div v-else class="apps-list">
       <div
-        v-for="item in visibleApps"
-        :key="item.app.packageName"
-        class="hx-row hx-row--clickable"
-        @click="openEditor(item.app)"
+        v-for="app in visibleApps"
+        :key="app.packageName"
+        role="button"
+        tabindex="0"
+        class="app-card"
+        @click="navStore.openAppConfig(app)"
+        @keydown.enter.prevent="navStore.openAppConfig(app)"
       >
-        <div class="app-icon-box">
-          <img
-            v-if="iconSrc(item.app.packageName)"
-            :src="iconSrc(item.app.packageName)"
-            alt=""
-            loading="lazy"
-            class="app-icon-img"
-            @error="onIconError(item.app.packageName)"
+        <div class="app-card-top">
+          <div class="app-ident">
+            <div class="app-icon-box" :class="iconToneClass(app)">
+              <img
+                v-if="appIcons[app.packageName] && appIcons[app.packageName] !== 'fallback'"
+                :src="appIcons[app.packageName]"
+                :alt="app.appName"
+                class="app-icon-img"
+                @error="onIconError(app.packageName)"
+              />
+              <span
+                v-else
+                class="material-symbols-outlined"
+                style="font-size: 22px"
+                aria-hidden="true"
+              >
+                {{ fallbackIconFor(app) }}
+              </span>
+            </div>
+            <div class="app-titles">
+              <h3 class="t-title-md app-name truncate">{{ app.appName }}</h3>
+              <p class="t-mono-md app-pkg truncate">{{ app.packageName }}</p>
+            </div>
+          </div>
+
+          <M3Switch
+            size="md"
+            :model-value="hasCustomOverride(app.packageName)"
+            :aria-label="`Toggle ${app.appName} override`"
+            @click.stop
+            @update:model-value="onToggleAppSwitch(app, $event)"
           />
-          <Smartphone v-else :size="22" class="app-icon-fallback" />
         </div>
 
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ item.app.appName }}</span>
+        <!-- Active Model & Mode Strip -->
+        <div v-if="hasCustomOverride(app.packageName)" class="app-card-strip app-card-strip--pills">
           <span
-            class="hx-row-sub"
-            :class="{
-              'sub-active': item.eff.mode === 'custom' || item.eff.mode === 'template',
-              'sub-global': item.eff.mode === 'global',
-              mono: item.eff.mode === 'off',
-            }"
+            v-if="appDeviceLabel(app.packageName)"
+            class="mode-pill mode-pill--secondary t-label-md"
           >
-            {{ item.subtitle }}
+            {{ appDeviceLabel(app.packageName) }}
+          </span>
+          <span
+            v-if="hasDeviceOverride(app.packageName)"
+            class="mode-pill mode-pill--primary t-label-md"
+          >
+            Full
+          </span>
+          <span
+            v-if="hasSsaidOverride(app.packageName)"
+            class="mode-pill mode-pill--tertiary t-label-md"
+          >
+            Device ID
+          </span>
+          <span
+            v-if="appCarrierTag(app.packageName)"
+            class="mode-pill mode-pill--surface t-label-md"
+          >
+            {{ appCarrierTag(app.packageName) }}
           </span>
         </div>
 
-        <M3Switch
-          :model-value="item.switchOn"
-          :aria-label="`Toggle spoof for ${item.app.appName}`"
-          @change="(val: boolean) => handleQuickSwitch(item.app, item.eff.mode, val)"
-        />
+        <!-- Global / Default Strip -->
+        <div v-else class="app-card-strip app-card-strip--inherit">
+          <span class="t-body-sm inherit-text truncate">{{ inheritTextFor(app.packageName) }}</span>
+          <span class="t-label-md customize-link">Customize</span>
+        </div>
       </div>
-    </div>
 
-    <!-- Unified Per-App Sheet (Device + Carrier/Region + SSAID + Advanced) -->
-    <AppProfileSheet
-      v-model="sheetOpen"
-      :package-name="selectedApp?.packageName || ''"
-      :app="selectedApp"
-    />
-  </div>
+      <button
+        v-if="displayedApps.length > renderLimit"
+        type="button"
+        class="st-pill-btn st-pill-btn--surface load-more-btn"
+        @click="renderLimit += 60"
+      >
+        Show More ({{ displayedApps.length - renderLimit }} remaining)
+      </button>
+    </div>
+  </main>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Search, Smartphone, X } from '@lucide/vue'
+import TopAppBar from '../components/m3/TopAppBar.vue'
 import M3Switch from '../components/m3/M3Switch.vue'
-import AppProfileSheet from '../components/sheets/AppProfileSheet.vue'
 import { useAppsStore } from '../stores/apps'
 import { useConfigStore } from '../stores/config'
 import { useSsaidStore } from '../stores/ssaid'
-import { useSettingsStore } from '../stores/settings'
 import { useNavigationStore } from '../stores/navigation'
 import { useAppIcons } from '../composables/useAppIcons'
+import { OFFLINE_DEVICE_PRESETS, presetToTemplate } from '../utils/offlinePresets'
 import { showToast } from '../utils/toast'
-import { useI18n } from '../utils/i18n'
 import type { InstalledApp } from '../types'
 
-const { t } = useI18n()
+type AppFilter = 'active' | 'user' | 'system' | 'all'
+
 const appsStore = useAppsStore()
 const configStore = useConfigStore()
 const ssaidStore = useSsaidStore()
-const settingsStore = useSettingsStore()
 const navStore = useNavigationStore()
+const { appIcons, loadAppIcon, onIconError } = useAppIcons()
 
 const searchQuery = ref('')
-const filter = ref<'all' | 'spoofed' | 'custom' | 'excluded'>('all')
-const showSystem = ref(settingsStore.showSystemApps)
+const activeFilter = ref<AppFilter>('user')
+const renderLimit = ref(60)
+const initializedFilter = ref(false)
 
-const sheetOpen = ref(false)
-const selectedApp = ref<InstalledApp | null>(null)
+const ssaidMap = computed(() => {
+  const m = new Map<string, string>()
+  for (const t of ssaidStore.targets) {
+    m.set(t.package, t.ssaid)
+  }
+  return m
+})
 
-const { appIcons, onIconError, loadAppIcon } = useAppIcons()
-
-function iconSrc(pkg: string): string {
-  const val = appIcons.value[pkg]
-  return val && val !== 'fallback' ? val : ''
+function hasDeviceOverride(pkg: string): boolean {
+  return configStore.isPackageConfigured(pkg)
 }
 
-const ssaidSet = computed(() => new Set(ssaidStore.targets.map((item) => item.package)))
+function hasSsaidOverride(pkg: string): boolean {
+  return ssaidMap.value.has(pkg)
+}
 
-const enrichedApps = computed(() => {
-  const list = appsStore.installedApps.filter((a) => showSystem.value || !a.isSystem)
-  return list.map((app) => {
-    const eff = configStore.getEffectiveDeviceForApp(app.packageName)
-    const bare = app.packageName.split('@')[0]
-    const hasSsaid = ssaidSet.value.has(bare)
+function hasCustomOverride(pkg: string): boolean {
+  return hasDeviceOverride(pkg) || hasSsaidOverride(pkg)
+}
 
-    let subtitle = app.packageName
-    if (eff.mode === 'custom' || eff.mode === 'template') {
-      const parts = [eff.label]
-      if (eff.country) parts.push(eff.country)
-      if (hasSsaid) parts.push('SSAID')
-      subtitle = parts.join(' · ')
-    } else if (eff.mode === 'global') {
-      const parts = [`Global · ${eff.label}`]
-      if (hasSsaid) parts.push('SSAID')
-      subtitle = parts.join(' · ')
-    } else if (eff.mode === 'excluded') {
-      subtitle = hasSsaid ? 'Excluded from Global · SSAID' : t('apps.status.excluded')
-    } else if (hasSsaid) {
-      subtitle = `Android ID spoofed · ${app.packageName}`
+const activeOverrideCount = computed(() => {
+  const set = new Set<string>(configStore.configuredPackages)
+  for (const t of ssaidStore.targets) set.add(t.package)
+  return set.size
+})
+
+const globalLabel = computed(() => configStore.getGlobalDeviceSummary() || 'Main Profile')
+
+const allMergedApps = computed<InstalledApp[]>(() => {
+  const byPkg = new Map<string, InstalledApp>()
+  for (const app of appsStore.installedApps) {
+    byPkg.set(app.packageName, app)
+  }
+  const extraPkgs = new Set<string>([
+    ...configStore.configuredPackages,
+    ...ssaidStore.targets.map((t) => t.package),
+  ])
+  for (const pkg of extraPkgs) {
+    if (!byPkg.has(pkg)) {
+      const resolved = appsStore.resolvedPackageInfo[pkg]
+      byPkg.set(pkg, {
+        packageName: pkg,
+        appName: resolved?.appName || pkg.split('.').pop() || pkg,
+        isSystem: false,
+      })
     }
-
-    const switchOn = eff.mode === 'custom' || eff.mode === 'template' || eff.mode === 'global'
-
-    return { app, eff, hasSsaid, subtitle, switchOn }
+  }
+  return Array.from(byPkg.values()).sort((a, b) => {
+    const aActive = hasCustomOverride(a.packageName) ? 0 : 1
+    const bActive = hasCustomOverride(b.packageName) ? 0 : 1
+    if (aActive !== bActive) return aActive - bActive
+    return a.appName.localeCompare(b.appName)
   })
 })
 
-const visibleApps = computed(() => {
+const displayedApps = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
-  return enrichedApps.value
-    .filter((item) => {
-      if (filter.value === 'spoofed' && !item.switchOn && !item.hasSsaid) return false
-      if (filter.value === 'custom' && item.eff.mode !== 'custom' && item.eff.mode !== 'template') {
-        return false
-      }
-      if (filter.value === 'excluded' && item.eff.mode !== 'excluded') return false
-      if (!q) return true
-      return (
-        item.app.appName.toLowerCase().includes(q) ||
-        item.app.packageName.toLowerCase().includes(q) ||
-        item.eff.label.toLowerCase().includes(q)
-      )
-    })
-    .sort((a, b) => {
-      // Custom overrides first, then alphabetical
-      const rank = (m: string) =>
-        m === 'custom' || m === 'template' ? 0 : m === 'excluded' ? 2 : 1
-      const diff = rank(a.eff.mode) - rank(b.eff.mode)
-      if (diff !== 0) return diff
-      return a.app.appName.localeCompare(b.app.appName)
-    })
+  return allMergedApps.value.filter((app) => {
+    if (activeFilter.value === 'active' && !hasCustomOverride(app.packageName)) return false
+    if (activeFilter.value === 'user' && app.isSystem) return false
+    if (activeFilter.value === 'system' && !app.isSystem) return false
+    if (!q) return true
+    return app.appName.toLowerCase().includes(q) || app.packageName.toLowerCase().includes(q)
+  })
 })
+
+const visibleApps = computed(() => displayedApps.value.slice(0, renderLimit.value))
 
 watch(
   visibleApps,
-  (items) => {
-    for (const item of items.slice(0, 40)) {
-      loadAppIcon(item.app.packageName)
+  (list) => {
+    for (const app of list.slice(0, 30)) {
+      if (!appIcons.value[app.packageName]) {
+        void loadAppIcon(app.packageName)
+      }
     }
   },
   { immediate: true }
 )
 
-async function ensureAppsLoaded() {
-  await appsStore.loadInstalledApps({
-    includeSystem: showSystem.value,
-    resolvePackages: configStore.configuredPackages,
-  })
-}
+watch([activeFilter, searchQuery], () => {
+  renderLimit.value = 60
+})
 
-async function toggleSystemApps() {
-  showSystem.value = !showSystem.value
-  settingsStore.setShowSystemApps(showSystem.value)
-  await ensureAppsLoaded()
-}
-
-function openEditor(app: InstalledApp) {
-  selectedApp.value = app
-  sheetOpen.value = true
-}
-
-async function handleQuickSwitch(
-  app: InstalledApp,
-  currentMode: 'custom' | 'template' | 'global' | 'excluded' | 'off',
-  nextOn: boolean
-) {
-  if (configStore.isGlobalEnabled) {
-    if (!nextOn) {
-      // Turn off spoofing for this app -> clear any custom override + exclude from Global
-      await configStore.clearAppConfig(app.packageName)
-      await configStore.setPackageGlobalExclusion(app.packageName, true)
-      showToast(`${app.appName} excluded from Global`)
-    } else {
-      // Re-enable Global for this app
-      await configStore.setPackageGlobalExclusion(app.packageName, false)
-      showToast(`${app.appName} using Global profile`)
-    }
-    return
-  }
-
-  // Per-App Only Mode
-  if (nextOn) {
-    openEditor(app)
-  } else if (currentMode === 'custom' || currentMode === 'template') {
-    await configStore.clearAppConfig(app.packageName)
-    showToast(`Spoofing disabled for ${app.appName}`)
-  }
-}
-
-watch(
-  () => navStore.editingPackage,
-  (pkg) => {
-    if (!pkg) return
-    const consumed = navStore.consumeEditingPackage()
-    if (!consumed) return
-    const existing = appsStore.installedApps.find((a) => a.packageName === consumed)
-    selectedApp.value = existing || {
-      packageName: consumed,
-      appName: consumed.split('@')[0],
-    }
-    sheetOpen.value = true
-  },
-  { immediate: true }
-)
-
-onMounted(() => {
-  ensureAppsLoaded()
-  if (!ssaidStore.loaded) {
-    ssaidStore.refresh().catch(() => {})
+onMounted(async () => {
+  await appsStore.ensureUserAppsLoaded()
+  if (!initializedFilter.value) {
+    initializedFilter.value = true
+    activeFilter.value = activeOverrideCount.value > 0 ? 'active' : 'user'
   }
 })
+
+async function selectFilter(next: AppFilter) {
+  activeFilter.value = next
+  if (next === 'system' || next === 'all') {
+    await appsStore.ensureSystemAppsLoaded()
+  }
+}
+
+function appDeviceLabel(pkg: string): string {
+  const tplName = configStore.getAppTemplate(pkg)
+  if (tplName) return tplName
+  const direct = configStore.getAppConfig(pkg)
+  if (direct) return direct.model || direct.marketname || direct.brand || 'Custom Device'
+  return ''
+}
+
+function appCarrierTag(pkg: string): string {
+  const eff = configStore.getEffectiveDeviceForApp(pkg)
+  if (eff.country && eff.carrier) return `${eff.country.toUpperCase()} • ${eff.carrier}`
+  if (eff.carrier) return eff.carrier
+  if (eff.country) return eff.country.toUpperCase()
+  return ''
+}
+
+function inheritTextFor(pkg: string): string {
+  if (configStore.isPackageExcludedFromGlobal(pkg)) {
+    return 'Excluded from Global (Real hardware)'
+  }
+  if (configStore.isGlobalEnabled) {
+    return `Using Global Persona (${globalLabel.value})`
+  }
+  return 'Using Original Hardware'
+}
+
+function fallbackIconFor(app: InstalledApp): string {
+  const p = app.packageName.toLowerCase()
+  if (p.includes('game') || p.includes('pubg') || p.includes('genshin') || p.includes('tencent')) {
+    return 'sports_esports'
+  }
+  if (p.includes('photo') || p.includes('camera') || p.includes('gallery')) {
+    return 'photo_library'
+  }
+  if (p.includes('bank') || p.includes('pay') || p.includes('wallet')) {
+    return 'account_balance'
+  }
+  return app.isSystem ? 'android' : 'apps'
+}
+
+function iconToneClass(app: InstalledApp): string {
+  if (!hasCustomOverride(app.packageName)) return 'app-icon-box--muted'
+  if (hasSsaidOverride(app.packageName) && !hasDeviceOverride(app.packageName)) {
+    return 'app-icon-box--tertiary'
+  }
+  return app.isSystem ? 'app-icon-box--success' : 'app-icon-box--primary'
+}
+
+async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
+  const pkg = app.packageName
+  try {
+    if (!next) {
+      await configStore.clearAppConfig(pkg)
+      if (hasSsaidOverride(pkg)) {
+        await ssaidStore.removeTarget(pkg)
+      }
+      showToast(`${app.appName} reset to default`)
+      return
+    }
+
+    // Turning ON: assign existing saved template or flagship preset immediately
+    const savedNames = Object.keys(configStore.getTemplates())
+    const globalTpl = configStore.globalConfig?.template
+    const pickName = savedNames.find((n) => n !== globalTpl) || savedNames[0] || ''
+
+    if (pickName) {
+      await configStore.assignAppToTemplate(pkg, pickName)
+      showToast(`${app.appName} → ${pickName}`, 'success')
+    } else {
+      const flagship = OFFLINE_DEVICE_PRESETS[0]
+      await configStore.setTemplate(flagship.displayName, presetToTemplate(flagship))
+      await configStore.assignAppToTemplate(pkg, flagship.displayName)
+      showToast(`${app.appName} → ${flagship.displayName}`, 'success')
+    }
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Failed to toggle app override', 'error')
+  }
+}
 </script>
 
 <style scoped>
-.apps-count {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--md-on-surface-muted);
+.search-ico {
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-on-surface-variant);
+}
+
+.apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-card {
+  border-radius: 16px;
+  background: var(--md-surface-container-low);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  transition: background var(--dur-state) var(--ease-state);
+}
+
+.app-card:active {
+  background: var(--md-surface-container);
+}
+
+.app-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.app-ident {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
 }
 
 .app-icon-box {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  overflow: hidden;
-  background: var(--md-surface-container-high);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   flex-shrink: 0;
+}
+
+.app-icon-box--primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.app-icon-box--tertiary {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.app-icon-box--success {
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+}
+
+.app-icon-box--muted {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
 }
 
 .app-icon-img {
@@ -337,54 +514,91 @@ onMounted(() => {
   object-fit: cover;
 }
 
-.app-icon-fallback {
-  color: var(--md-on-surface-muted);
+.app-titles {
+  min-width: 0;
+  flex: 1;
 }
 
-.sub-active {
-  color: var(--md-primary);
-  font-weight: 500;
+.app-name {
+  margin: 0;
+  color: var(--md-on-surface);
 }
 
-.sub-global {
+.app-pkg {
+  margin: 0;
   color: var(--md-on-surface-variant);
 }
 
-.empty-state {
-  padding: 56px 24px;
+.app-card-strip {
+  padding-top: 8px;
+  border-top: 1px solid rgba(63, 72, 74, 0.3);
+}
+
+.app-card-strip--pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-card-strip--inherit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mode-pill {
+  padding: 4px 10px;
+  border-radius: 9999px;
+}
+
+.mode-pill--secondary {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.mode-pill--primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.mode-pill--tertiary {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.mode-pill--surface {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+}
+
+.inherit-text {
+  color: var(--md-on-surface-variant);
+}
+
+.customize-link {
+  color: var(--md-primary);
+  flex-shrink: 0;
+}
+
+.apps-empty {
+  padding: 44px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  color: var(--md-on-surface-muted);
   text-align: center;
+  color: var(--md-on-surface-variant);
 }
 
-.empty-state p {
+.apps-empty p {
   margin: 0;
-  font-size: 14px;
+  max-width: 280px;
 }
 
-.skel-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--md-surface-container-high);
-  flex-shrink: 0;
-}
-
-.skel-line {
-  height: 12px;
-  border-radius: 6px;
-  background: var(--md-surface-container-high);
-}
-
-.skel-line--title {
-  width: 46%;
-}
-
-.skel-line--sub {
-  width: 68%;
-  margin-top: 6px;
+.load-more-btn {
+  align-self: center;
+  margin-top: 4px;
 }
 </style>

@@ -1,206 +1,232 @@
 <template>
   <M3Sheet
-    v-model="open"
+    :model-value="modelValue"
     title="Carrier, SIM & Region"
-    subtitle="1,670 Global Operators · Auto Timezone & Locale"
+    subtitle="1,670 global telecom operators with timezone & locale"
+    full-height
+    @update:model-value="$emit('update:modelValue', $event)"
   >
-    <div class="hx-section-label">Quick Regions</div>
-    <div class="region-grid">
-      <button
-        v-for="preset in REGION_QUICK_PRESETS"
-        :key="preset.id"
-        type="button"
-        class="region-tile"
-        @click="pickRegion(preset)"
-      >
-        <span class="region-code mono">{{ preset.country.toUpperCase() }}</span>
-        <span class="region-name">{{ preset.carrierName }}</span>
-        <span class="region-tz">{{ preset.locale }}</span>
-      </button>
-    </div>
+    <section class="cp-section">
+      <div class="t-label-md cp-label">QUICK REGIONS</div>
+      <div class="cp-region-grid">
+        <button
+          v-for="reg in REGION_QUICK_PRESETS"
+          :key="reg.id"
+          type="button"
+          class="cp-region-card"
+          @click="pickQuickRegion(reg)"
+        >
+          <span class="t-title-sm cp-region-title truncate">{{ reg.label }}</span>
+          <span class="t-mono-sm cp-region-sub truncate"
+            >{{ reg.carrierName }} • {{ reg.plmn }}</span
+          >
+        </button>
+      </div>
+    </section>
 
-    <div class="hx-section-label">All Global Carriers (1,670)</div>
-    <div class="hx-search-bar">
-      <Search :size="18" />
-      <input
-        v-model="query"
-        type="search"
-        placeholder="Search carrier, country ISO, or PLMN (e.g. T-Mobile, 310260)..."
-        autocomplete="off"
-      />
-      <button v-if="query" type="button" class="hx-icon-btn" @click="query = ''">
-        <X :size="16" />
-      </button>
-    </div>
+    <section class="cp-section">
+      <div class="t-label-md cp-label">ALL GLOBAL CARRIERS (1,670)</div>
+      <div class="st-search-pill">
+        <span class="material-symbols-outlined search-ico" style="font-size: 20px">search</span>
+        <input
+          v-model="searchQuery"
+          type="search"
+          placeholder="Search Verizon, Jio, Jazz, NTT, MCC/MNC..."
+          autocomplete="off"
+        />
+      </div>
 
-    <div v-if="loading" class="picker-empty">Loading global carrier directory...</div>
-    <div v-else-if="filtered.length === 0" class="picker-empty">No matching carriers found.</div>
-    <div v-else class="hx-group">
-      <button
-        v-for="op in filtered"
-        :key="`${op.country}:${op.plmn}:${op.name}`"
-        type="button"
-        class="hx-row hx-row--clickable"
-        @click="pickOperator(op)"
-      >
-        <div class="hx-row-icon">
-          <Radio :size="18" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ op.name }}</span>
-          <span class="hx-row-sub mono">
-            {{ op.country.toUpperCase() }} · PLMN {{ op.plmn }} · {{ countryTz(op.country).locale }}
-          </span>
-        </div>
-        <ChevronRight :size="18" class="hx-row-trail" />
-      </button>
-    </div>
+      <div v-if="loading" class="cp-empty t-body-md">Loading carriers...</div>
+      <div v-else class="cp-list">
+        <button
+          v-for="(op, idx) in filteredOperators"
+          :key="`${op.plmn}-${op.name}-${idx}`"
+          type="button"
+          class="cp-op-row"
+          @click="pickOperator(op)"
+        >
+          <div class="cp-op-info">
+            <div class="t-title-sm cp-op-name truncate">{{ op.name }}</div>
+            <div class="t-mono-sm cp-op-meta truncate">
+              {{ op.country.toUpperCase() }} • PLMN {{ op.plmn }} •
+              {{ COUNTRY_LOCALE_TZ[op.country.toLowerCase()]?.locale || 'en-US' }}
+            </div>
+          </div>
+          <span class="cp-iso-badge t-mono-sm">{{ op.country.toUpperCase() }}</span>
+        </button>
+      </div>
+    </section>
   </M3Sheet>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ChevronRight, Radio, Search, X } from '@lucide/vue'
 import M3Sheet from './M3Sheet.vue'
+import type { CarrierState } from '../../utils/carrierProps'
 import {
   COUNTRY_LOCALE_TZ,
-  REGION_QUICK_PRESETS,
   loadGuiseOperators,
+  REGION_QUICK_PRESETS,
   type GuiseOperatorEntry,
   type RegionQuickPreset,
 } from '../../utils/guiseCatalogs'
-
-export interface CarrierSelection {
-  carrierName: string
-  plmn: string
-  country: string
-  timezone: string
-  locale: string
-}
 
 const props = defineProps<{ modelValue: boolean }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  select: [selection: CarrierSelection]
+  select: [state: CarrierState]
 }>()
 
-const open = computed({
-  get: () => props.modelValue,
-  set: (v: boolean) => emit('update:modelValue', v),
-})
-
-const query = ref('')
-const loading = ref(false)
 const operators = ref<GuiseOperatorEntry[]>([])
+const loading = ref(false)
+const searchQuery = ref('')
 
-const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return operators.value.slice(0, 60)
-  return operators.value
-    .filter(
-      (op) =>
-        op.name.toLowerCase().includes(q) ||
-        op.country.toLowerCase().includes(q) ||
-        op.plmn.includes(q)
-    )
-    .slice(0, 60)
+const filteredOperators = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const list = q
+    ? operators.value.filter(
+        (op) =>
+          op.name.toLowerCase().includes(q) ||
+          op.plmn.toLowerCase().includes(q) ||
+          op.country.toLowerCase().includes(q)
+      )
+    : operators.value
+  return list.slice(0, 80)
 })
 
-function countryTz(iso: string) {
-  return (
-    COUNTRY_LOCALE_TZ[iso.toLowerCase()] || {
-      timezone: 'UTC',
-      locale: 'en-US',
-      label: iso.toUpperCase(),
+watch(
+  () => props.modelValue,
+  async (open) => {
+    if (!open) return
+    searchQuery.value = ''
+    if (operators.value.length > 0 || loading.value) return
+    loading.value = true
+    try {
+      operators.value = await loadGuiseOperators()
+    } finally {
+      loading.value = false
     }
-  )
-}
-
-watch(open, async (isOpen) => {
-  if (!isOpen) return
-  query.value = ''
-  if (operators.value.length > 0 || loading.value) return
-  loading.value = true
-  try {
-    operators.value = await loadGuiseOperators()
-  } finally {
-    loading.value = false
   }
-})
+)
 
-function pickRegion(preset: RegionQuickPreset) {
+function pickQuickRegion(reg: RegionQuickPreset) {
   emit('select', {
-    carrierName: preset.carrierName,
-    plmn: preset.plmn,
-    country: preset.country,
-    timezone: preset.timezone,
-    locale: preset.locale,
+    carrierName: reg.carrierName,
+    plmn: reg.plmn,
+    country: reg.country.toLowerCase(),
+    timezone: reg.timezone,
+    locale: reg.locale,
   })
-  open.value = false
+  emit('update:modelValue', false)
 }
 
 function pickOperator(op: GuiseOperatorEntry) {
-  const meta = countryTz(op.country)
+  const iso = op.country.toLowerCase()
+  const fallback = COUNTRY_LOCALE_TZ[iso]
   emit('select', {
     carrierName: op.name,
     plmn: op.plmn,
-    country: op.country.toLowerCase(),
-    timezone: meta.timezone,
-    locale: meta.locale,
+    country: iso,
+    timezone: fallback?.timezone || '',
+    locale: fallback?.locale || '',
   })
-  open.value = false
+  emit('update:modelValue', false)
 }
 </script>
 
 <style scoped>
-.region-grid {
+.cp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cp-label {
+  color: var(--md-on-surface-variant);
+  padding: 0 4px;
+}
+
+.cp-region-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.region-tile {
+.cp-region-card {
+  border-radius: 14px;
+  background: var(--md-surface-container-low);
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: var(--r-md);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-variant);
+  gap: 3px;
   text-align: left;
-  transition:
-    background 150ms ease,
-    transform 150ms var(--ease-emphasized);
+  transition: background var(--dur-state) var(--ease-state);
 }
 
-.region-tile:active {
+.cp-region-card:active {
   background: var(--md-secondary-container);
-  transform: scale(0.98);
 }
 
-.region-code {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--md-primary);
-}
-
-.region-name {
-  font-size: 14px;
-  font-weight: 600;
+.cp-region-title {
   color: var(--md-on-surface);
 }
 
-.region-tz {
-  font-size: 12px;
-  color: var(--md-on-surface-muted);
+.cp-region-sub {
+  color: var(--md-on-surface-variant);
 }
 
-.picker-empty {
-  padding: 28px 16px;
+.search-ico {
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.cp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp-op-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--md-surface-container-low);
+  text-align: left;
+}
+
+.cp-op-row:active {
+  background: var(--md-surface-container-high);
+}
+
+.cp-op-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cp-op-name {
+  color: var(--md-on-surface);
+}
+
+.cp-op-meta {
+  color: var(--md-on-surface-variant);
+  margin-top: 2px;
+}
+
+.cp-iso-badge {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  flex-shrink: 0;
+}
+
+.cp-empty {
+  padding: 24px;
   text-align: center;
-  font-size: 14px;
-  color: var(--md-on-surface-muted);
+  color: var(--md-on-surface-variant);
 }
 </style>

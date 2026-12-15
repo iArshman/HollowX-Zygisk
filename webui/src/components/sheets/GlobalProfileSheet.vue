@@ -1,238 +1,179 @@
 <template>
   <M3Sheet
-    v-model="open"
-    :title="t('global_sheet.title')"
-    subtitle="Applies to all apps · Per-App overrides take priority"
+    :model-value="modelValue"
+    title="Main Profile (Global)"
+    subtitle="System-wide identity • Works alongside Per-App overrides"
     full-height
+    @update:model-value="$emit('update:modelValue', $event)"
   >
-    <div class="hx-group">
-      <div class="hx-row">
-        <div class="hx-row-icon" :class="enabled ? 'hx-row-icon--primary' : ''">
-          <Globe :size="20" />
+    <!-- Global Enable Card -->
+    <article class="gp-card">
+      <div class="gp-row">
+        <div class="gp-copy">
+          <span class="t-title-md gp-title">Global System Spoofing</span>
+          <span class="t-body-sm gp-sub">
+            Turn off anytime to run in Per-App Only mode. Core system &amp; root managers are always
+            protected.
+          </span>
         </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('global_sheet.enable_title') }}</span>
-          <span class="hx-row-sub">{{ t('global_sheet.enable_sub') }}</span>
-        </div>
-        <M3Switch v-model="enabled" aria-label="Enable Global Spoofing" />
+        <M3Switch v-model="enabled" size="md" />
       </div>
-    </div>
+    </article>
 
-    <div class="safe-info-bar">
-      <ShieldCheck :size="17" />
-      <span>{{ t('home.global_protected_note') }}</span>
-    </div>
-
-    <!-- Global Device Identity -->
-    <section class="sheet-block">
-      <div class="hx-section-label">Global Device Identity</div>
-      <div class="hx-card device-card">
-        <div class="device-card-head">
-          <div class="hx-row-icon hx-row-icon--primary">
-            <Smartphone :size="20" />
-          </div>
-          <div class="hx-row-body">
-            <span class="hx-row-title">
-              {{ form.marketname || form.model || 'No global device selected' }}
-            </span>
-            <span class="hx-row-sub mono">
-              {{
-                form.brand || form.device
-                  ? `${form.brand || '—'} · ${form.model || '—'} · ${form.device || '—'}`
-                  : 'Pick from Saved, 16 Flagships, or 54,827 certified devices'
-              }}
+    <!-- Selected Phone Card -->
+    <article class="gp-card">
+      <div class="gp-row">
+        <div class="gp-phone-left">
+          <div class="gp-phone-ico">
+            <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+              smartphone
             </span>
           </div>
+          <div class="gp-copy">
+            <span class="t-label-md gp-kicker">SELECTED PROFILE</span>
+            <span class="t-title-md gp-title truncate">{{ activeLabel }}</span>
+          </div>
         </div>
-
-        <div class="action-row">
-          <button
-            type="button"
-            class="hx-btn hx-btn--filled hx-btn--sm"
-            @click="devicePickerOpen = true"
-          >
-            <Search :size="16" />
-            Choose Device
-          </button>
-          <button type="button" class="hx-btn hx-btn--tonal hx-btn--sm" @click="pickRandom">
-            <Shuffle :size="16" />
-            Random Flagship
-          </button>
-        </div>
-
-        <div class="field-grid-2">
-          <label class="hx-field">
-            <span class="hx-field-label">Brand</span>
-            <input v-model="form.brand" class="hx-input" placeholder="e.g. google" />
-          </label>
-          <label class="hx-field">
-            <span class="hx-field-label">Model</span>
-            <input v-model="form.model" class="hx-input mono" placeholder="e.g. Pixel 9 Pro XL" />
-          </label>
-        </div>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--secondary"
+          @click="devicePickerOpen = true"
+        >
+          Change
+        </button>
       </div>
-    </section>
+    </article>
 
-    <!-- Global Carrier, SIM & Region -->
-    <section class="sheet-block">
-      <div class="hx-section-label">Global Carrier, SIM & Region (Optional)</div>
-      <div class="hx-card device-card">
-        <div class="device-card-head">
-          <div class="hx-row-icon" :class="carrierActive ? 'hx-row-icon--primary' : ''">
-            <Radio :size="20" />
-          </div>
-          <div class="hx-row-body">
-            <span class="hx-row-title">
-              {{
-                carrierActive
-                  ? `${carrier.carrierName || 'Custom SIM'} (${carrier.country.toUpperCase() || '--'})`
-                  : 'Using real SIM, carrier & timezone'
-              }}
-            </span>
-            <span v-if="carrierActive" class="hx-row-sub mono">
-              PLMN {{ carrier.plmn || '—' }} · {{ carrier.locale || '—' }} ·
-              {{ carrier.timezone || '—' }}
-            </span>
-          </div>
+    <!-- Carrier & Region -->
+    <article class="gp-card">
+      <div class="gp-row">
+        <div class="gp-copy">
+          <span class="t-title-md gp-title">Global Carrier &amp; Region</span>
+          <span class="t-body-sm gp-sub">
+            {{
+              hasCarrier
+                ? `${carrier.carrierName} • ${carrier.country.toUpperCase()} • ${carrier.timezone || 'Default TZ'}`
+                : 'Optional: spoof SIM operator, locale & timezone globally'
+            }}
+          </span>
         </div>
-        <div class="action-row">
+        <div class="gp-actions">
           <button
+            v-if="hasCarrier"
             type="button"
-            class="hx-btn hx-btn--tonal hx-btn--sm"
-            @click="carrierPickerOpen = true"
-          >
-            <Radio :size="16" />
-            Select Region / Carrier
-          </button>
-          <button
-            v-if="carrierActive"
-            type="button"
-            class="hx-btn hx-btn--outlined hx-btn--sm"
+            class="st-pill-btn st-pill-btn--error-text"
             @click="clearCarrier"
           >
             Clear
           </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Excluded Packages -->
-    <section v-if="excludedList.length > 0" class="sheet-block">
-      <div class="hx-section-label">Excluded from Global ({{ excludedList.length }})</div>
-      <div class="hx-group">
-        <div v-for="pkg in excludedList" :key="pkg" class="hx-row">
-          <div class="hx-row-body">
-            <span class="hx-row-title mono">{{ pkg }}</span>
-            <span class="hx-row-sub">Bypasses Global profile</span>
-          </div>
           <button
             type="button"
-            class="hx-icon-btn"
-            aria-label="Remove exclusion"
-            @click="removeExcluded(pkg)"
+            class="st-pill-btn st-pill-btn--secondary"
+            @click="carrierPickerOpen = true"
           >
-            <X :size="18" />
+            {{ hasCarrier ? 'Change' : 'Select' }}
           </button>
         </div>
       </div>
-    </section>
+    </article>
 
-    <!-- Advanced Accordion -->
-    <section class="sheet-block">
-      <div class="hx-group">
-        <button
-          type="button"
-          class="hx-row hx-row--clickable"
-          @click="advancedOpen = !advancedOpen"
-        >
-          <div
-            class="hx-row-icon"
-            :class="safetyReport.findings.length > 0 ? 'hx-row-icon--warn' : ''"
-          >
-            <SlidersHorizontal :size="19" />
-          </div>
-          <div class="hx-row-body">
-            <span class="hx-row-title">Advanced Global Properties</span>
-            <span class="hx-row-sub">Fingerprint, Build ID, SoC, Custom Props</span>
-          </div>
-          <ChevronDown
-            :size="18"
-            class="hx-row-trail chevron-rot"
-            :class="{ rotated: advancedOpen }"
+    <!-- Editable Core Props -->
+    <article class="gp-card">
+      <h3 class="t-title-md gp-title">Build Properties</h3>
+      <div class="gp-grid">
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Brand</label>
+          <input v-model="form.brand" type="text" class="st-input" placeholder="google" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Model</label>
+          <input v-model="form.model" type="text" class="st-input" placeholder="Pixel 9 Pro XL" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Device / Codename</label>
+          <input v-model="form.device" type="text" class="st-input" placeholder="komodo" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Manufacturer</label>
+          <input v-model="form.manufacturer" type="text" class="st-input" placeholder="Google" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Android Version</label>
+          <input v-model="form.android_version" type="text" class="st-input" placeholder="15" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Security Patch</label>
+          <input
+            v-model="form.security_patch"
+            type="text"
+            class="st-input"
+            placeholder="2025-11-05"
           />
-        </button>
-
-        <div v-if="advancedOpen" class="advanced-body">
-          <div class="field-grid-2">
-            <label class="hx-field">
-              <span class="hx-field-label">Manufacturer</span>
-              <input v-model="form.manufacturer" class="hx-input" />
-            </label>
-            <label class="hx-field">
-              <span class="hx-field-label">Market Name</span>
-              <input v-model="form.marketname" class="hx-input" />
-            </label>
-            <label class="hx-field">
-              <span class="hx-field-label">Device</span>
-              <input v-model="form.device" class="hx-input mono" />
-            </label>
-            <label class="hx-field">
-              <span class="hx-field-label">Product</span>
-              <input v-model="form.product" class="hx-input mono" />
-            </label>
-            <label class="hx-field">
-              <span class="hx-field-label">Build ID</span>
-              <input v-model="form.build_id" class="hx-input mono" />
-            </label>
-            <label class="hx-field">
-              <span class="hx-field-label">SoC Model</span>
-              <input v-model="form.soc_model" class="hx-input mono" />
-            </label>
-          </div>
-          <label class="hx-field">
-            <span class="hx-field-label">Build Fingerprint</span>
-            <input v-model="form.fingerprint" class="hx-input mono" />
-          </label>
-          <label class="hx-field">
-            <span class="hx-field-label">Extra Custom Props (key=value)</span>
-            <textarea v-model="extraPropsText" class="hx-textarea mono" />
-          </label>
         </div>
       </div>
-    </section>
+      <div class="gp-field">
+        <label class="t-label-md gp-label">Build Fingerprint</label>
+        <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
+      </div>
+    </article>
+
+    <!-- Excluded Packages Summary -->
+    <article class="gp-card">
+      <h3 class="t-title-md gp-title">Excluded Packages ({{ excludedPackages.length }})</h3>
+      <p class="t-body-sm gp-sub">
+        Apps listed here bypass the Global Profile and keep real hardware properties. You can also
+        toggle exclusion per app in the Apps tab.
+      </p>
+      <div v-if="excludedPackages.length > 0" class="excl-chips">
+        <button
+          v-for="pkg in excludedPackages"
+          :key="pkg"
+          type="button"
+          class="excl-chip t-mono-sm"
+          @click="removeExclusion(pkg)"
+        >
+          <span>{{ pkg }}</span>
+          <span class="material-symbols-outlined" style="font-size: 14px">close</span>
+        </button>
+      </div>
+    </article>
 
     <template #footer>
-      <button type="button" class="hx-btn hx-btn--outlined" @click="open = false">
-        {{ t('common.cancel') }}
+      <button
+        type="button"
+        class="st-pill-btn st-pill-btn--surface st-pill-btn--lg"
+        @click="$emit('update:modelValue', false)"
+      >
+        Cancel
       </button>
-      <button type="button" class="hx-btn hx-btn--filled" :disabled="saving" @click="handleSave">
-        {{ saving ? t('common.loading') : t('common.save_apply') }}
+      <button
+        type="button"
+        class="st-pill-btn st-pill-btn--primary st-pill-btn--lg gp-save"
+        :disabled="saving"
+        @click="onSave"
+      >
+        {{ saving ? 'Saving...' : 'Save Main Profile' }}
       </button>
     </template>
-  </M3Sheet>
 
-  <DevicePickerSheet v-model="devicePickerOpen" @select="onDeviceSelected" />
-  <CarrierPickerSheet v-model="carrierPickerOpen" @select="onCarrierSelected" />
+    <DevicePickerSheet
+      v-model="devicePickerOpen"
+      title="Select Main Profile Phone"
+      @select="onPickDevice"
+    />
+
+    <CarrierPickerSheet v-model="carrierPickerOpen" @select="onPickCarrier" />
+  </M3Sheet>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import {
-  ChevronDown,
-  Globe,
-  Radio,
-  Search,
-  ShieldCheck,
-  Shuffle,
-  SlidersHorizontal,
-  Smartphone,
-  X,
-} from '@lucide/vue'
 import M3Sheet from '../m3/M3Sheet.vue'
 import M3Switch from '../m3/M3Switch.vue'
-import DevicePickerSheet from '../m3/DevicePickerSheet.vue'
-import CarrierPickerSheet, { type CarrierSelection } from '../m3/CarrierPickerSheet.vue'
+import DevicePickerSheet, { type DevicePickResult } from '../m3/DevicePickerSheet.vue'
+import CarrierPickerSheet from '../m3/CarrierPickerSheet.vue'
 import { useConfigStore } from '../../stores/config'
+import type { GlobalConfig } from '../../types'
 import {
   extractCarrierState,
   extractNonCarrierPropsText,
@@ -240,31 +181,37 @@ import {
   mergeCarrierAndRawProps,
   type CarrierState,
 } from '../../utils/carrierProps'
-import { pickRandomPreset, presetToTemplate } from '../../utils/offlinePresets'
-import { evaluateDeviceSafety } from '../../utils/propSafety'
 import { showToast } from '../../utils/toast'
-import { useI18n } from '../../utils/i18n'
-import type { DeviceInfo, GlobalConfig } from '../../types'
 
 const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
-const { t } = useI18n()
 const configStore = useConfigStore()
 
-const open = computed({
-  get: () => props.modelValue,
-  set: (v: boolean) => emit('update:modelValue', v),
-})
-
 const enabled = ref(false)
+const templateRef = ref('')
+const excludedPackages = ref<string[]>([])
 const saving = ref(false)
-const advancedOpen = ref(false)
 const devicePickerOpen = ref(false)
 const carrierPickerOpen = ref(false)
-const excludedList = ref<string[]>([])
-const extraPropsText = ref('')
-const form = reactive<DeviceInfo>({})
+
+const form = reactive({
+  brand: '',
+  manufacturer: '',
+  model: '',
+  device: '',
+  product: '',
+  fingerprint: '',
+  android_version: '',
+  security_patch: '',
+  soc_model: '',
+  build_id: '',
+  display_id: '',
+  incremental: '',
+  marketname: '',
+})
+
+const rawProps = ref('')
 const carrier = reactive<CarrierState>({
   carrierName: '',
   plmn: '',
@@ -273,52 +220,81 @@ const carrier = reactive<CarrierState>({
   locale: '',
 })
 
-const carrierActive = computed(() => hasCarrierState(carrier))
-const safetyReport = computed(() =>
-  evaluateDeviceSafety({
-    ...form,
-    custom_props: mergeCarrierAndRawProps(carrier, extraPropsText.value),
-  })
+const hasCarrier = computed(() => hasCarrierState(carrier))
+const activeLabel = computed(
+  () => templateRef.value || form.marketname || form.model || 'Not Selected'
 )
 
-function loadState() {
+function hydrate() {
   const g = configStore.globalConfig
-  enabled.value = Boolean(g.enabled)
-  excludedList.value = [...(g.exclude_packages || [])]
-  for (const key of Object.keys(form) as (keyof DeviceInfo)[]) delete form[key]
-  const { enabled: _e, template: _t, exclude_packages: _x, ...deviceFields } = g
-  Object.assign(form, deviceFields)
-  Object.assign(carrier, extractCarrierState(g.custom_props))
-  extraPropsText.value = extractNonCarrierPropsText(g.custom_props)
-  advancedOpen.value = false
+  enabled.value = Boolean(g?.enabled)
+  templateRef.value = g?.template || ''
+  excludedPackages.value = [...(g?.exclude_packages || [])]
+
+  const base = g?.template ? configStore.getTemplate(g.template) : null
+  const merged = { ...(base || {}), ...(g || {}) }
+
+  form.brand = merged.brand || ''
+  form.manufacturer = merged.manufacturer || ''
+  form.model = merged.model || ''
+  form.device = merged.device || ''
+  form.product = merged.product || ''
+  form.fingerprint = merged.fingerprint || ''
+  form.android_version = merged.android_version || ''
+  form.security_patch = merged.security_patch || ''
+  form.soc_model = merged.soc_model || ''
+  form.build_id = merged.build_id || ''
+  form.display_id = merged.display_id || ''
+  form.incremental = merged.incremental || ''
+  form.marketname = merged.marketname || ''
+
+  const c = extractCarrierState(merged.custom_props)
+  carrier.carrierName = c.carrierName
+  carrier.plmn = c.plmn
+  carrier.country = c.country
+  carrier.timezone = c.timezone
+  carrier.locale = c.locale
+  rawProps.value = extractNonCarrierPropsText(merged.custom_props)
 }
 
 watch(
-  open,
-  (isOpen) => {
-    if (isOpen) loadState()
-  },
-  { immediate: true }
+  () => props.modelValue,
+  (open) => {
+    if (open) hydrate()
+  }
 )
 
-function onDeviceSelected(payload: { device: DeviceInfo }) {
-  for (const key of Object.keys(form) as (keyof DeviceInfo)[]) delete form[key]
-  Object.assign(form, payload.device)
+async function onPickDevice(result: DevicePickResult) {
+  if (result.source !== 'saved') {
+    if (!configStore.getTemplate(result.name)) {
+      await configStore.setTemplate(result.name, result.template)
+    }
+  }
+  templateRef.value = result.name
+  const t = result.template
+  form.brand = t.brand || ''
+  form.manufacturer = t.manufacturer || ''
+  form.model = t.model || ''
+  form.device = t.device || ''
+  form.product = t.product || ''
+  form.fingerprint = t.fingerprint || ''
+  form.android_version = t.android_version || ''
+  form.security_patch = t.security_patch || ''
+  form.soc_model = t.soc_model || ''
+  form.build_id = t.build_id || ''
+  form.display_id = t.display_id || ''
+  form.incremental = t.incremental || ''
+  form.marketname = t.marketname || ''
   enabled.value = true
+  showToast(`Selected ${result.name}`)
 }
 
-function pickRandom() {
-  const preset = pickRandomPreset()
-  onDeviceSelected({ device: presetToTemplate(preset) })
-  showToast(`Loaded ${preset.displayName}`)
-}
-
-function onCarrierSelected(sel: CarrierSelection) {
-  carrier.carrierName = sel.carrierName
-  carrier.plmn = sel.plmn
-  carrier.country = sel.country
-  carrier.timezone = sel.timezone
-  carrier.locale = sel.locale
+function onPickCarrier(next: CarrierState) {
+  carrier.carrierName = next.carrierName
+  carrier.plmn = next.plmn
+  carrier.country = next.country
+  carrier.timezone = next.timezone
+  carrier.locale = next.locale
 }
 
 function clearCarrier() {
@@ -329,29 +305,38 @@ function clearCarrier() {
   carrier.locale = ''
 }
 
-function removeExcluded(pkg: string) {
-  excludedList.value = excludedList.value.filter((p) => p !== pkg)
+function removeExclusion(pkg: string) {
+  excludedPackages.value = excludedPackages.value.filter((p) => p !== pkg)
 }
 
-async function handleSave() {
+async function onSave() {
   saving.value = true
   try {
+    const customProps = mergeCarrierAndRawProps(carrier, rawProps.value)
     const next: GlobalConfig = {
-      ...form,
       enabled: enabled.value,
-      exclude_packages: excludedList.value,
-      custom_props: mergeCarrierAndRawProps(carrier, extraPropsText.value),
+      ...(templateRef.value ? { template: templateRef.value } : {}),
+      ...(excludedPackages.value.length > 0 ? { exclude_packages: excludedPackages.value } : {}),
+      ...(form.brand.trim() ? { brand: form.brand.trim() } : {}),
+      ...(form.manufacturer.trim() ? { manufacturer: form.manufacturer.trim() } : {}),
+      ...(form.model.trim() ? { model: form.model.trim() } : {}),
+      ...(form.device.trim() ? { device: form.device.trim() } : {}),
+      ...(form.product.trim() ? { product: form.product.trim() } : {}),
+      ...(form.fingerprint.trim() ? { fingerprint: form.fingerprint.trim() } : {}),
+      ...(form.android_version.trim() ? { android_version: form.android_version.trim() } : {}),
+      ...(form.security_patch.trim() ? { security_patch: form.security_patch.trim() } : {}),
+      ...(form.soc_model.trim() ? { soc_model: form.soc_model.trim() } : {}),
+      ...(form.build_id.trim() ? { build_id: form.build_id.trim() } : {}),
+      ...(form.display_id.trim() ? { display_id: form.display_id.trim() } : {}),
+      ...(form.incremental.trim() ? { incremental: form.incremental.trim() } : {}),
+      ...(form.marketname.trim() ? { marketname: form.marketname.trim() } : {}),
+      ...(customProps ? { custom_props: customProps } : {}),
     }
     await configStore.setGlobalConfig(next)
-    showToast(
-      enabled.value
-        ? 'Global profile active. Restart apps to apply.'
-        : 'Global spoofing turned off',
-      'success'
-    )
-    open.value = false
-  } catch (e) {
-    showToast(e instanceof Error ? e.message : t('config.save_failed'), 'error')
+    showToast('Main Profile updated', 'success')
+    emit('update:modelValue', false)
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Failed to save Main Profile', 'error')
   } finally {
     saving.value = false
   }
@@ -359,60 +344,104 @@ async function handleSave() {
 </script>
 
 <style scoped>
-.sheet-block {
+.gp-card {
+  border-radius: 16px;
+  background: var(--md-surface-container-low);
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.safe-info-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--r-md);
-  background: var(--md-surface-container);
-  color: var(--md-on-surface-variant);
-  font-size: 13px;
-}
-
-.device-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.device-card-head {
-  display: flex;
-  align-items: center;
   gap: 12px;
 }
 
-.action-row {
+.gp-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.field-grid-2 {
+.gp-phone-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.gp-phone-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gp-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.gp-kicker {
+  color: var(--md-primary);
+}
+
+.gp-title {
+  margin: 0;
+  color: var(--md-on-surface);
+}
+
+.gp-sub {
+  margin: 0;
+  color: var(--md-on-surface-variant);
+}
+
+.gp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gp-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.chevron-rot {
-  transition: transform 200ms var(--ease-emphasized);
-}
-
-.chevron-rot.rotated {
-  transform: rotate(180deg);
-}
-
-.advanced-body {
-  padding: 4px 16px 16px;
+.gp-field {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  border-top: 1px solid var(--md-outline-variant);
+  gap: 4px;
+}
+
+.gp-label {
+  color: var(--md-on-surface-variant);
+}
+
+.excl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.excl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+
+.gp-save {
+  flex: 1;
 }
 </style>

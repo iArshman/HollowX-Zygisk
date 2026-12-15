@@ -1,41 +1,47 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import type { InstalledApp } from '../types'
 
-export type PageName = 'home' | 'apps' | 'profiles' | 'settings'
+export type PageName = 'status' | 'apps' | 'identity' | 'settings'
 
-export const PAGE_ORDER: readonly PageName[] = ['home', 'apps', 'profiles', 'settings']
+export const PAGE_ORDER: readonly PageName[] = ['status', 'apps', 'identity', 'settings']
 
 export const useNavigationStore = defineStore('navigation', () => {
-  const currentPage = ref<PageName>('home')
-  const editingPackage = ref<string | null>(null)
-  const openGlobalModalTrigger = ref(0)
+  const currentPage = ref<PageName>('status')
+  const editingApp = ref<InstalledApp | null>(null)
+  const openHealthSheetTrigger = ref(0)
+  const openGlobalSheetTrigger = ref(0)
 
   function navigateTo(page: PageName) {
+    editingApp.value = null
     currentPage.value = page
   }
 
-  function openAppEditor(packageName: string) {
-    editingPackage.value = packageName
-    currentPage.value = 'apps'
+  function openAppConfig(app: InstalledApp) {
+    editingApp.value = app
   }
 
-  function consumeEditingPackage(): string | null {
-    const pkg = editingPackage.value
-    editingPackage.value = null
-    return pkg
+  function closeAppConfig() {
+    editingApp.value = null
   }
 
-  function requestOpenGlobal() {
-    openGlobalModalTrigger.value += 1
+  function requestHealthSheet() {
+    openHealthSheetTrigger.value += 1
+  }
+
+  function requestGlobalSheet() {
+    openGlobalSheetTrigger.value += 1
   }
 
   return {
     currentPage,
-    editingPackage,
-    openGlobalModalTrigger,
+    editingApp,
+    openHealthSheetTrigger,
+    openGlobalSheetTrigger,
     navigateTo,
-    openAppEditor,
-    consumeEditingPackage,
-    requestOpenGlobal,
+    openAppConfig,
+    closeAppConfig,
+    requestHealthSheet,
+    requestGlobalSheet,
   }
 })

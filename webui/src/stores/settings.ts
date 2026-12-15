@@ -4,20 +4,20 @@ import type { AccentSeed, Settings } from '../types'
 import { setLocale } from '../utils/i18n'
 import { applyAccentSeed, applyTheme } from '../utils/theme'
 
-const SETTINGS_KEY = 'hollowx_settings_v2'
+const SETTINGS_KEY = 'hollowx_settings_v3'
 
 export const useSettingsStore = defineStore('settings', () => {
   const settings = ref<Settings>({
-    theme: 'system',
+    theme: 'dark',
     language: 'system',
     showSystemApps: false,
-    accentSeed: 'cobalt',
+    accentSeed: 'emerald',
   })
 
-  const theme = ref<Settings['theme']>('system')
+  const theme = ref<Settings['theme']>('dark')
   const language = ref<Settings['language']>('system')
   const showSystemApps = ref(false)
-  const accentSeed = ref<AccentSeed>('cobalt')
+  const accentSeed = ref<AccentSeed>('emerald')
 
   function saveSettings() {
     try {
@@ -35,13 +35,13 @@ export const useSettingsStore = defineStore('settings', () => {
         settings.value = { ...settings.value, ...parsed }
       }
     } catch {
-      // ignore parse errors
+      // ignore
     }
 
     theme.value = settings.value.theme
     language.value = settings.value.language
     showSystemApps.value = settings.value.showSystemApps
-    accentSeed.value = settings.value.accentSeed || 'cobalt'
+    accentSeed.value = settings.value.accentSeed || 'emerald'
 
     applyTheme(theme.value)
     applyAccentSeed(accentSeed.value)

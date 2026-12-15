@@ -1,126 +1,179 @@
 <template>
-  <M3Sheet v-model="open" title="Choose Device" subtitle="Saved · 16 Curated · 54,827 Certified">
-    <M3Segmented v-model="tab" :options="tabOptions" />
+  <M3Sheet
+    :model-value="modelValue"
+    :title="title || 'Select Phone Identity'"
+    subtitle="Saved personas, 16 flagships, or 54,827 Play-certified models"
+    full-height
+    @update:model-value="$emit('update:modelValue', $event)"
+  >
+    <M3Segmented v-model="sourceTab" :options="sourceTabs" />
 
-    <div class="hx-search-bar">
-      <Search :size="18" />
+    <div class="st-search-pill">
+      <span class="material-symbols-outlined search-ico" style="font-size: 20px" aria-hidden="true">
+        search
+      </span>
       <input
-        v-model="query"
+        v-model="searchQuery"
         type="search"
         :placeholder="searchPlaceholder"
         autocomplete="off"
-        spellcheck="false"
       />
-      <button v-if="query" type="button" class="hx-icon-btn" @click="query = ''">
-        <X :size="16" />
-      </button>
-    </div>
-
-    <div v-if="tab === 'catalog'" class="hx-chip-row">
       <button
-        v-for="brand in quickBrands"
-        :key="brand"
+        v-if="searchQuery"
         type="button"
-        class="hx-chip"
-        :class="{ 'hx-chip--active': activeBrand === brand }"
-        @click="toggleBrand(brand)"
+        class="clear-btn"
+        aria-label="Clear search"
+        @click="searchQuery = ''"
       >
-        {{ brand }}
+        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+          close
+        </span>
       </button>
     </div>
 
-    <!-- Saved Profiles Tab -->
-    <div v-if="tab === 'saved'" class="picker-list">
-      <div v-if="savedList.length === 0" class="picker-empty">
-        No saved profiles yet. Pick from Curated or 54k Catalog.
-      </div>
-      <div v-else class="hx-group">
+    <!-- SAVED TEMPLATES -->
+    <div v-if="sourceTab === 'saved'" class="picker-list">
+      <div v-if="filteredSaved.length === 0" class="picker-empty">
+        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+          devices
+        </span>
+        <p class="t-body-md">No saved personas match your search.</p>
         <button
-          v-for="item in savedList"
-          :key="item.name"
           type="button"
-          class="hx-row hx-row--clickable"
-          @click="selectSaved(item.name, item.template)"
+          class="st-pill-btn st-pill-btn--secondary"
+          @click="sourceTab = 'curated'"
         >
-          <div class="hx-row-icon hx-row-icon--primary">
-            <Smartphone :size="19" />
-          </div>
-          <div class="hx-row-body">
-            <span class="hx-row-title">{{ item.template.marketname || item.name }}</span>
-            <span class="hx-row-sub mono">
-              {{ item.template.brand || 'Unknown' }} ·
-              {{ item.template.model || item.template.device || item.name }}
-            </span>
-          </div>
-          <ChevronRight :size="18" class="hx-row-trail" />
+          Browse Flagships
         </button>
       </div>
+
+      <button
+        v-for="[name, tpl] in filteredSaved"
+        :key="name"
+        type="button"
+        class="picker-item"
+        @click="selectSaved(name, tpl)"
+      >
+        <div class="picker-icon picker-icon--primary">
+          <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+            smartphone
+          </span>
+        </div>
+        <div class="picker-info">
+          <div class="t-title-sm picker-name truncate">{{ name }}</div>
+          <div class="t-mono-sm picker-meta truncate">
+            {{ [tpl.brand, tpl.model, tpl.device].filter(Boolean).join(' • ') || 'Custom profile' }}
+          </div>
+        </div>
+        <span class="picker-tag t-label-md">
+          {{ tpl.android_version ? `A${tpl.android_version}` : 'Saved' }}
+        </span>
+      </button>
     </div>
 
-    <!-- 16 Curated Full-Fingerprint Flagships -->
-    <div v-else-if="tab === 'curated'" class="picker-list">
-      <div class="hx-group">
-        <button
-          v-for="preset in filteredCurated"
-          :key="preset.id"
-          type="button"
-          class="hx-row hx-row--clickable"
-          @click="selectPreset(preset)"
-        >
-          <div class="hx-row-icon hx-row-icon--primary">
-            <Cpu :size="19" />
+    <!-- CURATED 16 FLAGSHIPS -->
+    <div v-else-if="sourceTab === 'curated'" class="picker-list">
+      <button
+        v-for="preset in filteredCurated"
+        :key="preset.id"
+        type="button"
+        class="picker-item"
+        @click="selectPreset(preset)"
+      >
+        <div class="picker-icon picker-icon--secondary">
+          <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+            verified
+          </span>
+        </div>
+        <div class="picker-info">
+          <div class="t-title-sm picker-name truncate">{{ preset.displayName }}</div>
+          <div class="t-mono-sm picker-meta truncate">
+            {{ preset.brand }} • {{ preset.model }} • Android {{ preset.androidVersion }}
           </div>
-          <div class="hx-row-body">
-            <span class="hx-row-title">{{ preset.displayName }}</span>
-            <span class="hx-row-sub mono">
-              {{ preset.model }} · {{ preset.socModel || preset.device }} · Full Build
-            </span>
-          </div>
-          <ChevronRight :size="18" class="hx-row-trail" />
-        </button>
-      </div>
+        </div>
+        <span class="picker-tag picker-tag--success t-label-md">Full FP</span>
+      </button>
     </div>
 
-    <!-- 54,827 Guise Certified Google Play Catalog -->
-    <div v-else class="picker-list">
-      <div v-if="loadingCatalog" class="picker-empty">Loading 54,827 devices...</div>
-      <div v-else-if="catalogResult.items.length === 0" class="picker-empty">
-        No matching devices found.
-      </div>
-      <div v-else class="hx-group">
+    <!-- 54,827 CERTIFIED GOOGLE PLAY CATALOG -->
+    <div v-else class="picker-catalog-wrap">
+      <div v-if="catalogBrands.length > 0" class="st-chip-row">
         <button
-          v-for="(entry, idx) in catalogResult.items"
-          :key="`${entry.brand}-${entry.model}-${entry.codename}-${idx}`"
           type="button"
-          class="hx-row hx-row--clickable"
-          @click="selectCatalogEntry(entry)"
+          class="st-chip"
+          :class="{ 'is-active': selectedBrand === '' }"
+          @click="selectedBrand = ''"
         >
-          <div class="hx-row-icon">
-            <Smartphone :size="19" />
-          </div>
-          <div class="hx-row-body">
-            <span class="hx-row-title">{{ entry.marketingName || entry.model }}</span>
-            <span class="hx-row-sub mono">
-              {{ entry.brand }} · {{ entry.model }} · {{ entry.codename }}
-            </span>
-          </div>
-          <ChevronRight :size="18" class="hx-row-trail" />
+          All Brands
+        </button>
+        <button
+          v-for="b in catalogBrands"
+          :key="b"
+          type="button"
+          class="st-chip"
+          :class="{ 'is-active': selectedBrand === b }"
+          @click="selectedBrand = b"
+        >
+          {{ b }}
         </button>
       </div>
-      <p v-if="!loadingCatalog && catalogResult.items.length > 0" class="picker-hint tabular">
-        Showing {{ catalogResult.items.length }} of
-        {{ catalogResult.totalMatches.toLocaleString() }} matches
-      </p>
+
+      <div v-if="catalogLoading" class="picker-empty">
+        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+          hourglass_top
+        </span>
+        <p class="t-body-md">Loading 54,827 certified devices...</p>
+      </div>
+
+      <div v-else-if="catalogError" class="picker-empty">
+        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+          error_outline
+        </span>
+        <p class="t-body-md">{{ catalogError }}</p>
+      </div>
+
+      <template v-else>
+        <div class="catalog-count t-body-sm">
+          Showing {{ catalogResults.items.length }} of
+          {{ catalogResults.totalMatches.toLocaleString() }} certified models
+        </div>
+        <div class="picker-list">
+          <button
+            v-for="(entry, idx) in catalogResults.items"
+            :key="`${entry.brand}-${entry.model}-${entry.codename}-${idx}`"
+            type="button"
+            class="picker-item"
+            @click="selectCatalogEntry(entry)"
+          >
+            <div class="picker-icon">
+              <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+                phone_android
+              </span>
+            </div>
+            <div class="picker-info">
+              <div class="t-title-sm picker-name truncate">
+                {{ entry.marketingName || entry.model }}
+              </div>
+              <div class="t-mono-sm picker-meta truncate">
+                {{ entry.brand }} • {{ entry.model }} • {{ entry.codename }}
+              </div>
+            </div>
+            <span class="material-symbols-outlined chevron-ico" style="font-size: 18px">
+              chevron_right
+            </span>
+          </button>
+        </div>
+      </template>
     </div>
   </M3Sheet>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ChevronRight, Cpu, Search, Smartphone, X } from '@lucide/vue'
 import M3Sheet from './M3Sheet.vue'
-import M3Segmented from './M3Segmented.vue'
+import M3Segmented, { type SegmentedOption } from './M3Segmented.vue'
 import { useConfigStore } from '../../stores/config'
+import type { Template } from '../../types'
 import {
   OFFLINE_DEVICE_PRESETS,
   presetToTemplate,
@@ -128,179 +181,257 @@ import {
 } from '../../utils/offlinePresets'
 import {
   guiseDeviceToTemplate,
+  guiseDeviceToTemplateKey,
   loadGuiseDevicesPayload,
   searchGuiseDevices,
   type GuiseDeviceEntry,
 } from '../../utils/guiseCatalogs'
-import type { DeviceInfo, Template } from '../../types'
+
+export interface DevicePickResult {
+  source: 'saved' | 'curated' | 'catalog'
+  name: string
+  template: Template
+}
 
 const props = defineProps<{
   modelValue: boolean
+  title?: string
   initialTab?: 'saved' | 'curated' | 'catalog'
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  select: [payload: { device: DeviceInfo; templateName?: string; label: string }]
+  select: [result: DevicePickResult]
 }>()
 
 const configStore = useConfigStore()
 
-const open = computed({
-  get: () => props.modelValue,
-  set: (v: boolean) => emit('update:modelValue', v),
-})
+const sourceTab = ref<'saved' | 'curated' | 'catalog'>('curated')
+const searchQuery = ref('')
+const selectedBrand = ref('')
 
-const tab = ref<string>(props.initialTab || 'curated')
-const query = ref('')
-const activeBrand = ref('')
-const loadingCatalog = ref(false)
-const catalogPayload = ref<Awaited<ReturnType<typeof loadGuiseDevicesPayload>> | null>(null)
+type DevicesPayload = Awaited<ReturnType<typeof loadGuiseDevicesPayload>>
+const catalogPayload = ref<DevicesPayload | null>(null)
+const catalogLoading = ref(false)
+const catalogError = ref('')
 
-const tabOptions = [
-  { value: 'saved', label: 'Saved' },
-  { value: 'curated', label: 'Curated (16)' },
+const sourceTabs = computed<SegmentedOption[]>(() => [
+  { value: 'saved', label: `Saved (${configStore.templateCount})` },
+  { value: 'curated', label: 'Flagships' },
   { value: 'catalog', label: '54k Catalog' },
-]
-
-const quickBrands = [
-  'Samsung',
-  'Google',
-  'Xiaomi',
-  'OnePlus',
-  'ASUS',
-  'Nothing',
-  'Sony',
-  'OPPO',
-  'vivo',
-  'Motorola',
-]
+])
 
 const searchPlaceholder = computed(() => {
-  if (tab.value === 'saved') return 'Filter saved profiles...'
-  if (tab.value === 'curated') return 'Filter flagship builds...'
-  return 'Search 54,827 models, brands or codenames...'
+  if (sourceTab.value === 'saved') return 'Filter saved personas...'
+  if (sourceTab.value === 'curated') return 'Search 16 full-fingerprint flagships...'
+  return 'Search 54,827 models, brands, codenames...'
 })
 
-const savedList = computed(() => {
-  const templates = configStore.getTemplates()
-  const q = query.value.trim().toLowerCase()
-  return Object.entries(templates)
-    .map(([name, template]) => ({ name, template }))
-    .filter(({ name, template }) => {
-      if (!q) return true
-      return (
-        name.toLowerCase().includes(q) ||
-        (template.brand || '').toLowerCase().includes(q) ||
-        (template.model || '').toLowerCase().includes(q) ||
-        (template.marketname || '').toLowerCase().includes(q)
-      )
-    })
+const filteredSaved = computed<[string, Template][]>(() => {
+  const entries = Object.entries(configStore.getTemplates())
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return entries
+  return entries.filter(([name, tpl]) => {
+    const hay = `${name} ${tpl.brand || ''} ${tpl.model || ''} ${tpl.device || ''}`.toLowerCase()
+    return hay.includes(q)
+  })
 })
 
 const filteredCurated = computed(() => {
-  const q = query.value.trim().toLowerCase()
+  const q = searchQuery.value.trim().toLowerCase()
   if (!q) return OFFLINE_DEVICE_PRESETS
-  return OFFLINE_DEVICE_PRESETS.filter(
-    (p) =>
-      p.displayName.toLowerCase().includes(q) ||
-      p.brand.toLowerCase().includes(q) ||
-      p.model.toLowerCase().includes(q) ||
-      p.device.toLowerCase().includes(q) ||
-      p.tier.toLowerCase().includes(q)
-  )
+  return OFFLINE_DEVICE_PRESETS.filter((p) => {
+    const hay = `${p.displayName} ${p.brand} ${p.model} ${p.device} ${p.socModel}`.toLowerCase()
+    return hay.includes(q)
+  })
 })
 
-const catalogResult = computed(() => {
+const catalogBrands = computed(() => {
+  if (!catalogPayload.value) return []
+  return catalogPayload.value.b.slice(0, 16)
+})
+
+const catalogResults = computed(() => {
   if (!catalogPayload.value) return { items: [] as GuiseDeviceEntry[], totalMatches: 0 }
   return searchGuiseDevices(catalogPayload.value, {
-    query: query.value,
-    brand: activeBrand.value || undefined,
+    query: searchQuery.value,
+    brand: selectedBrand.value,
     limit: 60,
   })
 })
 
 async function ensureCatalogLoaded() {
-  if (catalogPayload.value || loadingCatalog.value) return
-  loadingCatalog.value = true
+  if (catalogPayload.value || catalogLoading.value) return
+  catalogLoading.value = true
+  catalogError.value = ''
   try {
     catalogPayload.value = await loadGuiseDevicesPayload()
+  } catch (err) {
+    catalogError.value = err instanceof Error ? err.message : 'Failed to load device catalog'
   } finally {
-    loadingCatalog.value = false
+    catalogLoading.value = false
   }
 }
 
 watch(
-  () => [open.value, tab.value],
-  ([isOpen, activeTab]) => {
-    if (isOpen && activeTab === 'catalog') {
-      ensureCatalogLoaded()
+  () => props.modelValue,
+  (open) => {
+    if (open) {
+      searchQuery.value = ''
+      selectedBrand.value = ''
+      if (props.initialTab) {
+        sourceTab.value = props.initialTab
+      } else {
+        sourceTab.value = configStore.templateCount > 0 ? 'saved' : 'curated'
+      }
+      if (sourceTab.value === 'catalog') {
+        void ensureCatalogLoaded()
+      }
     }
   }
 )
 
-watch(open, (isOpen) => {
-  if (isOpen) {
-    query.value = ''
-    activeBrand.value = ''
-    if (props.initialTab) tab.value = props.initialTab
+watch(sourceTab, (tab) => {
+  if (tab === 'catalog') {
+    void ensureCatalogLoaded()
   }
 })
 
-function toggleBrand(brand: string) {
-  activeBrand.value = activeBrand.value === brand ? '' : brand
-}
-
-function stripTemplateExtras(tpl: Template): DeviceInfo {
-  const { packages: _p, version: _v, version_code: _vc, author: _a, description: _d, ...rest } = tpl
-  return { ...rest }
-}
-
 function selectSaved(name: string, tpl: Template) {
-  emit('select', {
-    device: stripTemplateExtras(tpl),
-    templateName: name,
-    label: tpl.marketname || tpl.model || name,
-  })
-  open.value = false
+  emit('select', { source: 'saved', name, template: tpl })
+  emit('update:modelValue', false)
 }
 
 function selectPreset(preset: OfflineDevicePreset) {
   emit('select', {
-    device: stripTemplateExtras(presetToTemplate(preset)),
-    label: preset.displayName,
+    source: 'curated',
+    name: preset.displayName,
+    template: presetToTemplate(preset),
   })
-  open.value = false
+  emit('update:modelValue', false)
 }
 
 function selectCatalogEntry(entry: GuiseDeviceEntry) {
-  const tpl = guiseDeviceToTemplate(entry)
   emit('select', {
-    device: stripTemplateExtras(tpl),
-    label: entry.marketingName || `${entry.brand} ${entry.model}`,
+    source: 'catalog',
+    name: entry.marketingName || guiseDeviceToTemplateKey(entry),
+    template: guiseDeviceToTemplate(entry),
   })
-  open.value = false
+  emit('update:modelValue', false)
 }
 </script>
 
 <style scoped>
-.picker-list {
+.search-ico {
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-on-surface-variant);
+}
+
+.picker-catalog-wrap {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.picker-empty {
-  padding: 36px 16px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--md-on-surface-muted);
+.catalog-count {
+  color: var(--md-on-surface-variant);
+  padding: 0 4px;
 }
 
-.picker-hint {
-  margin: 0;
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.picker-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--md-surface-container-low);
+  text-align: left;
+  transition: background var(--dur-state) var(--ease-state);
+}
+
+.picker-item:active {
+  background: var(--md-surface-container-high);
+}
+
+.picker-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.picker-icon--primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.picker-icon--secondary {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.picker-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-name {
+  color: var(--md-on-surface);
+}
+
+.picker-meta {
+  color: var(--md-on-surface-variant);
+  margin-top: 2px;
+}
+
+.picker-tag {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  flex-shrink: 0;
+}
+
+.picker-tag--success {
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+}
+
+.chevron-ico {
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.picker-empty {
+  padding: 36px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--md-on-surface-variant);
   text-align: center;
-  font-size: 12px;
-  color: var(--md-on-surface-muted);
+}
+
+.picker-empty p {
+  margin: 0;
 }
 </style>

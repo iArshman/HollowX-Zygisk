@@ -14,13 +14,14 @@
           </div>
 
           <header class="m3-sheet-header">
-            <button type="button" class="hx-icon-btn" aria-label="Close" @click="close">
-              <ArrowLeft v-if="fullHeight" :size="22" />
-              <X v-else :size="20" />
+            <button type="button" class="st-icon-circle" aria-label="Close" @click="close">
+              <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+                {{ fullHeight ? 'arrow_back' : 'close' }}
+              </span>
             </button>
             <div class="m3-sheet-titles">
-              <h2 class="m3-sheet-title">{{ title }}</h2>
-              <p v-if="subtitle" class="m3-sheet-sub mono">{{ subtitle }}</p>
+              <h2 class="t-headline-md m3-sheet-title truncate">{{ title }}</h2>
+              <p v-if="subtitle" class="t-mono-sm m3-sheet-sub truncate">{{ subtitle }}</p>
             </div>
             <div class="m3-sheet-header-right">
               <slot name="header-actions" />
@@ -42,7 +43,6 @@
 
 <script setup lang="ts">
 import { watch, onUnmounted } from 'vue'
-import { ArrowLeft, X } from '@lucide/vue'
 
 const props = defineProps<{
   modelValue: boolean
@@ -51,18 +51,14 @@ const props = defineProps<{
   fullHeight?: boolean
 }>()
 
-const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-}>()
+const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
 function close() {
   emit('update:modelValue', false)
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && props.modelValue) {
-    close()
-  }
+  if (e.key === 'Escape' && props.modelValue) close()
 }
 
 watch(
@@ -90,7 +86,7 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(8, 11, 16, 0.56);
+  background: rgba(8, 12, 13, 0.65);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -98,14 +94,13 @@ onUnmounted(() => {
 
 .m3-sheet-panel {
   width: 100%;
-  max-width: 680px;
+  max-width: 460px;
   max-height: 92dvh;
   background: var(--md-surface);
   border-radius: 28px 28px 0 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.24);
 }
 
 .m3-sheet-panel--full {
@@ -123,19 +118,19 @@ onUnmounted(() => {
 }
 
 .m3-sheet-handle {
-  width: 34px;
+  width: 36px;
   height: 4px;
   border-radius: 9999px;
   background: var(--md-outline);
-  opacity: 0.45;
+  opacity: 0.5;
 }
 
 .m3-sheet-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px 10px 8px;
-  border-bottom: 1px solid var(--md-outline-variant);
+  gap: 12px;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--md-outline-subtle);
   flex-shrink: 0;
 }
 
@@ -146,28 +141,18 @@ onUnmounted(() => {
 
 .m3-sheet-title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
   color: var(--md-on-surface);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .m3-sheet-sub {
   margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--md-on-surface-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--md-on-surface-variant);
 }
 
 .m3-sheet-header-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -177,7 +162,7 @@ onUnmounted(() => {
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -187,26 +172,25 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: 10px;
   padding: 12px 16px calc(12px + var(--safe-bottom));
-  border-top: 1px solid var(--md-outline-variant);
-  background: var(--md-surface);
+  border-top: 1px solid var(--md-outline-subtle);
+  background: var(--md-surface-container-low);
   flex-shrink: 0;
 }
 
-/* M3 Emphasized Sheet Motion */
 .m3-sheet-enter-active {
   transition: opacity 200ms ease;
 }
 
 .m3-sheet-leave-active {
-  transition: opacity 160ms ease;
+  transition: opacity 180ms ease;
 }
 
 .m3-sheet-enter-active .m3-sheet-panel {
-  transition: transform 280ms var(--ease-emphasized);
+  transition: transform var(--dur-enter) var(--ease-enter);
 }
 
 .m3-sheet-leave-active .m3-sheet-panel {
-  transition: transform 200ms var(--ease-emphasized);
+  transition: transform var(--dur-exit) var(--ease-exit);
 }
 
 .m3-sheet-enter-from,

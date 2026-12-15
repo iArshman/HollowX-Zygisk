@@ -7,15 +7,15 @@ export interface AccentSeedOption {
 }
 
 export const ACCENT_SEEDS: AccentSeedOption[] = [
-  { id: 'cobalt', label: 'Cobalt', swatch: '#1a73e8' },
-  { id: 'emerald', label: 'Teal', swatch: '#00897b' },
-  { id: 'violet', label: 'Indigo', swatch: '#5e35b1' },
-  { id: 'amber', label: 'Amber', swatch: '#c76d00' },
-  { id: 'crimson', label: 'Rose', swatch: '#c2185b' },
+  { id: 'emerald', label: 'Cyan', swatch: '#85D2E0' },
+  { id: 'cobalt', label: 'Cobalt', swatch: '#8AB4F8' },
+  { id: 'violet', label: 'Indigo', swatch: '#CFBCFF' },
+  { id: 'amber', label: 'Copper', swatch: '#FDB87C' },
+  { id: 'crimson', label: 'Rose', swatch: '#FFB1C8' },
 ]
 
 export function applyAccentSeed(seed: AccentSeed) {
-  document.documentElement.setAttribute('data-seed', seed || 'cobalt')
+  document.documentElement.setAttribute('data-seed', seed || 'emerald')
 }
 
 export function applyTheme(theme: 'system' | 'light' | 'dark') {

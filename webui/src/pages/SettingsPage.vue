@@ -1,558 +1,440 @@
 <template>
-  <div class="hx-page">
-    <header class="hx-top-bar">
-      <h1 class="hx-page-title">{{ t('settings.title') }}</h1>
-    </header>
+  <TopAppBar />
 
-    <!-- Appearance -->
-    <div class="hx-section-label">{{ t('settings.appearance') }}</div>
-    <section class="hx-group">
-      <div class="setting-stack">
-        <span class="setting-head">{{ t('settings.theme') }}</span>
+  <main class="st-main">
+    <!-- 1. Appearance Card -->
+    <article class="set-card">
+      <div class="set-card-head">
+        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
+          palette
+        </span>
+        <h2 class="t-title-md set-heading">Appearance</h2>
+      </div>
+
+      <div class="set-block">
+        <span class="t-label-md set-label">Theme</span>
         <M3Segmented
           :model-value="settingsStore.theme"
-          :options="themeOptions"
-          @change="onThemeChange"
+          :options="[
+            { value: 'dark', label: 'Dark' },
+            { value: 'light', label: 'Light' },
+            { value: 'system', label: 'System' },
+          ]"
+          @update:model-value="onThemeChange"
         />
       </div>
 
-      <div class="setting-stack setting-divider">
-        <span class="setting-head">{{ t('settings.accent') }}</span>
-        <div class="seed-row" role="radiogroup" aria-label="Accent color">
+      <div class="set-block">
+        <span class="t-label-md set-label">Accent Seed</span>
+        <div class="seed-row">
           <button
-            v-for="seed in ACCENT_SEEDS"
+            v-for="seed in accentSeeds"
             :key="seed.id"
             type="button"
-            class="seed-btn"
-            :class="{ active: settingsStore.accentSeed === seed.id }"
-            :aria-checked="settingsStore.accentSeed === seed.id"
-            role="radio"
+            class="seed-dot"
+            :class="{ 'is-selected': settingsStore.accentSeed === seed.id }"
+            :style="{ background: seed.swatch }"
+            :aria-label="seed.label"
             @click="settingsStore.setAccentSeed(seed.id)"
           >
-            <span class="seed-circle" :style="{ backgroundColor: seed.swatch }">
-              <Check v-if="settingsStore.accentSeed === seed.id" :size="15" :stroke-width="3" />
+            <span
+              v-if="settingsStore.accentSeed === seed.id"
+              class="material-symbols-outlined seed-check"
+              style="font-size: 16px"
+            >
+              check
             </span>
-            <span class="seed-name">{{ seed.label }}</span>
           </button>
         </div>
       </div>
 
-      <div class="hx-row setting-divider">
-        <div class="hx-row-icon">
-          <Languages :size="19" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('settings.language') }}</span>
-        </div>
-        <select
-          class="lang-select"
-          :value="settingsStore.language"
-          aria-label="Language"
-          @change="onLanguageChange"
-        >
-          <option value="system">System</option>
-          <option value="en">English</option>
-          <option value="zh">简体中文</option>
-          <option value="tr">Türkçe</option>
-        </select>
+      <div class="set-block">
+        <span class="t-label-md set-label">Language</span>
+        <M3Segmented
+          :model-value="settingsStore.language"
+          :options="[
+            { value: 'system', label: 'Auto' },
+            { value: 'en', label: 'EN' },
+            { value: 'zh', label: '中文' },
+            { value: 'tr', label: 'TR' },
+          ]"
+          @update:model-value="onLanguageChange"
+        />
       </div>
-    </section>
+    </article>
 
-    <!-- Protection & Safety -->
-    <div class="hx-section-label">{{ t('settings.protection') }}</div>
-    <section class="hx-group">
-      <div class="hx-row">
-        <div class="hx-row-icon" :class="ssaidStore.bootGuardEnabled ? 'hx-row-icon--success' : ''">
-          <ShieldCheck :size="20" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('home.boot_guard_title') }}</span>
-          <span class="hx-row-sub">{{ t('home.boot_guard_sub') }}</span>
+    <!-- 2. Safety & Recovery Card -->
+    <article class="set-card">
+      <div class="set-card-head">
+        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
+          verified_user
+        </span>
+        <h2 class="t-title-md set-heading">Safety &amp; Recovery</h2>
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Boot-Guard Auto-Recovery</span>
+          <span class="t-body-sm set-sub">Automatically pauses hooks after 2 failed boots</span>
         </div>
         <M3Switch
+          size="md"
           :model-value="ssaidStore.bootGuardEnabled"
-          aria-label="Boot-Guard"
-          @change="toggleBootGuard"
+          @update:model-value="onToggleBootGuard"
         />
       </div>
 
-      <button type="button" class="hx-row hx-row--clickable" @click="auditOpen = true">
-        <div
-          class="hx-row-icon"
-          :class="auditEntries.length > 0 ? 'hx-row-icon--warn' : 'hx-row-icon--success'"
-        >
-          <ShieldAlert v-if="auditEntries.length > 0" :size="20" />
-          <ShieldCheck v-else :size="20" />
+      <button type="button" class="set-action-row" @click="navStore.requestHealthSheet()">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Prop Safety Auditor &amp; Logs</span>
+          <span class="t-body-sm set-sub">Inspect active hooks, warnings &amp; Zygisk logs</span>
         </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('settings.safety_audit') }}</span>
-          <span class="hx-row-sub">
-            {{
-              auditEntries.length === 0
-                ? t('settings.safety_clean')
-                : t('settings.safety_issues', { count: totalFindings })
-            }}
+        <span class="material-symbols-outlined set-chev" style="font-size: 20px"
+          >chevron_right</span
+        >
+      </button>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Restore All Original Android IDs</span>
+          <span class="t-body-sm set-sub"
+            >Revert all per-app SSAID overrides to hardware defaults</span
+          >
+        </div>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--error"
+          :disabled="restoringSsaid"
+          @click="onRestoreSsaid"
+        >
+          {{ restoringSsaid ? 'Restoring...' : 'Restore' }}
+        </button>
+      </div>
+    </article>
+
+    <!-- 3. Engine & Tools Card -->
+    <article class="set-card">
+      <div class="set-card-head">
+        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
+          tune
+        </span>
+        <h2 class="t-title-md set-heading">Engine &amp; Tools</h2>
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Default Force Denylist Unmount</span>
+          <span class="t-body-sm set-sub"
+            >Apply mount-namespace stealth to all configured apps</span
+          >
+        </div>
+        <M3Switch
+          size="md"
+          :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
+          @update:model-value="onToggleDefaultUnmount"
+        />
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Debug Logging</span>
+          <span class="t-body-sm set-sub">Write verbose hook trace to /data/adb/hollowx/logs</span>
+        </div>
+        <M3Switch
+          size="md"
+          :model-value="Boolean(configStore.config.debug)"
+          @update:model-value="onToggleDebug"
+        />
+      </div>
+
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Convert build.prop / ROM ZIP</span>
+          <span class="t-body-sm set-sub"
+            >Extract a complete device persona from any firmware file</span
+          >
+        </div>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--secondary"
+          @click="triggerConvertFile"
+        >
+          Import File
+        </button>
+        <input
+          ref="convertInput"
+          type="file"
+          accept=".prop,.txt,.zip"
+          class="sr-hidden"
+          @change="onConvertFile"
+        />
+      </div>
+    </article>
+
+    <!-- 4. About HollowX Card -->
+    <article class="set-card about-card">
+      <div class="about-top">
+        <div class="about-badge">
+          <span class="material-symbols-outlined is-filled" style="font-size: 24px">
+            shield_person
           </span>
         </div>
-        <ChevronRight :size="18" class="hx-row-trail" />
-      </button>
-
-      <button type="button" class="hx-row hx-row--clickable" @click="restoreConfirmOpen = true">
-        <div class="hx-row-icon hx-row-icon--error">
-          <RotateCcw :size="19" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('settings.restore_ssaid') }}</span>
-          <span class="hx-row-sub">{{ t('settings.restore_ssaid_sub') }}</span>
-        </div>
-        <ChevronRight :size="18" class="hx-row-trail" />
-      </button>
-    </section>
-
-    <!-- Tools -->
-    <div class="hx-section-label">{{ t('settings.tools') }}</div>
-    <section class="hx-group">
-      <button type="button" class="hx-row hx-row--clickable" @click="triggerPropPicker">
-        <div class="hx-row-icon hx-row-icon--primary">
-          <FileUp :size="19" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('settings.convert_prop') }}</span>
-          <span class="hx-row-sub">{{ t('settings.convert_prop_sub') }}</span>
-        </div>
-        <ChevronRight :size="18" class="hx-row-trail" />
-      </button>
-      <input
-        ref="fileInputRef"
-        type="file"
-        accept=".prop,.txt,.zip"
-        class="hidden-file"
-        @change="onPropFileSelected"
-      />
-    </section>
-
-    <!-- Developer -->
-    <div class="hx-section-label">{{ t('settings.developer') }}</div>
-    <section class="hx-group">
-      <div class="hx-row">
-        <div class="hx-row-icon">
-          <Lock :size="19" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('settings.denylist') }}</span>
-          <span class="hx-row-sub">{{ t('settings.denylist_sub') }}</span>
-        </div>
-        <M3Switch
-          :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
-          aria-label="Default Force Denylist Unmount"
-          @change="toggleDefaultDenylist"
-        />
-      </div>
-
-      <div class="hx-row">
-        <div class="hx-row-icon">
-          <Bug :size="19" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">{{ t('settings.debug') }}</span>
-          <span class="hx-row-sub">{{ t('settings.debug_sub') }}</span>
-        </div>
-        <M3Switch
-          :model-value="Boolean(configStore.config.debug)"
-          aria-label="Debug Logging"
-          @change="toggleDebug"
-        />
-      </div>
-    </section>
-
-    <!-- About HollowX -->
-    <div class="hx-section-label">{{ t('settings.about') }}</div>
-    <section class="hx-group">
-      <div class="hx-row">
-        <div class="hx-row-icon hx-row-icon--primary">
-          <Cpu :size="20" />
-        </div>
-        <div class="hx-row-body">
-          <span class="hx-row-title">HollowX {{ configStore.moduleVersion || 'v2.0.0' }}</span>
-          <span class="hx-row-sub">{{ t('settings.about_sub') }}</span>
+        <div class="set-copy">
+          <h2 class="t-headline-md set-heading">HollowX</h2>
+          <p class="t-body-sm set-sub">
+            {{ configStore.moduleVersion || 'v2.0.0' }} • Per-Process COW Zygisk Engine
+          </p>
         </div>
       </div>
-    </section>
-
-    <!-- Prop Safety Auditor Sheet -->
-    <M3Sheet
-      v-model="auditOpen"
-      title="Prop Safety Auditor"
-      subtitle="Detects Play Integrity & boot risks"
-    >
-      <div v-if="auditEntries.length === 0" class="audit-clean">
-        <ShieldCheck :size="32" />
-        <p>All Global, Per-App, and Saved profiles passed every safety check.</p>
+      <div class="about-pills">
+        <span class="about-pill t-mono-sm">54,827 Certified Devices</span>
+        <span class="about-pill t-mono-sm">1,670 Carriers</span>
+        <span class="about-pill t-mono-sm">Global + Per-App</span>
       </div>
-      <div v-else class="hx-group">
-        <div v-for="entry in auditEntries" :key="entry.key" class="audit-item">
-          <div class="audit-head">
-            <span class="hx-row-title">{{ entry.label }}</span>
-            <span class="audit-level" :class="`audit-level--${entry.level}`">
-              {{ entry.level }}
-            </span>
-          </div>
-          <ul class="audit-list">
-            <li v-for="f in entry.findings" :key="f.id">
-              <code class="mono">{{ f.field }}</code> — {{ f.message }}
-            </li>
-          </ul>
-        </div>
-      </div>
-    </M3Sheet>
-
-    <!-- Restore SSAID Confirmation Sheet -->
-    <M3Sheet
-      v-model="restoreConfirmOpen"
-      title="Restore All Android IDs"
-      subtitle="settings_ssaid.xml"
-    >
-      <p class="confirm-text">
-        This will restore your original pre-HollowX Android IDs (SSAID) from the immutable backup
-        and clear all per-app SSAID overrides. A reboot is required afterward.
-      </p>
-      <template #footer>
-        <button type="button" class="hx-btn hx-btn--outlined" @click="restoreConfirmOpen = false">
-          Cancel
-        </button>
-        <button type="button" class="hx-btn hx-btn--danger" @click="handleRestoreAllSsaid">
-          Restore All
-        </button>
-      </template>
-    </M3Sheet>
-
-    <!-- Converted build.prop Result Sheet -->
-    <M3Sheet
-      v-model="convertSheetOpen"
-      title="Save Extracted Profile"
-      subtitle="Parsed from build.prop / ROM ZIP"
-    >
-      <label class="hx-field">
-        <span class="hx-field-label">Profile Name</span>
-        <input v-model="convertedName" class="hx-input mono" placeholder="e.g. extracted_device" />
-      </label>
-      <label class="hx-field">
-        <span class="hx-field-label">Preview</span>
-        <textarea v-model="convertedPreview" class="hx-textarea mono preview-area" readonly />
-      </label>
-      <template #footer>
-        <button type="button" class="hx-btn hx-btn--outlined" @click="convertSheetOpen = false">
-          Cancel
-        </button>
-        <button type="button" class="hx-btn hx-btn--filled" @click="saveConvertedProfile">
-          Save Profile
-        </button>
-      </template>
-    </M3Sheet>
-  </div>
+    </article>
+  </main>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import {
-  Bug,
-  Check,
-  ChevronRight,
-  Cpu,
-  FileUp,
-  Languages,
-  Lock,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-} from '@lucide/vue'
-import { stringify as stringifyToml } from 'smol-toml'
+import { ref } from 'vue'
+import TopAppBar from '../components/m3/TopAppBar.vue'
 import M3Segmented from '../components/m3/M3Segmented.vue'
 import M3Switch from '../components/m3/M3Switch.vue'
-import M3Sheet from '../components/m3/M3Sheet.vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useSsaidStore } from '../stores/ssaid'
-import { ACCENT_SEEDS } from '../utils/theme'
-import { evaluateDeviceSafety, type SafetyFinding } from '../utils/propSafety'
+import { useNavigationStore } from '../stores/navigation'
+import type { AccentSeed, Settings } from '../types'
 import {
   convertPropertyTextToTemplate,
   convertZipEntriesToTemplate,
 } from '../utils/propsToTemplate'
 import { readZipEntries } from '../utils/zipReader'
 import { showToast } from '../utils/toast'
-import { useI18n } from '../utils/i18n'
-import type { Settings, Template } from '../types'
 
-const { t } = useI18n()
 const configStore = useConfigStore()
 const settingsStore = useSettingsStore()
 const ssaidStore = useSsaidStore()
+const navStore = useNavigationStore()
 
-const auditOpen = ref(false)
-const restoreConfirmOpen = ref(false)
-const fileInputRef = ref<{ click: () => void } | null>(null)
-const convertSheetOpen = ref(false)
-const convertedName = ref('')
-const convertedTemplate = ref<Template | null>(null)
-const convertedPreview = ref('')
+const restoringSsaid = ref(false)
+const convertInput = ref<{ click: () => void; value: string } | null>(null)
 
-const themeOptions = computed(() => [
-  { value: 'system', label: t('settings.theme.system') },
-  { value: 'light', label: t('settings.theme.light') },
-  { value: 'dark', label: t('settings.theme.dark') },
-])
-
-interface AuditEntry {
-  key: string
-  label: string
-  level: 'caution' | 'risky'
-  findings: SafetyFinding[]
-}
-
-const auditEntries = computed<AuditEntry[]>(() => {
-  const list: AuditEntry[] = []
-  if (configStore.isGlobalEnabled) {
-    const r = evaluateDeviceSafety(configStore.globalConfig)
-    if (r.findings.length > 0 && r.level !== 'safe') {
-      list.push({ key: 'global', label: 'Global Profile', level: r.level, findings: r.findings })
-    }
-  }
-  for (const app of configStore.getApps()) {
-    const r = evaluateDeviceSafety(app)
-    if (r.findings.length > 0 && r.level !== 'safe') {
-      list.push({
-        key: `app:${app.package}`,
-        label: app.package,
-        level: r.level,
-        findings: r.findings,
-      })
-    }
-  }
-  for (const [name, tpl] of Object.entries(configStore.getTemplates())) {
-    const r = evaluateDeviceSafety(tpl)
-    if (r.findings.length > 0 && r.level !== 'safe') {
-      list.push({
-        key: `tpl:${name}`,
-        label: `Profile: ${name}`,
-        level: r.level,
-        findings: r.findings,
-      })
-    }
-  }
-  return list
-})
-
-const totalFindings = computed(() =>
-  auditEntries.value.reduce((acc, item) => acc + item.findings.length, 0)
-)
+const accentSeeds: { id: AccentSeed; label: string; swatch: string }[] = [
+  { id: 'emerald', label: 'Cyan (Default)', swatch: '#85D2E0' },
+  { id: 'cobalt', label: 'Cobalt Blue', swatch: '#8AB4F8' },
+  { id: 'violet', label: 'Violet', swatch: '#CFBCFF' },
+  { id: 'amber', label: 'Copper Amber', swatch: '#FDB87C' },
+  { id: 'crimson', label: 'Rose Crimson', swatch: '#FFB1C8' },
+]
 
 function onThemeChange(val: string) {
   settingsStore.setTheme(val as Settings['theme'])
 }
 
-function onLanguageChange(e: Event) {
-  const val = (e.target as unknown as { value: string }).value as Settings['language']
-  settingsStore.setLanguage(val)
+function onLanguageChange(val: string) {
+  settingsStore.setLanguage(val as Settings['language'])
 }
 
-async function toggleBootGuard(val: boolean) {
-  await ssaidStore.setBootGuard(val)
-  showToast(val ? 'Boot-Guard enabled' : 'Boot-Guard disabled')
-}
-
-async function toggleDebug(val: boolean) {
-  await configStore.setDebug(val)
-  showToast(val ? 'Debug logging enabled' : 'Debug logging disabled')
-}
-
-async function toggleDefaultDenylist(val: boolean) {
-  await configStore.setDefaultForceDenylistUnmount(val)
-  showToast('Updated default denylist unmount')
-}
-
-async function handleRestoreAllSsaid() {
-  await ssaidStore.restoreAll()
-  restoreConfirmOpen.value = false
-  showToast('Original Android IDs restored. Reboot to apply.', 'success')
-}
-
-function triggerPropPicker() {
-  fileInputRef.value?.click()
-}
-
-async function onPropFileSelected(e: Event) {
-  const input = e.target as unknown as { files?: FileList | null; value: string }
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
+async function onToggleBootGuard(next: boolean) {
   try {
-    let tpl: Template
-    if (file.name.toLowerCase().endsWith('.zip')) {
-      const entries = await readZipEntries(await file.arrayBuffer())
-      tpl = convertZipEntriesToTemplate(entries).template
-    } else {
-      const text = await file.text()
-      tpl = convertPropertyTextToTemplate(text).template
-    }
-    convertedTemplate.value = tpl
-    convertedName.value = (tpl.device || tpl.model || 'extracted_profile')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    convertedPreview.value = stringifyToml(tpl as any)
-    convertSheetOpen.value = true
-  } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to parse file', 'error')
+    await ssaidStore.setBootGuard(next)
+    showToast(next ? 'Boot-Guard enabled' : 'Boot-Guard disabled')
+  } catch {
+    showToast('Failed to update Boot-Guard', 'error')
   }
 }
 
-async function saveConvertedProfile() {
-  if (!convertedTemplate.value || !convertedName.value.trim()) return
-  await configStore.setTemplate(convertedName.value.trim(), convertedTemplate.value)
-  convertSheetOpen.value = false
-  showToast(`Saved "${convertedName.value.trim()}"`, 'success')
+async function onRestoreSsaid() {
+  restoringSsaid.value = true
+  try {
+    await ssaidStore.restoreAll()
+    showToast('All original Android IDs restored (reboot to apply)', 'success')
+  } catch {
+    showToast('Failed to restore Android IDs', 'error')
+  } finally {
+    restoringSsaid.value = false
+  }
+}
+
+async function onToggleDefaultUnmount(next: boolean) {
+  try {
+    await configStore.setDefaultForceDenylistUnmount(next)
+    showToast(next ? 'Default denylist unmount enabled' : 'Default denylist unmount disabled')
+  } catch {
+    showToast('Failed to update setting', 'error')
+  }
+}
+
+async function onToggleDebug(next: boolean) {
+  try {
+    await configStore.setDebug(next)
+    showToast(next ? 'Debug logging enabled' : 'Debug logging disabled')
+  } catch {
+    showToast('Failed to update debug logging', 'error')
+  }
+}
+
+function triggerConvertFile() {
+  convertInput.value?.click()
+}
+
+async function onConvertFile(e: Event) {
+  const target = e.target as unknown as { files?: FileList; value: string }
+  const file = target.files?.[0]
+  if (!file) return
+  try {
+    const lower = file.name.toLowerCase()
+    const res = lower.endsWith('.zip')
+      ? convertZipEntriesToTemplate(await readZipEntries(await file.arrayBuffer()))
+      : convertPropertyTextToTemplate(await file.text())
+
+    const name = res.name || file.name.replace(/\.(prop|txt|zip)$/i, '') || 'Converted Device'
+    await configStore.setTemplate(name, res.template)
+    showToast(`Converted & saved "${name}"`, 'success')
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Failed to convert file', 'error')
+  } finally {
+    target.value = ''
+  }
 }
 </script>
 
 <style scoped>
-.setting-stack {
-  padding: 14px 16px;
+.set-card {
+  border-radius: 16px;
+  background: var(--md-surface-container-low);
+  padding: 16px;
   display: flex;
   flex-direction: column;
+  gap: 14px;
+}
+
+.set-card-head {
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
 
-.setting-divider {
-  border-top: 1px solid var(--md-outline-variant);
+.set-ico {
+  color: var(--md-primary);
 }
 
-.setting-head {
-  font-size: 14px;
-  font-weight: 600;
+.set-heading {
+  margin: 0;
   color: var(--md-on-surface);
+}
+
+.set-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-label {
+  color: var(--md-on-surface-variant);
 }
 
 .seed-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
 }
 
-.seed-btn {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 2px;
-  border-radius: 12px;
-}
-
-.seed-circle {
+.seed-dot {
   width: 36px;
   height: 36px;
   border-radius: 9999px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
-  transition: transform 180ms var(--ease-emphasized);
+  border: 2px solid transparent;
+  transition: transform var(--dur-state) var(--ease-state);
 }
 
-.seed-btn.active .seed-circle {
-  transform: scale(1.1);
-  box-shadow:
-    0 0 0 3px var(--md-surface-container-low),
-    0 0 0 5px var(--md-primary);
+.seed-dot.is-selected {
+  border-color: var(--md-on-surface);
+  transform: scale(1.06);
 }
 
-.seed-name {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--md-on-surface-variant);
+.seed-check {
+  color: #0b0f10;
 }
 
-.lang-select {
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--md-outline-variant);
-  background: var(--md-surface-container);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.hidden-file {
-  display: none;
-}
-
-.audit-clean {
-  padding: 36px 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-  color: var(--md-success);
-}
-
-.audit-clean p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--md-on-surface-variant);
-}
-
-.audit-item {
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.audit-item + .audit-item {
-  border-top: 1px solid var(--md-outline-variant);
-}
-
-.audit-head {
+.set-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(63, 72, 74, 0.25);
 }
 
-.audit-level {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: capitalize;
+.set-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(63, 72, 74, 0.25);
+  text-align: left;
 }
 
-.audit-level--caution {
-  color: var(--md-warning);
-}
-
-.audit-level--risky {
-  color: var(--md-error);
-}
-
-.audit-list {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  color: var(--md-on-surface-variant);
+.set-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
 }
 
-.confirm-text {
+.set-title {
+  color: var(--md-on-surface);
+}
+
+.set-sub {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
   color: var(--md-on-surface-variant);
 }
 
-.preview-area {
-  min-height: 180px;
+.set-chev {
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.sr-hidden {
+  display: none;
+}
+
+.about-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.about-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.about-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.about-pill {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
 }
 </style>

@@ -1,152 +1,162 @@
 <template>
-  <div class="hx-app">
-    <main class="hx-main">
-      <KeepAlive>
-        <component :is="activePageComponent" />
-      </KeepAlive>
-    </main>
+  <div class="app-root">
+    <!-- Full-page Contextual App Spoofing Config Screen -->
+    <AppSpoofingConfigView v-if="navStore.editingApp" :app="navStore.editingApp" />
 
-    <!-- Native Android Material 3 Navigation Bar (4 Destinations) -->
-    <nav class="m3-nav-bar" aria-label="Primary navigation">
-      <button
-        v-for="item in navItems"
-        :key="item.id"
-        type="button"
-        class="m3-nav-item"
-        :class="{ active: activeTab === item.id }"
-        :aria-current="activeTab === item.id ? 'page' : undefined"
-        @click="switchTab(item.id)"
-      >
-        <span class="m3-nav-indicator">
-          <component :is="item.icon" :size="22" :stroke-width="activeTab === item.id ? 2.4 : 1.9" />
-        </span>
-        <span class="m3-nav-label">{{ t(item.labelKey) }}</span>
-      </button>
-    </nav>
+    <!-- Main 4-Tab Expressive Shell -->
+    <template v-else>
+      <div class="st-shell">
+        <StatusPage v-if="navStore.currentPage === 'status'" />
+        <AppsPage v-else-if="navStore.currentPage === 'apps'" />
+        <IdentityPage v-else-if="navStore.currentPage === 'identity'" />
+        <SettingsPage v-else />
+      </div>
 
+      <!-- Native Material 3 Expressive Bottom Navigation Bar -->
+      <nav aria-label="Primary navigation" class="st-bottom-nav">
+        <button
+          v-for="tab in navTabs"
+          :key="tab.id"
+          type="button"
+          class="st-nav-item"
+          :class="{ 'is-active': navStore.currentPage === tab.id }"
+          :aria-current="navStore.currentPage === tab.id ? 'page' : undefined"
+          @click="navStore.navigateTo(tab.id)"
+        >
+          <span class="st-nav-pill">
+            <span
+              class="material-symbols-outlined"
+              :class="{ 'is-filled': navStore.currentPage === tab.id }"
+              style="font-size: 22px"
+              aria-hidden="true"
+            >
+              {{ tab.icon }}
+            </span>
+          </span>
+          <span class="t-label-md st-nav-label">{{ tab.label }}</span>
+        </button>
+      </nav>
+    </template>
+
+    <!-- Shared Global & Health Sheets -->
     <GlobalProfileSheet v-model="globalSheetOpen" />
+    <HealthLogsSheet v-model="healthSheetOpen" />
     <M3Toast />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { Home, Layers, Settings, Smartphone } from '@lucide/vue'
-import HomePage from './pages/HomePage.vue'
+import { onMounted, ref, watch } from 'vue'
+import StatusPage from './pages/StatusPage.vue'
 import AppsPage from './pages/AppsPage.vue'
-import ProfilesPage from './pages/ProfilesPage.vue'
+import IdentityPage from './pages/IdentityPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
+import AppSpoofingConfigView from './components/sheets/AppSpoofingConfigView.vue'
 import GlobalProfileSheet from './components/sheets/GlobalProfileSheet.vue'
+import HealthLogsSheet from './components/sheets/HealthLogsSheet.vue'
 import M3Toast from './components/m3/M3Toast.vue'
 import { useConfigStore } from './stores/config'
+import { useAppsStore } from './stores/apps'
 import { useSettingsStore } from './stores/settings'
+import { useSsaidStore } from './stores/ssaid'
 import { useNavigationStore, type PageName } from './stores/navigation'
-import { usePageNavigation } from './composables/usePageNavigation'
-import { useI18n } from './utils/i18n'
 
-const { t } = useI18n()
 const configStore = useConfigStore()
+const appsStore = useAppsStore()
 const settingsStore = useSettingsStore()
+const ssaidStore = useSsaidStore()
 const navStore = useNavigationStore()
-const { activeTab, switchTab } = usePageNavigation()
 
 const globalSheetOpen = ref(false)
+const healthSheetOpen = ref(false)
 
-const navItems: Array<{ id: PageName; labelKey: string; icon: typeof Home }> = [
-  { id: 'home', labelKey: 'nav.home', icon: Home },
-  { id: 'apps', labelKey: 'nav.apps', icon: Smartphone },
-  { id: 'profiles', labelKey: 'nav.profiles', icon: Layers },
-  { id: 'settings', labelKey: 'nav.settings', icon: Settings },
+const navTabs: { id: PageName; label: string; icon: string }[] = [
+  { id: 'status', label: 'Status', icon: 'dashboard' },
+  { id: 'apps', label: 'Apps', icon: 'apps' },
+  { id: 'identity', label: 'Identity', icon: 'devices' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
 
-const pageMap = {
-  home: HomePage,
-  apps: AppsPage,
-  profiles: ProfilesPage,
-  settings: SettingsPage,
-} as const
-
-const activePageComponent = computed(() => pageMap[activeTab.value])
-
 watch(
-  () => navStore.openGlobalModalTrigger,
+  () => navStore.openGlobalSheetTrigger,
   () => {
     globalSheetOpen.value = true
   }
 )
 
-onMounted(() => {
+watch(
+  () => navStore.openHealthSheetTrigger,
+  () => {
+    healthSheetOpen.value = true
+  }
+)
+
+onMounted(async () => {
   settingsStore.loadSettings()
-  configStore.bootstrap()
+  await Promise.all([
+    configStore.bootstrap(),
+    ssaidStore.refresh(),
+    appsStore.ensureUserAppsLoaded(),
+  ])
 })
 </script>
 
 <style scoped>
-.hx-app {
+.app-root {
   min-height: 100dvh;
+  width: 100%;
   background: var(--md-surface);
   color: var(--md-on-surface);
 }
 
-.hx-main {
-  min-height: 100dvh;
-}
-
-.m3-nav-bar {
+.st-bottom-nav {
   position: fixed;
-  left: 0;
-  right: 0;
   bottom: 0;
-  z-index: 100;
-  height: calc(var(--nav-height) + var(--safe-bottom));
-  padding: 6px 8px calc(8px + var(--safe-bottom));
-  background: var(--md-surface-container);
-  border-top: 1px solid var(--md-outline-variant);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: 100%;
+  max-width: 460px;
+  background: var(--md-surface-container-low);
+  border-top: 1px solid var(--md-outline-subtle);
+  padding: 8px 8px calc(8px + var(--safe-bottom));
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
+  gap: 4px;
 }
 
-.m3-nav-item {
-  height: 100%;
+.st-nav-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
+  padding: 4px 0;
   color: var(--md-on-surface-variant);
+  transition: color var(--dur-state) var(--ease-state);
 }
 
-.m3-nav-indicator {
-  width: 60px;
-  height: 32px;
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    background 200ms var(--ease-emphasized),
-    color 200ms var(--ease-emphasized),
-    transform 160ms var(--ease-emphasized);
-}
-
-.m3-nav-item:active .m3-nav-indicator {
-  transform: scale(0.94);
-}
-
-.m3-nav-item.active {
+.st-nav-item.is-active {
   color: var(--md-on-surface);
 }
 
-.m3-nav-item.active .m3-nav-indicator {
+.st-nav-pill {
+  padding: 4px 20px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background var(--dur-state) var(--ease-state),
+    color var(--dur-state) var(--ease-state);
+}
+
+.st-nav-item.is-active .st-nav-pill {
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
 }
 
-.m3-nav-label {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
+.st-nav-label {
+  color: inherit;
 }
 </style>
