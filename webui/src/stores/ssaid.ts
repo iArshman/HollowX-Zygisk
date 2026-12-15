@@ -25,7 +25,7 @@ export interface SsaidStatusPayload {
 }
 
 const SCRIPT_PATH = '/data/adb/modules/hollowx/common/ssaid.sh'
-const DEV_STORAGE_KEY = 'device_faker_ssaid_dev_state'
+const DEV_STORAGE_KEY = 'hollowx_ssaid_dev_state'
 
 function isValidPkg(pkg: string): boolean {
   return /^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$/.test(pkg.trim())

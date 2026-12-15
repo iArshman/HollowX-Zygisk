@@ -30,7 +30,7 @@ use zygisk_api::{
     raw::ZygiskRaw,
 };
 
-pub(crate) const CONFIG_PATH: &str = "/data/adb/device_faker/config/config.toml";
+pub(crate) const CONFIG_PATH: &str = "/data/adb/hollowx/config/config.toml";
 
 /// 版本 banner 用的构建标识，格式为
 /// `v<版本> (<git hash>, built <YYYY-MM-DD HH:MM:SS ±HH:MM>) <上游仓库>`，例如
@@ -47,7 +47,7 @@ pub(crate) fn build_ident() -> String {
         .and_then(format_epoch_local)
         .unwrap_or_else(|| "unknown".to_string());
 
-    format!("v{version} ({hash}, built {built}) <https://github.com/Seyud/device_faker>")
+    format!("v{version} ({hash}, built {built}) <https://github.com/iArshman/HollowX-Zygisk>")
 }
 
 /// epoch 秒 → 设备本地时间字符串（`YYYY-MM-DD HH:MM:SS ±HH:MM`），失败返回 `None`。
@@ -186,7 +186,8 @@ impl MyModule {
 
         let merged = config
             .get_merged_config(&package_with_user)
-            .or_else(|| config.get_merged_config(&package_name));
+            .or_else(|| config.get_merged_config(&package_name))
+            .or_else(|| config.get_merged_config("*"));
 
         let Some(merged) = merged else {
             if config.debug {

@@ -1,39 +1,27 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (c) 2025-2026 Seyud
-// Device Faker: https://github.com/Seyud/device_faker
-
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { Config, Template, AppConfig } from '../types'
+import type { Config, Template, AppConfig, GlobalConfig } from '../types'
 import { readFile, writeFile, fileExists, mkdir, getModuleInfo } from '../utils/ksu'
 import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
-import { anyConfigApplies, resolvePackageConfig, resolvePackageMatches } from '../utils/package'
-import { toast } from 'kernelsu-alt'
-import { useI18n } from '../utils/i18n'
 import {
   mergeAppConfigWithExisting,
   mergeTemplateWithExisting,
   sanitizeConfigForSave,
+  sanitizeGlobalConfig,
 } from '../utils/config'
+import { showToast } from '../utils/toast'
+import { useI18n } from '../utils/i18n'
 
-const CONFIG_PATH = '/data/adb/device_faker/config/config.toml'
-/**
- * module.prop 的兜底位置（宿主没有 `ksu.moduleInfo()` 时用）。
- *
- * 正常情况下路径由 `ksu.moduleInfo().moduleDir` 给出：模块目录名取决于安装方式
- * （Magisk/KernelSU 装到 `/data/adb/modules/<目录名>`，未重启的新版模块在
- * `/data/adb/modules_update/<目录名>`），目录名与 module.prop 里的 `id` 不保证
- * 相同，硬编码 `device_faker` 会在这些情况下读到不存在的文件。
- */
+const CONFIG_PATH = '/data/adb/hollowx/config/config.toml'
+const CONFIG_DIR = '/data/adb/hollowx/config'
+
 const MODULE_PROP_FALLBACK_PATHS = [
   '/data/adb/modules/hollowx/module.prop',
   '/data/adb/modules_update/hollowx/module.prop',
-  '/data/adb/modules/device_faker/module.prop',
-  '/data/adb/modules_update/device_faker/module.prop',
 ]
-const CONFIG_BACKUP_KEY = 'device_faker_config_backup_v1'
 
-/** 解析 module.prop 的键值行（`key=value`，忽略注释与空行）。 */
+const CONFIG_BACKUP_KEY = 'hollowx_config_backup_v2'
+
 function parseModulePropValue(content: string, key: string): string {
   const match = content.match(new RegExp(`^${key}=(.+)$`, 'm'))
   return match ? match[1].trim() : ''
@@ -41,9 +29,8 @@ function parseModulePropValue(content: string, key: string): string {
 
 export const useConfigStore = defineStore('config', () => {
   const config = ref<Config>({})
-  // 未知时留空，由 UI 渲染成 `--`（避免把"没读到"显示成假的 0.0.0）
-  const moduleVersion = ref('')
-  const moduleAuthor = ref('Seyud')
+  const moduleVersion = ref('v2.0.0')
+  const moduleAuthor = ref('Arshman')
   const loading = ref(false)
   const error = ref<string | null>(null)
   const bootstrapping = ref(false)
@@ -51,7 +38,6 @@ export const useConfigStore = defineStore('config', () => {
   const moduleMetaReady = ref(false)
   const templateOrder = ref<string[]>([])
   const { t } = useI18n()
-
   let bootstrapPromise: Promise<void> | null = null
 
   function saveConfigBackup(content: string) {
@@ -68,13 +54,11 @@ export const useConfigStore = defineStore('config', () => {
     templateOrder.value = Object.keys(config.value.templates || {})
   }
 
-  // 加载配置文件
   async function loadConfig() {
     loading.value = true
     error.value = null
     try {
       let content: string | null = null
-
       try {
         content = await readFile(CONFIG_PATH)
       } catch {
@@ -90,14 +74,12 @@ export const useConfigStore = defineStore('config', () => {
 
       const exists = await fileExists(CONFIG_PATH)
       if (!exists && (!content || content.trim().length === 0)) {
-        // 创建默认配置
-        await mkdir('/data/adb/device_faker/config')
+        await mkdir(CONFIG_DIR)
         config.value = {}
         rebuildTemplateOrder()
         await saveConfig()
         return
       }
-
       throw new Error(t('config.load_failed'))
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)
@@ -107,323 +89,422 @@ export const useConfigStore = defineStore('config', () => {
           config.value = parseToml(backup) as Config
           rebuildTemplateOrder()
           error.value = null
-          toast(t('config.backup_used'))
+          showToast(t('config.backup_used'))
           return
         } catch {
           // fallthrough
         }
       }
-      toast(t('config.backup_failed'))
+      if (import.meta.env?.DEV) {
+        config.value = {
+          debug: false,
+          default_force_denylist_unmount: false,
+          global: {
+            enabled: true,
+            manufacturer: 'Google',
+            brand: 'google',
+            marketname: 'Pixel 9 Pro XL',
+            model: 'Pixel 9 Pro XL',
+            device: 'komodo',
+            product: 'komodo',
+            fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
+            build_id: 'AP4A.250205.002',
+            android_version: '15',
+            sdk_int: 35,
+            soc_model: 'Tensor G4',
+            exclude_packages: ['com.android.settings'],
+            custom_props: {
+              'gsm.sim.operator.alpha': 'T-Mobile',
+              'gsm.sim.operator.numeric': '310260',
+              'gsm.sim.operator.iso-country': 'us',
+              'persist.sys.timezone': 'America/New_York',
+              'persist.sys.locale': 'en-US',
+            },
+          },
+          templates: {
+            rog_phone_9_pro: {
+              manufacturer: 'asus',
+              brand: 'asus',
+              marketname: 'ROG Phone 9 Pro',
+              model: 'ASUS_AI2501',
+              device: 'AI2501',
+              product: 'WW_AI2501',
+              fingerprint:
+                'asus/WW_AI2501/AI2501:15/AQ3A.240812.002/35.1810.1810.228:user/release-keys',
+              android_version: '15',
+              sdk_int: 35,
+              soc_model: 'SM8750',
+              packages: ['com.tencent.tmgp.sgame'],
+            },
+            galaxy_s25_ultra: {
+              manufacturer: 'samsung',
+              brand: 'samsung',
+              marketname: 'Galaxy S25 Ultra',
+              model: 'SM-S938B',
+              device: 'pa3q',
+              product: 'pa3qxxx',
+              android_version: '15',
+              sdk_int: 35,
+              soc_model: 'SM8750',
+              packages: [],
+            },
+          },
+          apps: [
+            {
+              package: 'com.zhiliaoapp.musically',
+              manufacturer: 'samsung',
+              brand: 'samsung',
+              marketname: 'Galaxy S25 Ultra',
+              model: 'SM-S938B',
+              device: 'pa3q',
+              custom_props: {
+                'gsm.sim.operator.alpha': 'NTT DOCOMO',
+                'gsm.sim.operator.numeric': '44010',
+                'gsm.sim.operator.iso-country': 'jp',
+                'persist.sys.timezone': 'Asia/Tokyo',
+                'persist.sys.locale': 'ja-JP',
+              },
+            },
+          ],
+        }
+        rebuildTemplateOrder()
+        error.value = null
+      }
     } finally {
       loading.value = false
     }
   }
 
-  // 保存配置文件
   async function saveConfig() {
     loading.value = true
     error.value = null
     try {
       const configToSave = sanitizeConfigForSave(config.value)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let content = stringifyToml(configToSave as any)
-      if (!content || content.trim().length === 0) {
-        // 空配置也需保持文件非空（写后校验与下次加载都按内容非空判断），用注释占位，不写任何键
-        content = '# 空配置，全部使用模块默认值\n'
-      }
-
+      const content = stringifyToml(configToSave as any)
+      await mkdir(CONFIG_DIR)
       await writeFile(CONFIG_PATH, content)
-
-      const verifyContent = await readFile(CONFIG_PATH)
-      if (!verifyContent || verifyContent.trim().length === 0) {
-        throw new Error(t('config.save_verify_failed'))
-      }
-
-      parseToml(verifyContent)
-      saveConfigBackup(verifyContent)
+      config.value = configToSave
+      rebuildTemplateOrder()
+      saveConfigBackup(content)
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)
+      showToast(t('config.save_failed'), 'error')
       throw e
     } finally {
       loading.value = false
     }
   }
 
-  // 加载模块版本
-  async function loadModuleVersion() {
-    // 首选宿主直供的 `ksu.moduleInfo()`：不依赖文件读写、也不依赖模块目录名。
-    const moduleInfo = getModuleInfo()
-    let version = (moduleInfo?.version || '').trim()
-    let author = (moduleInfo?.author || '').trim()
+  async function loadModuleInfo() {
+    const info = await getModuleInfo()
+    const paths = info?.moduleDir
+      ? [`${info.moduleDir.replace(/\/+$/, '')}/module.prop`, ...MODULE_PROP_FALLBACK_PATHS]
+      : MODULE_PROP_FALLBACK_PATHS
 
-    if (!version || !author) {
-      const candidates: string[] = []
-      if (moduleInfo?.moduleDir) {
-        candidates.push(`${moduleInfo.moduleDir.replace(/\/+$/, '')}/module.prop`)
+    for (const path of paths) {
+      try {
+        const content = await readFile(path)
+        const version = parseModulePropValue(content, 'version')
+        const author = parseModulePropValue(content, 'author')
+        if (version) moduleVersion.value = version
+        if (author) moduleAuthor.value = author
+        if (version || author) return
+      } catch {
+        // try next fallback path
       }
-      candidates.push(...MODULE_PROP_FALLBACK_PATHS)
-
-      for (const path of candidates) {
-        try {
-          const content = await readFile(path)
-          if (!content) continue
-          if (!version) version = parseModulePropValue(content, 'version')
-          if (!author) author = parseModulePropValue(content, 'author')
-          if (version && author) break
-        } catch {
-          // 该路径不可读（不存在 / 无权限），继续尝试下一个
-        }
-      }
-    }
-
-    if (version) {
-      moduleVersion.value = version
-    }
-    if (author) {
-      moduleAuthor.value = author
     }
   }
 
-  async function bootstrap() {
-    if (configReady.value && moduleMetaReady.value) {
-      return
-    }
+  async function bootstrap(force = false) {
+    if (!force && configReady.value && moduleMetaReady.value) return
+    if (bootstrapPromise) return bootstrapPromise
 
-    if (!bootstrapPromise) {
-      bootstrapping.value = true
-      bootstrapPromise = Promise.allSettled([
-        loadConfig().finally(() => {
-          configReady.value = true
-        }),
-        loadModuleVersion().finally(() => {
-          moduleMetaReady.value = true
-        }),
-      ])
-        .then(() => undefined)
-        .finally(() => {
-          bootstrapping.value = false
-          bootstrapPromise = null
-        })
-    }
+    bootstrapping.value = true
+    bootstrapPromise = (async () => {
+      try {
+        const [configResult, metaResult] = await Promise.allSettled([
+          loadConfig(),
+          loadModuleInfo(),
+        ])
+        if (configResult.status === 'fulfilled') configReady.value = true
+        if (metaResult.status === 'fulfilled') moduleMetaReady.value = true
+      } finally {
+        bootstrapping.value = false
+        bootstrapPromise = null
+      }
+    })()
 
     return bootstrapPromise
   }
 
-  // 获取所有模板（使用 computed 缓存）
-  const templates = computed(() => config.value.templates || {})
-  const templateEntries = computed(() => {
-    const names = new Set(templateOrder.value)
-    const orderedEntries = templateOrder.value.flatMap((name) => {
-      const template = templates.value[name]
-      return template ? [{ name, template }] : []
-    })
+  // --- Global Profile helpers ---
+  const globalConfig = computed<GlobalConfig>(() => ({
+    enabled: false,
+    ...(config.value.global || {}),
+  }))
 
-    const remainingEntries = Object.entries(templates.value)
-      .filter(([name]) => !names.has(name))
-      .map(([name, template]) => ({ name, template }))
+  const isGlobalEnabled = computed(() => Boolean(config.value.global?.enabled))
 
-    return [...orderedEntries, ...remainingEntries]
-  })
+  const globalExcludedPackages = computed<string[]>(
+    () => config.value.global?.exclude_packages || []
+  )
 
-  // 获取所有应用配置（使用 computed 缓存）
-  const apps = computed(() => config.value.apps || [])
-
-  // 获取应用伪装数量（使用 computed 自动缓存）
-  const deviceFakerCount = computed(() => {
-    let count = 0
-
-    // 统计模板中的包名
-    for (const template of Object.values(templates.value)) {
-      if (template.packages) {
-        count += template.packages.length
-      }
-    }
-
-    // 统计直接配置的应用
-    count += apps.value.length
-
-    return count
-  })
-
-  // 获取模板数量（使用 computed 自动缓存）
-  const templateCount = computed(() => Object.keys(templates.value).length)
-
-  // 兼容旧的函数式 API
-  function getTemplates(): Record<string, Template> {
-    return templates.value
+  function isPackageExcludedFromGlobal(pkg: string): boolean {
+    const bare = pkg.split('@')[0]
+    return globalExcludedPackages.value.some((p) => p === pkg || p === bare)
   }
 
-  // 兼容旧的函数式 API
-  function getApps(): AppConfig[] {
-    return apps.value
+  function getGlobalDeviceSummary(): string {
+    const g = config.value.global
+    if (!g) return ''
+    if (g.template && config.value.templates?.[g.template]) {
+      const tpl = config.value.templates[g.template]
+      return g.marketname || g.model || tpl.marketname || tpl.model || g.template
+    }
+    return g.marketname || g.model || (g.brand && g.device ? `${g.brand} ${g.device}` : '')
   }
 
-  // 兼容旧的函数式 API
-  function getDeviceFakerCount(): number {
-    return deviceFakerCount.value
+  async function setGlobalConfig(next: GlobalConfig) {
+    const sanitized = sanitizeGlobalConfig(next)
+    config.value.global = sanitized
+    await saveConfig()
   }
 
-  // 添加或更新模板
-  function setTemplate(name: string, template: Template, options?: { replace?: boolean }) {
-    if (!config.value.templates) {
-      config.value.templates = {}
+  async function setGlobalEnabled(enabled: boolean) {
+    const current: GlobalConfig = {
+      ...(config.value.global || { enabled: false }),
+      enabled,
     }
-
-    if (!templateOrder.value.includes(name)) {
-      templateOrder.value.push(name)
-    }
-
-    if (options?.replace) {
-      config.value.templates[name] = template
-      return
-    }
-
-    config.value.templates[name] = mergeTemplateWithExisting(config.value.templates[name], template)
+    config.value.global = current
+    await saveConfig()
   }
 
-  function renameTemplate(
-    oldName: string,
-    newName: string,
-    template: Template,
-    options?: {
-      overwrite?: boolean
+  async function setGlobalFromTemplate(templateName: string) {
+    const tpl = config.value.templates?.[templateName]
+    if (!tpl) return
+    const {
+      packages: _p,
+      version: _v,
+      version_code: _vc,
+      author: _a,
+      description: _d,
+      ...fields
+    } = tpl
+    config.value.global = {
+      ...fields,
+      enabled: true,
+      template: templateName,
+      exclude_packages: config.value.global?.exclude_packages || [],
     }
-  ) {
-    if (!config.value.templates) {
-      config.value.templates = {}
-    }
-
-    const sourceName = oldName.trim()
-    const targetName = newName.trim()
-
-    if (sourceName === targetName) {
-      if (!templateOrder.value.includes(targetName)) {
-        templateOrder.value.push(targetName)
-      }
-      config.value.templates[targetName] = template
-      return
-    }
-
-    if (
-      !options?.overwrite &&
-      Object.prototype.hasOwnProperty.call(config.value.templates, targetName)
-    ) {
-      throw new Error(`Template "${targetName}" already exists`)
-    }
-
-    const nextTemplates: Record<string, Template> = {}
-    let sourceFound = false
-
-    for (const [name, currentTemplate] of Object.entries(config.value.templates)) {
-      if (name === targetName) {
-        continue
-      }
-
-      if (name === sourceName) {
-        nextTemplates[targetName] = template
-        sourceFound = true
-        continue
-      }
-
-      nextTemplates[name] = currentTemplate
-    }
-
-    if (!sourceFound) {
-      nextTemplates[targetName] = template
-    }
-
-    const nextTemplateOrder: string[] = []
-    let orderSourceFound = false
-
-    for (const name of templateOrder.value) {
-      if (name === targetName) {
-        continue
-      }
-
-      if (name === sourceName) {
-        nextTemplateOrder.push(targetName)
-        orderSourceFound = true
-        continue
-      }
-
-      nextTemplateOrder.push(name)
-    }
-
-    if (!orderSourceFound) {
-      nextTemplateOrder.push(targetName)
-    }
-
-    config.value.templates = nextTemplates
-    templateOrder.value = nextTemplateOrder
+    await saveConfig()
   }
 
-  // 删除模板
-  function deleteTemplate(name: string) {
-    if (config.value.templates) {
-      delete config.value.templates[name]
-    }
-
-    templateOrder.value = templateOrder.value.filter((templateName) => templateName !== name)
-  }
-
-  // 添加或更新应用配置
-  function setApp(appConfig: AppConfig) {
-    if (!config.value.apps) {
-      config.value.apps = []
-    }
-    const index = config.value.apps.findIndex((a: AppConfig) => a.package === appConfig.package)
-    if (index >= 0) {
-      config.value.apps[index] = mergeAppConfigWithExisting(config.value.apps[index], appConfig)
+  async function setPackageGlobalExclusion(pkg: string, excluded: boolean) {
+    const list = new Set(config.value.global?.exclude_packages || [])
+    if (excluded) {
+      list.add(pkg)
     } else {
-      config.value.apps.push(appConfig)
+      list.delete(pkg)
+      const bare = pkg.split('@')[0]
+      list.delete(bare)
     }
+    config.value.global = {
+      ...(config.value.global || { enabled: false }),
+      exclude_packages: Array.from(list),
+    }
+    await saveConfig()
   }
 
-  // 删除应用配置
-  function deleteApp(packageName: string) {
-    if (config.value.apps) {
-      config.value.apps = config.value.apps.filter((a: AppConfig) => a.package !== packageName)
-    }
+  // --- Templates ---
+  function getTemplates(): Record<string, Template> {
+    return config.value.templates || {}
   }
 
-  function collectConfigPackageNames(): string[] {
-    const packages: string[] = []
-    for (const app of apps.value) {
-      packages.push(app.package)
+  function getTemplate(name: string): Template | undefined {
+    return config.value.templates?.[name]
+  }
+
+  async function setTemplate(name: string, template: Template) {
+    if (!config.value.templates) config.value.templates = {}
+    config.value.templates[name] = mergeTemplateWithExisting(template, config.value.templates[name])
+    rebuildTemplateOrder()
+    await saveConfig()
+  }
+
+  async function deleteTemplate(name: string) {
+    if (!config.value.templates) return
+    delete config.value.templates[name]
+    if (config.value.global?.template === name) {
+      delete config.value.global.template
     }
-    for (const template of Object.values(templates.value)) {
-      if (template.packages) {
-        packages.push(...template.packages)
+    rebuildTemplateOrder()
+    await saveConfig()
+  }
+
+  // --- Per-App ---
+  function getApps(): AppConfig[] {
+    return config.value.apps || []
+  }
+
+  function getAppConfig(packageName: string): AppConfig | undefined {
+    return config.value.apps?.find((a) => a.package === packageName)
+  }
+
+  function getAppTemplate(packageName: string): string | null {
+    const templates = config.value.templates || {}
+    for (const [name, template] of Object.entries(templates)) {
+      if (template.packages?.includes(packageName)) {
+        return name
       }
     }
-    return packages
+    return null
   }
 
-  // 检查包名是否已配置（与 Rust 运行时查找键一致，禁止 @userId 互相串）
-  function isPackageConfigured(packageName: string): boolean {
-    return anyConfigApplies(collectConfigPackageNames(), packageName)
-  }
-
-  // 获取包名的最终配置（与 Rust 运行时同序：键优先，同键内 apps 先于模板）
-  function getPackageConfig(
-    packageName: string
-  ): (Template & { source: string }) | AppConfig | null {
-    const resolved = resolvePackageConfig(packageName, apps.value, templateEntries.value)
-    if (!resolved) {
-      return null
+  function getEffectiveDeviceForApp(packageName: string): {
+    mode: 'custom' | 'template' | 'global' | 'excluded' | 'off'
+    label: string
+    carrier?: string
+    country?: string
+    templateName?: string
+  } {
+    const direct = getAppConfig(packageName)
+    if (direct) {
+      const label =
+        direct.marketname ||
+        direct.model ||
+        (direct.brand && direct.device ? `${direct.brand} ${direct.device}` : 'Custom Device')
+      return {
+        mode: 'custom',
+        label,
+        carrier: direct.custom_props?.['gsm.sim.operator.alpha'],
+        country: direct.custom_props?.['gsm.sim.operator.iso-country']?.toUpperCase(),
+      }
     }
 
-    return resolved.kind === 'app'
-      ? resolved.app
-      : { ...resolved.template, source: resolved.templateName }
+    const tplName = getAppTemplate(packageName)
+    if (tplName && config.value.templates?.[tplName]) {
+      const tpl = config.value.templates[tplName]
+      const label = tpl.marketname || tpl.model || tplName
+      return {
+        mode: 'template',
+        label,
+        templateName: tplName,
+        carrier: tpl.custom_props?.['gsm.sim.operator.alpha'],
+        country: tpl.custom_props?.['gsm.sim.operator.iso-country']?.toUpperCase(),
+      }
+    }
+
+    if (isGlobalEnabled.value) {
+      if (isPackageExcludedFromGlobal(packageName)) {
+        return { mode: 'excluded', label: '' }
+      }
+      const g = config.value.global
+      return {
+        mode: 'global',
+        label: getGlobalDeviceSummary() || 'Global Profile',
+        carrier: g?.custom_props?.['gsm.sim.operator.alpha'],
+        country: g?.custom_props?.['gsm.sim.operator.iso-country']?.toUpperCase(),
+      }
+    }
+
+    return { mode: 'off', label: '' }
   }
 
-  /**
-   * 逐键扫描、命中即停的解析结果：同一键上的 [[apps]] / 模板两类命中 + 是否继承主应用回退配置。
-   * 配置对话框用它判断「本实例到底用哪份配置」（与 Rust 运行时严格同源，不跨键混用）。
-   */
-  function resolvePackageMatchesFor(packageName: string) {
-    return resolvePackageMatches(packageName, apps.value, templateEntries.value)
+  async function setAppConfig(appConfig: AppConfig) {
+    if (!config.value.apps) config.value.apps = []
+    // Remove from template packages if moving to direct config
+    if (config.value.templates) {
+      for (const tpl of Object.values(config.value.templates)) {
+        if (tpl.packages) {
+          tpl.packages = tpl.packages.filter((p) => p !== appConfig.package)
+        }
+      }
+    }
+    // Also un-exclude from global if explicitly setting per-app config
+    if (config.value.global?.exclude_packages) {
+      config.value.global.exclude_packages = config.value.global.exclude_packages.filter(
+        (p) => p !== appConfig.package
+      )
+    }
+
+    const idx = config.value.apps.findIndex((a) => a.package === appConfig.package)
+    const merged = mergeAppConfigWithExisting(appConfig, idx >= 0 ? config.value.apps[idx] : null)
+    if (idx >= 0) {
+      config.value.apps[idx] = merged
+    } else {
+      config.value.apps.push(merged)
+    }
+    await saveConfig()
+  }
+
+  async function assignAppToTemplate(packageName: string, templateName: string) {
+    if (!config.value.templates?.[templateName]) return
+    // Remove direct config if switching to template
+    if (config.value.apps) {
+      config.value.apps = config.value.apps.filter((a) => a.package !== packageName)
+    }
+    for (const [name, tpl] of Object.entries(config.value.templates)) {
+      if (name === templateName) {
+        const set = new Set(tpl.packages || [])
+        set.add(packageName)
+        tpl.packages = Array.from(set)
+      } else if (tpl.packages) {
+        tpl.packages = tpl.packages.filter((p) => p !== packageName)
+      }
+    }
+    if (config.value.global?.exclude_packages) {
+      config.value.global.exclude_packages = config.value.global.exclude_packages.filter(
+        (p) => p !== packageName
+      )
+    }
+    await saveConfig()
+  }
+
+  async function clearAppConfig(packageName: string) {
+    if (config.value.apps) {
+      config.value.apps = config.value.apps.filter((a) => a.package !== packageName)
+    }
+    if (config.value.templates) {
+      for (const tpl of Object.values(config.value.templates)) {
+        if (tpl.packages) {
+          tpl.packages = tpl.packages.filter((p) => p !== packageName)
+        }
+      }
+    }
+    await saveConfig()
+  }
+
+  async function setDebug(enabled: boolean) {
+    config.value.debug = enabled
+    await saveConfig()
+  }
+
+  async function setDefaultForceDenylistUnmount(enabled: boolean) {
+    config.value.default_force_denylist_unmount = enabled
+    await saveConfig()
+  }
+
+  // --- Computed Metrics ---
+  const templateCount = computed(() => Object.keys(config.value.templates || {}).length)
+
+  const configuredPackages = computed<string[]>(() => {
+    const pkgs = new Set<string>()
+    for (const app of config.value.apps || []) {
+      if (app.package) pkgs.add(app.package)
+    }
+    for (const tpl of Object.values(config.value.templates || {})) {
+      for (const pkg of tpl.packages || []) {
+        if (pkg) pkgs.add(pkg)
+      }
+    }
+    return Array.from(pkgs)
+  })
+
+  const configuredAppCount = computed(() => configuredPackages.value.length)
+
+  function isPackageConfigured(packageName: string): boolean {
+    return Boolean(getAppConfig(packageName)) || Boolean(getAppTemplate(packageName))
   }
 
   return {
@@ -435,27 +516,36 @@ export const useConfigStore = defineStore('config', () => {
     bootstrapping,
     configReady,
     moduleMetaReady,
-    // Computed 属性（自动缓存）
-    templates,
-    templateEntries,
-    apps,
-    deviceFakerCount,
+    templateOrder,
+    globalConfig,
+    isGlobalEnabled,
+    globalExcludedPackages,
+    isPackageExcludedFromGlobal,
+    getGlobalDeviceSummary,
+    setGlobalConfig,
+    setGlobalEnabled,
+    setGlobalFromTemplate,
+    setPackageGlobalExclusion,
     templateCount,
-    // 函数
-    bootstrap,
+    configuredPackages,
+    configuredAppCount,
     loadConfig,
     saveConfig,
-    loadModuleVersion,
+    loadModuleInfo,
+    bootstrap,
     getTemplates,
+    getTemplate,
     setTemplate,
-    renameTemplate,
     deleteTemplate,
     getApps,
-    setApp,
-    deleteApp,
-    getDeviceFakerCount,
+    getAppConfig,
+    getAppTemplate,
+    getEffectiveDeviceForApp,
+    setAppConfig,
+    assignAppToTemplate,
+    clearAppConfig,
+    setDebug,
+    setDefaultForceDenylistUnmount,
     isPackageConfigured,
-    getPackageConfig,
-    resolvePackageMatchesFor,
   }
 })

@@ -1,13 +1,12 @@
 #!/system/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (c) 2025-2026 Seyud
-# Device Faker: https://github.com/Seyud/device_faker
+# HollowX Module Script
 #
 # Pre-Zygote Boot-Guard & Per-App SSAID Reconciliation
 # Boot-Guard concept adapted from DeviceSpoofLab-Magisk (MIT License, yubunus)
 
 MODDIR="${0%/*}"
-BASE_DIR="/data/adb/device_faker"
+BASE_DIR="/data/adb/hollowx"
 STATE_DIR="${BASE_DIR}/state"
 BOOT_ATTEMPTS_FILE="${STATE_DIR}/boot_attempts"
 BOOT_READY_FILE="${STATE_DIR}/boot_guard_ready"

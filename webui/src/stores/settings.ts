@@ -1,66 +1,66 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (c) 2025-2026 Seyud
-// Device Faker: https://github.com/Seyud/device_faker
-
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
-import type { AccentSeed, OnlineTemplateSource, Settings } from '../types'
+import { ref } from 'vue'
+import type { AccentSeed, Settings } from '../types'
+import { setLocale } from '../utils/i18n'
+import { applyAccentSeed, applyTheme } from '../utils/theme'
 
-const SETTINGS_KEY = 'device_faker_settings'
+const SETTINGS_KEY = 'hollowx_settings_v2'
 
 export const useSettingsStore = defineStore('settings', () => {
   const settings = ref<Settings>({
     theme: 'system',
     language: 'system',
     showSystemApps: false,
-    onlineTemplateSource: 'gitee',
     accentSeed: 'cobalt',
   })
 
-  // 加载设置
-  function loadSettings() {
-    const stored = localStorage.getItem(SETTINGS_KEY)
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored) as Partial<Settings>
-        settings.value = {
-          theme: 'system',
-          language: 'system',
-          showSystemApps: false,
-          onlineTemplateSource: 'gitee',
-          accentSeed: 'cobalt',
-          ...parsed,
-        }
-      } catch {
-        // 使用默认设置
-      }
+  const theme = ref<Settings['theme']>('system')
+  const language = ref<Settings['language']>('system')
+  const showSystemApps = ref(false)
+  const accentSeed = ref<AccentSeed>('cobalt')
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings.value))
+    } catch {
+      // ignore storage errors
     }
   }
 
-  // 保存设置
-  function saveSettings() {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings.value))
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Settings>
+        settings.value = { ...settings.value, ...parsed }
+      }
+    } catch {
+      // ignore parse errors
+    }
+
+    theme.value = settings.value.theme
+    language.value = settings.value.language
+    showSystemApps.value = settings.value.showSystemApps
+    accentSeed.value = settings.value.accentSeed || 'cobalt'
+
+    applyTheme(theme.value)
+    applyAccentSeed(accentSeed.value)
+    setLocale(language.value)
   }
 
-  // 主题设置
-  const theme = ref<'system' | 'light' | 'dark'>('system')
-
-  function setTheme(newTheme: 'system' | 'light' | 'dark') {
-    settings.value.theme = newTheme
-    theme.value = newTheme
+  function setTheme(next: Settings['theme']) {
+    settings.value.theme = next
+    theme.value = next
+    applyTheme(next)
     saveSettings()
   }
 
-  // 语言设置
-  const language = ref<'system' | 'zh' | 'en' | 'tr'>('system')
-
-  function setLanguage(newLanguage: 'system' | 'zh' | 'en' | 'tr') {
-    settings.value.language = newLanguage
-    language.value = newLanguage
+  function setLanguage(next: Settings['language']) {
+    settings.value.language = next
+    language.value = next
+    setLocale(next)
     saveSettings()
   }
-
-  const showSystemApps = ref(false)
 
   function setShowSystemApps(enabled: boolean) {
     settings.value.showSystemApps = enabled
@@ -68,43 +68,23 @@ export const useSettingsStore = defineStore('settings', () => {
     saveSettings()
   }
 
-  const accentSeed = ref<AccentSeed>('cobalt')
   function setAccentSeed(seed: AccentSeed) {
     settings.value.accentSeed = seed
     accentSeed.value = seed
+    applyAccentSeed(seed)
     saveSettings()
   }
-
-  const onlineTemplateSource = ref<OnlineTemplateSource>('gitee')
-
-  function setOnlineTemplateSource(source: OnlineTemplateSource) {
-    settings.value.onlineTemplateSource = source
-    onlineTemplateSource.value = source
-    saveSettings()
-  }
-
-  // 监听设置变化
-  watch(settings, saveSettings, { deep: true })
-
-  // 初始化
-  loadSettings()
-  theme.value = settings.value.theme
-  language.value = settings.value.language
-  showSystemApps.value = settings.value.showSystemApps
-  onlineTemplateSource.value = settings.value.onlineTemplateSource
-  accentSeed.value = settings.value.accentSeed
 
   return {
     settings,
     theme,
     language,
     showSystemApps,
-    onlineTemplateSource,
     accentSeed,
+    loadSettings,
     setTheme,
     setLanguage,
     setShowSystemApps,
-    setOnlineTemplateSource,
     setAccentSeed,
   }
 })

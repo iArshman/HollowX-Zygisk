@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use super::{
     fields::{NumberSetting, fill_profile_default, has_profile_value, valid_dpi},
     fingerprint::FingerprintParts,
-    schema::{AppConfig, Config, DeviceTemplate},
+    schema::{AppConfig, Config, DeviceTemplate, GlobalConfig},
 };
 
 /// 机型字段的来源：`[[apps]]` 直配（[`AppConfig`]）或 `[templates.*]` 模板（[`DeviceTemplate`]）。
@@ -120,11 +120,11 @@ macro_rules! impl_profile_source {
 // AppConfig 没有来源特有字段；DeviceTemplate 多一个 `packages`。
 impl_profile_source!(AppConfig, [package]);
 impl_profile_source!(DeviceTemplate, [packages]);
+impl_profile_source!(GlobalConfig, [enabled, template, exclude_packages]);
 
 impl Config {
-    /// 获取应用的最终配置（优先查找直接配置，其次查找模板的 packages 列表）
+    /// Resolve effective config for a package: direct per-app config first, then assigned template.
     pub fn get_merged_config(&self, package_name: &str) -> Option<MergedAppConfig> {
-        // 先选来源再构造：直配优先、模板次之，合并逻辑只写一遍。
         if let Some(app) = self.get_app_config(package_name) {
             return Some(self.merge_profile(app.profile()));
         }
@@ -132,9 +132,33 @@ impl Config {
         Some(self.merge_profile(template.profile()))
     }
 
-    /// 把来源的机型字段克隆进 [`MergedAppConfig`]，套上全局默认值，再补全指纹字段。
-    fn merge_profile(&self, p: Profile<'_>) -> MergedAppConfig {
-        let mut merged = MergedAppConfig {
+    /// Resolve the active global profile when `[global] enabled = true`.
+    /// Supports referencing a named template plus inline field/custom_props overrides.
+    pub fn get_global_merged_config(&self) -> Option<MergedAppConfig> {
+        let global = self.global.as_ref()?;
+        if !global.enabled {
+            return None;
+        }
+        let mut merged = if let Some(tpl_name) = global.template.as_deref()
+            && let Some(template) = self.templates.get(tpl_name)
+        {
+            let mut base = self.build_raw_merged(template.profile());
+            base.apply_profile_overlay(global.profile());
+            base.complete_device_profile();
+            base
+        } else {
+            self.merge_profile(global.profile())
+        };
+        if !merged.has_any_spoof_field() {
+            return None;
+        }
+        // Keep derived_props accurate after overlay
+        let _ = &mut merged;
+        Some(merged)
+    }
+
+    fn build_raw_merged(&self, p: Profile<'_>) -> MergedAppConfig {
+        MergedAppConfig {
             manufacturer: p.manufacturer.clone(),
             brand: p.brand.clone(),
             marketname: p.marketname.clone(),
@@ -164,7 +188,11 @@ impl Config {
                 .unwrap_or_else(|| self.default_hide_maps.clone()),
             companion_resetprop: p.companion_resetprop.unwrap_or(false),
             derived_props: HashSet::new(),
-        };
+        }
+    }
+
+    fn merge_profile(&self, p: Profile<'_>) -> MergedAppConfig {
+        let mut merged = self.build_raw_merged(p);
         merged.complete_device_profile();
         merged
     }
@@ -210,6 +238,60 @@ pub struct MergedAppConfig {
 }
 
 impl MergedAppConfig {
+    fn apply_profile_overlay(&mut self, p: Profile<'_>) {
+        if p.manufacturer.is_some() { self.manufacturer = p.manufacturer.clone(); }
+        if p.brand.is_some() { self.brand = p.brand.clone(); }
+        if p.marketname.is_some() { self.marketname = p.marketname.clone(); }
+        if p.model.is_some() { self.model = p.model.clone(); }
+        if p.name.is_some() { self.name = p.name.clone(); }
+        if p.device.is_some() { self.device = p.device.clone(); }
+        if p.product.is_some() { self.product = p.product.clone(); }
+        if p.hardware.is_some() { self.hardware = p.hardware.clone(); }
+        if p.board.is_some() { self.board = p.board.clone(); }
+        if p.soc_model.is_some() { self.soc_model = p.soc_model.clone(); }
+        if p.fingerprint.is_some() { self.fingerprint = p.fingerprint.clone(); }
+        if p.build_id.is_some() { self.build_id = p.build_id.clone(); }
+        if p.display_id.is_some() { self.display_id = p.display_id.clone(); }
+        if p.incremental.is_some() { self.incremental = p.incremental.clone(); }
+        if p.security_patch.is_some() { self.security_patch = p.security_patch.clone(); }
+        if p.characteristics.is_some() { self.characteristics = p.characteristics.clone(); }
+        if p.android_version.is_some() { self.android_version = p.android_version.clone(); }
+        if p.sdk_int.is_some() { self.sdk_int = p.sdk_int; }
+        if let Some(dpi) = valid_dpi(p.dpi) { self.dpi = Some(dpi); }
+        if let Some(force) = p.force_denylist_unmount { self.force_denylist_unmount = force; }
+        if let Some(hide_maps) = p.hide_maps { self.hide_maps = hide_maps.clone(); }
+        if let Some(cr) = p.companion_resetprop { self.companion_resetprop = cr; }
+        if let Some(extra_props) = p.custom_props {
+            let props = self.custom_props.get_or_insert_with(HashMap::new);
+            for (k, v) in extra_props {
+                props.insert(k.clone(), v.clone());
+            }
+        }
+    }
+
+    fn has_any_spoof_field(&self) -> bool {
+        self.manufacturer.is_some()
+            || self.brand.is_some()
+            || self.marketname.is_some()
+            || self.model.is_some()
+            || self.name.is_some()
+            || self.device.is_some()
+            || self.product.is_some()
+            || self.hardware.is_some()
+            || self.board.is_some()
+            || self.soc_model.is_some()
+            || self.fingerprint.is_some()
+            || self.build_id.is_some()
+            || self.display_id.is_some()
+            || self.incremental.is_some()
+            || self.security_patch.is_some()
+            || self.characteristics.is_some()
+            || self.android_version.is_some()
+            || self.sdk_int.is_some()
+            || self.dpi.is_some()
+            || self.custom_props.as_ref().is_some_and(|m| !m.is_empty())
+    }
+
     /// 用构建指纹补齐未显式填写的标准字段，并同步指纹内携带的构建信息。
     ///
     /// 显式模板字段始终优先；指纹只负责补空，不会覆盖用户主动设置的

@@ -1,6 +1,6 @@
 {
-  "name": "device-faker-webui",
-  "version": "1.7.0",
+  "name": "hollowx-webui",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

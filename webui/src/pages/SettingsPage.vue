@@ -1,478 +1,558 @@
-<!--
-  SPDX-License-Identifier: GPL-3.0-or-later
-  Copyright (c) 2025-2026 Seyud
-  Device Faker: https://github.com/Seyud/device_faker
--->
-
 <template>
-  <div class="settings-page">
-    <div class="settings-section glass-effect">
-      <h2 class="section-title">{{ t('settings.display.title') }}</h2>
+  <div class="hx-page">
+    <header class="hx-top-bar">
+      <h1 class="hx-page-title">{{ t('settings.title') }}</h1>
+    </header>
 
-      <div class="setting-item setting-item-split">
-        <div class="setting-info">
-          <div class="setting-icon icon-chip">
-            <Moon :size="20" />
-          </div>
-          <div class="setting-text">
-            <h3 class="setting-name">{{ t('settings.display.theme.label') }}</h3>
-            <p class="setting-desc">{{ t('settings.display.theme.desc') }}</p>
-          </div>
-        </div>
-        <BaseSelect
-          v-model="currentTheme"
-          class="setting-control"
+    <!-- Appearance -->
+    <div class="hx-section-label">{{ t('settings.appearance') }}</div>
+    <section class="hx-group">
+      <div class="setting-stack">
+        <span class="setting-head">{{ t('settings.theme') }}</span>
+        <M3Segmented
+          :model-value="settingsStore.theme"
           :options="themeOptions"
-          :aria-label="t('settings.display.theme.label')"
           @change="onThemeChange"
         />
       </div>
 
-      <div class="setting-item">
-        <div class="setting-info">
-          <div class="setting-icon icon-chip">
-            <Palette :size="20" />
-          </div>
-          <div class="setting-text">
-            <h3 class="setting-name">{{ t('settings.display.accent.label') }}</h3>
-            <p class="setting-desc">{{ t('settings.display.accent.desc') }}</p>
-          </div>
-        </div>
-        <div
-          class="accent-swatches"
-          role="radiogroup"
-          :aria-label="t('settings.display.accent.label')"
-        >
+      <div class="setting-stack setting-divider">
+        <span class="setting-head">{{ t('settings.accent') }}</span>
+        <div class="seed-row" role="radiogroup" aria-label="Accent color">
           <button
-            v-for="seed in accentSeeds"
+            v-for="seed in ACCENT_SEEDS"
             :key="seed.id"
             type="button"
-            class="accent-swatch"
-            :class="{ active: currentAccentSeed === seed.id }"
-            :aria-checked="currentAccentSeed === seed.id"
+            class="seed-btn"
+            :class="{ active: settingsStore.accentSeed === seed.id }"
+            :aria-checked="settingsStore.accentSeed === seed.id"
             role="radio"
-            @click="onAccentSeedChange(seed.id)"
+            @click="settingsStore.setAccentSeed(seed.id)"
           >
-            <span class="swatch-dot" :style="{ backgroundColor: seed.swatch }">
-              <Check v-if="currentAccentSeed === seed.id" :size="14" />
+            <span class="seed-circle" :style="{ backgroundColor: seed.swatch }">
+              <Check v-if="settingsStore.accentSeed === seed.id" :size="15" :stroke-width="3" />
             </span>
-            <span class="swatch-label">{{ seed.label }}</span>
+            <span class="seed-name">{{ seed.label }}</span>
           </button>
         </div>
       </div>
 
-      <div class="setting-item setting-item-split">
-        <div class="setting-info">
-          <div class="setting-icon icon-chip">
-            <Globe :size="20" />
-          </div>
-          <div class="setting-text">
-            <h3 class="setting-name">{{ t('settings.display.language.label') }}</h3>
-            <p class="setting-desc">{{ t('settings.display.language.desc') }}</p>
-          </div>
+      <div class="hx-row setting-divider">
+        <div class="hx-row-icon">
+          <Languages :size="19" />
         </div>
-        <BaseSelect
-          v-model="currentLanguage"
-          class="setting-control"
-          :options="languageOptions"
-          :aria-label="t('settings.display.language.label')"
+        <div class="hx-row-body">
+          <span class="hx-row-title">{{ t('settings.language') }}</span>
+        </div>
+        <select
+          class="lang-select"
+          :value="settingsStore.language"
+          aria-label="Language"
           @change="onLanguageChange"
+        >
+          <option value="system">System</option>
+          <option value="en">English</option>
+          <option value="zh">简体中文</option>
+          <option value="tr">Türkçe</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Protection & Safety -->
+    <div class="hx-section-label">{{ t('settings.protection') }}</div>
+    <section class="hx-group">
+      <div class="hx-row">
+        <div class="hx-row-icon" :class="ssaidStore.bootGuardEnabled ? 'hx-row-icon--success' : ''">
+          <ShieldCheck :size="20" />
+        </div>
+        <div class="hx-row-body">
+          <span class="hx-row-title">{{ t('home.boot_guard_title') }}</span>
+          <span class="hx-row-sub">{{ t('home.boot_guard_sub') }}</span>
+        </div>
+        <M3Switch
+          :model-value="ssaidStore.bootGuardEnabled"
+          aria-label="Boot-Guard"
+          @change="toggleBootGuard"
         />
       </div>
-    </div>
 
-    <div class="settings-section glass-effect">
-      <h2 class="section-title">{{ t('settings.tools.title') }}</h2>
-
-      <div class="setting-item">
-        <div class="setting-info">
-          <div class="setting-icon icon-chip">
-            <FileUp :size="20" />
-          </div>
-          <div class="setting-text">
-            <h3 class="setting-name">{{ t('settings.tools.convert.label') }}</h3>
-            <p class="setting-desc">{{ t('settings.tools.convert.desc') }}</p>
-          </div>
+      <button type="button" class="hx-row hx-row--clickable" @click="auditOpen = true">
+        <div
+          class="hx-row-icon"
+          :class="auditEntries.length > 0 ? 'hx-row-icon--warn' : 'hx-row-icon--success'"
+        >
+          <ShieldAlert v-if="auditEntries.length > 0" :size="20" />
+          <ShieldCheck v-else :size="20" />
         </div>
-        <el-button type="primary" :loading="converting" @click="startConversion">
-          {{ t('settings.tools.convert.btn') }}
-        </el-button>
-      </div>
-    </div>
-
-    <div class="settings-section glass-effect">
-      <h2 class="section-title">{{ t('settings.module.title') }}</h2>
-
-      <div class="setting-item setting-item-horizontal">
-        <div class="setting-info">
-          <div class="setting-icon icon-chip">
-            <Bug :size="20" />
-          </div>
-          <div class="setting-text">
-            <h3 class="setting-name">{{ t('settings.module.debug.label') }}</h3>
-            <p class="setting-desc">{{ t('settings.module.debug.desc') }}</p>
-          </div>
+        <div class="hx-row-body">
+          <span class="hx-row-title">{{ t('settings.safety_audit') }}</span>
+          <span class="hx-row-sub">
+            {{
+              auditEntries.length === 0
+                ? t('settings.safety_clean')
+                : t('settings.safety_issues', { count: totalFindings })
+            }}
+          </span>
         </div>
-        <el-switch v-model="debugMode" class="setting-control-switch" @change="onDebugChange" />
-      </div>
-    </div>
+        <ChevronRight :size="18" class="hx-row-trail" />
+      </button>
 
-    <!-- 转换结果对话框 -->
-    <el-dialog
-      v-model="convertDialogVisible"
-      :title="t('settings.dialog.result.title')"
-      width="90%"
-      :close-on-click-modal="false"
-      :append-to-body="true"
-      class="template-dialog"
-      modal-class="template-dialog-modal"
+      <button type="button" class="hx-row hx-row--clickable" @click="restoreConfirmOpen = true">
+        <div class="hx-row-icon hx-row-icon--error">
+          <RotateCcw :size="19" />
+        </div>
+        <div class="hx-row-body">
+          <span class="hx-row-title">{{ t('settings.restore_ssaid') }}</span>
+          <span class="hx-row-sub">{{ t('settings.restore_ssaid_sub') }}</span>
+        </div>
+        <ChevronRight :size="18" class="hx-row-trail" />
+      </button>
+    </section>
+
+    <!-- Tools -->
+    <div class="hx-section-label">{{ t('settings.tools') }}</div>
+    <section class="hx-group">
+      <button type="button" class="hx-row hx-row--clickable" @click="triggerPropPicker">
+        <div class="hx-row-icon hx-row-icon--primary">
+          <FileUp :size="19" />
+        </div>
+        <div class="hx-row-body">
+          <span class="hx-row-title">{{ t('settings.convert_prop') }}</span>
+          <span class="hx-row-sub">{{ t('settings.convert_prop_sub') }}</span>
+        </div>
+        <ChevronRight :size="18" class="hx-row-trail" />
+      </button>
+      <input
+        ref="fileInputRef"
+        type="file"
+        accept=".prop,.txt,.zip"
+        class="hidden-file"
+        @change="onPropFileSelected"
+      />
+    </section>
+
+    <!-- Developer -->
+    <div class="hx-section-label">{{ t('settings.developer') }}</div>
+    <section class="hx-group">
+      <div class="hx-row">
+        <div class="hx-row-icon">
+          <Lock :size="19" />
+        </div>
+        <div class="hx-row-body">
+          <span class="hx-row-title">{{ t('settings.denylist') }}</span>
+          <span class="hx-row-sub">{{ t('settings.denylist_sub') }}</span>
+        </div>
+        <M3Switch
+          :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
+          aria-label="Default Force Denylist Unmount"
+          @change="toggleDefaultDenylist"
+        />
+      </div>
+
+      <div class="hx-row">
+        <div class="hx-row-icon">
+          <Bug :size="19" />
+        </div>
+        <div class="hx-row-body">
+          <span class="hx-row-title">{{ t('settings.debug') }}</span>
+          <span class="hx-row-sub">{{ t('settings.debug_sub') }}</span>
+        </div>
+        <M3Switch
+          :model-value="Boolean(configStore.config.debug)"
+          aria-label="Debug Logging"
+          @change="toggleDebug"
+        />
+      </div>
+    </section>
+
+    <!-- About HollowX -->
+    <div class="hx-section-label">{{ t('settings.about') }}</div>
+    <section class="hx-group">
+      <div class="hx-row">
+        <div class="hx-row-icon hx-row-icon--primary">
+          <Cpu :size="20" />
+        </div>
+        <div class="hx-row-body">
+          <span class="hx-row-title">HollowX {{ configStore.moduleVersion || 'v2.0.0' }}</span>
+          <span class="hx-row-sub">{{ t('settings.about_sub') }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prop Safety Auditor Sheet -->
+    <M3Sheet
+      v-model="auditOpen"
+      title="Prop Safety Auditor"
+      subtitle="Detects Play Integrity & boot risks"
     >
-      <el-form label-width="100px" label-position="top">
-        <el-form-item :label="t('settings.dialog.result.template_name_label')">
-          <el-input
-            v-model="convertedTemplateName"
-            :placeholder="t('settings.dialog.result.template_name_placeholder')"
-          />
-        </el-form-item>
-        <el-form-item class="form-item-wide" :label="t('settings.dialog.result.preview_label')">
-          <el-input
-            v-model="convertedContent"
-            type="textarea"
-            :rows="10"
-            readonly
-            class="code-font"
-          />
-        </el-form-item>
-      </el-form>
+      <div v-if="auditEntries.length === 0" class="audit-clean">
+        <ShieldCheck :size="32" />
+        <p>All Global, Per-App, and Saved profiles passed every safety check.</p>
+      </div>
+      <div v-else class="hx-group">
+        <div v-for="entry in auditEntries" :key="entry.key" class="audit-item">
+          <div class="audit-head">
+            <span class="hx-row-title">{{ entry.label }}</span>
+            <span class="audit-level" :class="`audit-level--${entry.level}`">
+              {{ entry.level }}
+            </span>
+          </div>
+          <ul class="audit-list">
+            <li v-for="f in entry.findings" :key="f.id">
+              <code class="mono">{{ f.field }}</code> — {{ f.message }}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </M3Sheet>
+
+    <!-- Restore SSAID Confirmation Sheet -->
+    <M3Sheet
+      v-model="restoreConfirmOpen"
+      title="Restore All Android IDs"
+      subtitle="settings_ssaid.xml"
+    >
+      <p class="confirm-text">
+        This will restore your original pre-HollowX Android IDs (SSAID) from the immutable backup
+        and clear all per-app SSAID overrides. A reboot is required afterward.
+      </p>
       <template #footer>
-        <el-button @click="convertDialogVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" @click="saveConvertedTemplate">{{
-          t('settings.dialog.result.btn_save')
-        }}</el-button>
+        <button type="button" class="hx-btn hx-btn--outlined" @click="restoreConfirmOpen = false">
+          Cancel
+        </button>
+        <button type="button" class="hx-btn hx-btn--danger" @click="handleRestoreAllSsaid">
+          Restore All
+        </button>
       </template>
-    </el-dialog>
+    </M3Sheet>
+
+    <!-- Converted build.prop Result Sheet -->
+    <M3Sheet
+      v-model="convertSheetOpen"
+      title="Save Extracted Profile"
+      subtitle="Parsed from build.prop / ROM ZIP"
+    >
+      <label class="hx-field">
+        <span class="hx-field-label">Profile Name</span>
+        <input v-model="convertedName" class="hx-input mono" placeholder="e.g. extracted_device" />
+      </label>
+      <label class="hx-field">
+        <span class="hx-field-label">Preview</span>
+        <textarea v-model="convertedPreview" class="hx-textarea mono preview-area" readonly />
+      </label>
+      <template #footer>
+        <button type="button" class="hx-btn hx-btn--outlined" @click="convertSheetOpen = false">
+          Cancel
+        </button>
+        <button type="button" class="hx-btn hx-btn--filled" @click="saveConvertedProfile">
+          Save Profile
+        </button>
+      </template>
+    </M3Sheet>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed, onActivated } from 'vue'
-import { Moon, Globe, Bug, FileUp, Palette, Check } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import {
+  Bug,
+  Check,
+  ChevronRight,
+  Cpu,
+  FileUp,
+  Languages,
+  Lock,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+} from '@lucide/vue'
+import { stringify as stringifyToml } from 'smol-toml'
+import M3Segmented from '../components/m3/M3Segmented.vue'
+import M3Switch from '../components/m3/M3Switch.vue'
+import M3Sheet from '../components/m3/M3Sheet.vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
-import { useI18n } from '../utils/i18n'
-import { toast } from 'kernelsu-alt'
-import type { AccentSeed, Template } from '../types'
+import { useSsaidStore } from '../stores/ssaid'
 import { ACCENT_SEEDS } from '../utils/theme'
-import { parseFirstTemplateFromToml } from '../utils/templateTransfer'
+import { evaluateDeviceSafety, type SafetyFinding } from '../utils/propSafety'
+import {
+  convertPropertyTextToTemplate,
+  convertZipEntriesToTemplate,
+} from '../utils/propsToTemplate'
 import { readZipEntries } from '../utils/zipReader'
-import { convertZipEntriesToTemplate } from '../utils/propsToTemplate'
+import { showToast } from '../utils/toast'
+import { useI18n } from '../utils/i18n'
+import type { Settings, Template } from '../types'
 
+const { t } = useI18n()
 const configStore = useConfigStore()
 const settingsStore = useSettingsStore()
-const { t } = useI18n()
+const ssaidStore = useSsaidStore()
 
-const currentTheme = ref(settingsStore.theme)
-const currentAccentSeed = ref<AccentSeed>(settingsStore.accentSeed)
-const accentSeeds = ACCENT_SEEDS
-const currentLanguage = ref(settingsStore.language)
-const debugMode = ref(configStore.config.debug || false)
-
-const convertDialogVisible = ref(false)
-const converting = ref(false)
+const auditOpen = ref(false)
+const restoreConfirmOpen = ref(false)
+const fileInputRef = ref<{ click: () => void } | null>(null)
+const convertSheetOpen = ref(false)
+const convertedName = ref('')
 const convertedTemplate = ref<Template | null>(null)
-const convertedTemplateName = ref('')
-const convertedContent = ref('')
-
-function onAccentSeedChange(seed: AccentSeed) {
-  currentAccentSeed.value = seed
-  settingsStore.setAccentSeed(seed)
-}
-
-function onThemeChange(value: string | number) {
-  settingsStore.setTheme(value as 'system' | 'light' | 'dark')
-}
-
-function onLanguageChange(value: string | number) {
-  settingsStore.setLanguage(value as 'system' | 'zh' | 'en' | 'tr')
-}
+const convertedPreview = ref('')
 
 const themeOptions = computed(() => [
-  { value: 'system', label: t('settings.display.theme.system') },
-  { value: 'light', label: t('settings.display.theme.light') },
-  { value: 'dark', label: t('settings.display.theme.dark') },
+  { value: 'system', label: t('settings.theme.system') },
+  { value: 'light', label: t('settings.theme.light') },
+  { value: 'dark', label: t('settings.theme.dark') },
 ])
 
-const languageOptions = computed(() => [
-  { value: 'system', label: t('settings.display.language.system') },
-  { value: 'zh', label: t('settings.display.language.zh') },
-  { value: 'en', label: t('settings.display.language.en') },
-  { value: 'tr', label: t('settings.display.language.tr') },
-])
-
-async function onDebugChange(value: boolean) {
-  configStore.config.debug = value
-  try {
-    await configStore.saveConfig()
-    toast(value ? t('settings.messages.debug_enabled') : t('settings.messages.debug_disabled'))
-  } catch {
-    toast(t('settings.messages.save_failed'))
-  }
+interface AuditEntry {
+  key: string
+  label: string
+  level: 'caution' | 'risky'
+  findings: SafetyFinding[]
 }
 
-function pickZipFile(): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.zip'
-    input.onchange = (event) => {
-      const target = event.target as HTMLInputElement
-      const file = target.files?.[0] || null
-      resolve(file)
-    }
-    input.click()
-  })
-}
-
-async function startConversion() {
-  if (converting.value) return
-
-  if (import.meta.env?.DEV) {
-    const { mockConfig } = await import('../utils/mockData')
-    const { templateData, defaultName } = parseFirstTemplateFromToml(mockConfig)
-    convertedTemplate.value = templateData
-    convertedTemplateName.value = defaultName
-    convertedContent.value = mockConfig
-    convertDialogVisible.value = true
-    return
-  }
-
-  const file = await pickZipFile()
-  if (!file) {
-    return
-  }
-
-  converting.value = true
-
-  try {
-    // ZIP 在 WebView 内直接解析：不落盘、不 fork CLI、不依赖 manager 版本
-    const entries = await readZipEntries(await file.arrayBuffer())
-    const { name, template, toml } = convertZipEntriesToTemplate(entries)
-    convertedTemplate.value = template
-    convertedTemplateName.value = name
-    convertedContent.value = toml
-    convertDialogVisible.value = true
-  } catch (err) {
-    toast(
-      `${t('settings.messages.convert_failed')}: ${err instanceof Error ? err.message : String(err)}`
-    )
-    console.error(err)
-  } finally {
-    converting.value = false
-  }
-}
-
-async function saveConvertedTemplate() {
-  if (!convertedTemplateName.value) {
-    toast(t('settings.dialog.result.template_name_placeholder'))
-    return
-  }
-  if (!convertedTemplate.value) return
-
-  try {
-    configStore.setTemplate(convertedTemplateName.value, convertedTemplate.value)
-    await configStore.saveConfig()
-    toast(t('settings.messages.template_saved'))
-    convertDialogVisible.value = false
-  } catch (err) {
-    toast(
-      `${t('settings.messages.save_failed')}: ${err instanceof Error ? err.message : String(err)}`
-    )
-  }
-}
-
-// 监听配置变化（只创建一次监听器）
-watch(
-  () => configStore.config.debug,
-  (newDebug: boolean | undefined) => {
-    const newValue = newDebug || false
-    if (debugMode.value !== newValue) {
-      debugMode.value = newValue
+const auditEntries = computed<AuditEntry[]>(() => {
+  const list: AuditEntry[] = []
+  if (configStore.isGlobalEnabled) {
+    const r = evaluateDeviceSafety(configStore.globalConfig)
+    if (r.findings.length > 0 && r.level !== 'safe') {
+      list.push({ key: 'global', label: 'Global Profile', level: r.level, findings: r.findings })
     }
   }
+  for (const app of configStore.getApps()) {
+    const r = evaluateDeviceSafety(app)
+    if (r.findings.length > 0 && r.level !== 'safe') {
+      list.push({
+        key: `app:${app.package}`,
+        label: app.package,
+        level: r.level,
+        findings: r.findings,
+      })
+    }
+  }
+  for (const [name, tpl] of Object.entries(configStore.getTemplates())) {
+    const r = evaluateDeviceSafety(tpl)
+    if (r.findings.length > 0 && r.level !== 'safe') {
+      list.push({
+        key: `tpl:${name}`,
+        label: `Profile: ${name}`,
+        level: r.level,
+        findings: r.findings,
+      })
+    }
+  }
+  return list
+})
+
+const totalFindings = computed(() =>
+  auditEntries.value.reduce((acc, item) => acc + item.findings.length, 0)
 )
 
-// KeepAlive 激活时同步最新配置
-onActivated(() => {
-  currentTheme.value = settingsStore.theme
-  currentAccentSeed.value = settingsStore.accentSeed
-  currentLanguage.value = settingsStore.language
-  debugMode.value = configStore.config.debug || false
-})
+function onThemeChange(val: string) {
+  settingsStore.setTheme(val as Settings['theme'])
+}
+
+function onLanguageChange(e: Event) {
+  const val = (e.target as unknown as { value: string }).value as Settings['language']
+  settingsStore.setLanguage(val)
+}
+
+async function toggleBootGuard(val: boolean) {
+  await ssaidStore.setBootGuard(val)
+  showToast(val ? 'Boot-Guard enabled' : 'Boot-Guard disabled')
+}
+
+async function toggleDebug(val: boolean) {
+  await configStore.setDebug(val)
+  showToast(val ? 'Debug logging enabled' : 'Debug logging disabled')
+}
+
+async function toggleDefaultDenylist(val: boolean) {
+  await configStore.setDefaultForceDenylistUnmount(val)
+  showToast('Updated default denylist unmount')
+}
+
+async function handleRestoreAllSsaid() {
+  await ssaidStore.restoreAll()
+  restoreConfirmOpen.value = false
+  showToast('Original Android IDs restored. Reboot to apply.', 'success')
+}
+
+function triggerPropPicker() {
+  fileInputRef.value?.click()
+}
+
+async function onPropFileSelected(e: Event) {
+  const input = e.target as unknown as { files?: FileList | null; value: string }
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  try {
+    let tpl: Template
+    if (file.name.toLowerCase().endsWith('.zip')) {
+      const entries = await readZipEntries(await file.arrayBuffer())
+      tpl = convertZipEntriesToTemplate(entries).template
+    } else {
+      const text = await file.text()
+      tpl = convertPropertyTextToTemplate(text).template
+    }
+    convertedTemplate.value = tpl
+    convertedName.value = (tpl.device || tpl.model || 'extracted_profile')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    convertedPreview.value = stringifyToml(tpl as any)
+    convertSheetOpen.value = true
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Failed to parse file', 'error')
+  }
+}
+
+async function saveConvertedProfile() {
+  if (!convertedTemplate.value || !convertedName.value.trim()) return
+  await configStore.setTemplate(convertedName.value.trim(), convertedTemplate.value)
+  convertSheetOpen.value = false
+  showToast(`Saved "${convertedName.value.trim()}"`, 'success')
+}
 </script>
 
 <style scoped>
-.settings-page {
+.setting-stack {
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  width: 100%;
-  /* 宽屏收窄：设置项是「左标题 + 右控件」，960px 满宽时两端相距过远（手机无影响） */
-  max-width: var(--dialog-max-width, 46rem);
-  margin-inline: auto;
-  box-sizing: border-box;
-  /* 确保宽度稳定，不受滚动条影响 */
-  overflow: hidden;
+  gap: 10px;
 }
 
-.settings-section {
-  padding: 1.25rem 1.5rem 0.5rem;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+.setting-divider {
+  border-top: 1px solid var(--md-outline-variant);
 }
 
-.section-title {
-  font-size: 1.125rem;
+.setting-head {
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text);
-  margin-bottom: 0.25rem;
+  color: var(--md-on-surface);
 }
 
-.setting-item {
+.seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.seed-btn {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.setting-item:last-child {
-  border-bottom: none;
-}
-
-.setting-info {
-  display: flex;
   align-items: center;
-  gap: 0.875rem;
-  flex: 1;
+  gap: 6px;
+  padding: 6px 2px;
+  border-radius: 12px;
 }
 
-.setting-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.setting-name {
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--text);
-  margin: 0 0 0.25rem 0;
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.setting-desc {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  margin: 0;
-  line-height: 1.5;
-}
-
-.setting-control {
-  width: 100%;
-}
-
-.setting-item-horizontal {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.setting-item-split {
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.setting-item-split .setting-info {
-  min-width: 0;
-}
-
-.setting-item-split .setting-name {
-  white-space: normal;
-  text-overflow: clip;
-}
-
-.setting-item-split .setting-desc {
-  overflow-wrap: anywhere;
-}
-
-.setting-item-split .setting-control {
-  width: clamp(7rem, 30vw, 11rem);
-  min-width: 7rem;
-  flex-shrink: 1;
-}
-
-.setting-control-switch {
-  flex-shrink: 0;
-  margin-left: 1rem;
-}
-
-/* Code font for preview */
-.code-font {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-.form-tip {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  margin-top: 0.25rem;
-}
-.accent-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.accent-swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 40px;
-  padding: 0 0.875rem 0 0.5rem;
+.seed-circle {
+  width: 36px;
+  height: 36px;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background: var(--surface-muted);
-  color: var(--text);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    transform 150ms var(--md-ease-emphasized),
-    border-color 150ms ease,
-    background-color 150ms ease;
-}
-
-.accent-swatch.active {
-  border-color: var(--md-primary);
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-}
-
-.accent-swatch:active {
-  transform: scale(0.96);
-}
-
-.swatch-dot {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
   color: #ffffff;
+  transition: transform 180ms var(--ease-emphasized);
+}
+
+.seed-btn.active .seed-circle {
+  transform: scale(1.1);
+  box-shadow:
+    0 0 0 3px var(--md-surface-container-low),
+    0 0 0 5px var(--md-primary);
+}
+
+.seed-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+
+.lang-select {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hidden-file {
+  display: none;
+}
+
+.audit-clean {
+  padding: 36px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--md-success);
+}
+
+.audit-clean p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--md-on-surface-variant);
+}
+
+.audit-item {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-item + .audit-item {
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.audit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audit-level {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.audit-level--caution {
+  color: var(--md-warning);
+}
+
+.audit-level--risky {
+  color: var(--md-error);
+}
+
+.audit-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.confirm-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--md-on-surface-variant);
+}
+
+.preview-area {
+  min-height: 180px;
 }
 </style>

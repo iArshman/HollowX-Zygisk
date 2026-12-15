@@ -5,24 +5,24 @@ on:
   push:
     paths:
       - 'src/**'
-      - "Cargo.*"
-      - 'device_faker_cli/**'
+      - 'Cargo.*'
       - 'module/**'
       - 'webui/**'
+      - 'xtask/**'
       - '.github/workflows/build.yml'
   pull_request:
     paths:
       - 'src/**'
-      - "Cargo.*"
-      - 'device_faker_cli/**'
+      - 'Cargo.*'
       - 'module/**'
       - 'webui/**'
+      - 'xtask/**'
       - '.github/workflows/build.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -30,9 +30,9 @@ jobs:
       - name: Update module.prop version info
         run: |
           SHORT_HASH=$(git rev-parse --short HEAD)
-          TODAY=$(TZ='Asia/Shanghai' date +%Y%m%d)
+          TODAY=$(date -u +%Y%m%d)
           RUN_NUMBER=${{ github.run_number }}
-          sed -i "s/^version=\(.*\)/version=\1 (${RUN_NUMBER}-${SHORT_HASH}-release)/" module/module.prop
+          sed -i "s/^version=\(.*\)/version=\1 (${RUN_NUMBER}-${SHORT_HASH})/" module/module.prop
           sed -i "s/^versionCode=.*/versionCode=${TODAY}/" module/module.prop
 
       - name: Setup Android NDK
@@ -48,47 +48,33 @@ jobs:
           components: rust-src
           toolchain: nightly
           targets: aarch64-linux-android
-      
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 'lts/*'
           cache: 'npm'
           cache-dependency-path: webui/package-lock.json
-          
+
       - name: Install build dependencies
         run: |
           sudo apt update
           sudo apt install -y gcc-multilib
           cargo install cargo-ndk --locked
 
-      - name: Type check webui
+      - name: Verify WebUI (Type-Check & Lint)
         run: |
           cd webui
           npm ci
           npm run type-check
+          npm run lint
 
-      - name: Build device_faker
+      - name: Build HollowX Module & WebUI
         run: |
           cargo run --package xtask -- build -r
-
-      - name: Install UPX
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y upx
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: HollowX-module-files
-          path: module/
-
-      - name: Package HollowX ZIP
-        run: python3 pack_module.py
 
       - name: Upload HollowX Flashable ZIP
         uses: actions/upload-artifact@v7
         with:
           name: HollowX-flashable-zip
-          path: output/HollowX_*.zip
-      
+          path: output/HollowX-release.zip

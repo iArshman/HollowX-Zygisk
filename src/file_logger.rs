@@ -10,8 +10,8 @@ use std::{
 
 use log::{LevelFilter, Log, Metadata, Record};
 
-const LOG_DIR: &str = "/data/adb/device_faker/logs";
-const LOG_PATH: &str = "/data/adb/device_faker/logs/device_faker.log";
+const LOG_DIR: &str = "/data/adb/hollowx/logs";
+const LOG_PATH: &str = "/data/adb/hollowx/logs/hollowx.log";
 
 enum LoggerInner {
     /// 能直接写文件（如 companion 进程），直接追加。

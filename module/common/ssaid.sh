@@ -1,12 +1,11 @@
 #!/system/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (c) 2025-2026 Seyud
-# Device Faker: https://github.com/Seyud/device_faker
+# HollowX Module Script
 #
 # Per-app Android ID (SSAID) & Boot-Guard Root Controller
 # ABX/XML settings_ssaid.xml handling adapted from DeviceSpoofLab-Magisk (MIT License, yubunus)
 
-BASE_DIR="/data/adb/device_faker"
+BASE_DIR="/data/adb/hollowx"
 SSAID_DIR="${BASE_DIR}/ssaid"
 STATE_DIR="${BASE_DIR}/state"
 BACKUP_DIR="${SSAID_DIR}/backups"

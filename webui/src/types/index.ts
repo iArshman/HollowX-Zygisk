@@ -1,25 +1,9 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (c) 2025-2026 Seyud
-// Device Faker: https://github.com/Seyud/device_faker
+export type CustomProps = Record<string, string>
 
-export type OnlineTemplateSource = 'gitee' | 'github'
-export type OnlineTemplateLoadState = 'idle' | 'loading' | 'ready' | 'error'
-export type OnlineTemplateDetailsState = 'idle' | 'loading' | 'partial' | 'complete' | 'error'
-export type TemplateCategory = 'common' | 'gaming' | 'transcend'
-export type TemplateCategoryFilter = TemplateCategory | 'all'
-
-export interface CustomProps {
-  [key: string]: string
-}
-
-/**
- * 数值型设置（目前只有 sdk_int）也支持 TOML 的字符串标记 `__DELETE__`
- * （删除对应属性族，见 docs/CONFIG.md「特殊标记值」）。
- * WebUI 表单只输入整数；该标记为手改 TOML 的写法，此处仅保证保存/同步时不被丢弃。
- */
 export type NumericSetting = number | '__DELETE__'
 
-// 设备信息接口
+export type AccentSeed = 'cobalt' | 'emerald' | 'violet' | 'amber' | 'crimson'
+
 export interface DeviceInfo {
   manufacturer?: string
   brand?: string
@@ -45,7 +29,12 @@ export interface DeviceInfo {
   companion_resetprop?: boolean
 }
 
-// 机型模板接口
+export interface GlobalConfig extends DeviceInfo {
+  enabled: boolean
+  template?: string
+  exclude_packages?: string[]
+}
+
 export interface Template extends DeviceInfo {
   packages?: string[]
   version?: string
@@ -54,7 +43,6 @@ export interface Template extends DeviceInfo {
   description?: string
 }
 
-// 应用配置接口
 export interface AppConfig extends DeviceInfo {
   package: string
 }
@@ -66,73 +54,14 @@ export interface TemplateMeta {
   description?: string
 }
 
-export interface OnlineTemplateIndexItem {
-  id: string
-  name: string
-  displayName: string
-  category: TemplateCategory
-  brand: string | null
-  path: string
-  sha?: string
-  source: OnlineTemplateSource
-  contentUrl: string
-  /**
-   * 模板描述（来自聚合文件/详情里的 meta.description）。
-   * 随索引一起进快照缓存，保证未加载详情（或详情加载失败）时也能按描述搜索。
-   */
-  description?: string
-}
-
-export interface OnlineTemplateDetail {
-  template: Template
-  meta?: TemplateMeta
-}
-
-export interface OnlineTemplateDetailState {
-  status: OnlineTemplateLoadState
-  detail?: OnlineTemplateDetail
-  error?: string | null
-  updatedAt?: number
-  version?: string
-}
-
-export interface OnlineTemplateRecord extends OnlineTemplateIndexItem {
-  detailStatus: OnlineTemplateLoadState
-  detail?: OnlineTemplateDetail
-  detailError?: string | null
-}
-
-export interface OnlineTemplateProgress {
-  total: number
-  resolved: number
-  succeeded: number
-  failed: number
-}
-
-export interface OnlineTemplateLoadSession {
-  id: number
-  preferredSource: OnlineTemplateSource
-  resolvedSource?: OnlineTemplateSource
-  startedAt: number
-}
-
-export interface OnlineTemplateCacheEntry<T> {
-  schemaVersion: number
-  createdAt: number
-  expiresAt: number
-  data: T
-  version?: string
-}
-
-// 配置文件接口
 export interface Config {
   default_force_denylist_unmount?: boolean
   debug?: boolean
+  global?: GlobalConfig
   templates?: Record<string, Template>
   apps?: AppConfig[]
 }
 
-// 已安装应用接口
 export interface InstalledApp {
   packageName: string
   appName: string
@@ -143,13 +72,9 @@ export interface InstalledApp {
   isSystem?: boolean
 }
 
-// 设置接口
-export type AccentSeed = 'cobalt' | 'emerald' | 'violet' | 'amber' | 'crimson'
-
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
-  language: 'system' | 'zh' | 'en' | 'tr'
+  language: 'system' | 'en' | 'zh' | 'tr'
   showSystemApps: boolean
-  onlineTemplateSource: OnlineTemplateSource
   accentSeed: AccentSeed
 }

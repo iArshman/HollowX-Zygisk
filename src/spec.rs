@@ -16,12 +16,46 @@
 
 use crate::config::{Config, MergedAppConfig, NumberSetting};
 use log::{info, warn};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
 
 /// 已渲染的 spec 表：包名 → TOML 文本。
+const GLOBAL_SPEC_KEY: &str = "*";
+
 static SPECS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+static EXCLUDED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+/// Critical system and root-manager packages protected from accidental global spoofing.
+/// Explicit per-app overrides in `[[apps]]` or `[templates.*.packages]` still match first.
+fn is_protected_system_package(key: &str) -> bool {
+    let bare = key.split('@').next().unwrap_or(key);
+    matches!(
+        bare,
+        "android"
+            | "system"
+            | "com.android.systemui"
+            | "com.android.settings"
+            | "com.android.shell"
+            | "com.android.phone"
+            | "com.android.bluetooth"
+            | "com.android.nfc"
+            | "com.android.se"
+            | "com.android.keychain"
+            | "com.android.packageinstaller"
+            | "com.google.android.packageinstaller"
+            | "com.android.permissioncontroller"
+            | "com.google.android.permissioncontroller"
+            | "com.android.webview"
+            | "com.google.android.webview"
+            | "me.weishu.kernelsu"
+            | "com.rifsxd.ksunext"
+            | "me.bmax.apatch"
+            | "com.topjohnwu.magisk"
+            | "io.github.vvb2060.magisk"
+    ) || bare.starts_with("com.android.providers.")
+        || bare.starts_with("com.android.server.")
+}
 /// 渲染状态（见 [`FileId`]）：最近一次成功渲染 / 解析失败时依据的文件身份。
 static RENDER_STATE: Mutex<RenderState> = Mutex::new(RenderState {
     rendered: None,
@@ -78,7 +112,27 @@ pub fn lookup_first(keys: &[String]) -> Option<String> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let table = guard.as_ref()?;
-    keys.iter().find_map(|key| table.get(key).cloned())
+    // 1. Per-app direct or template spec ALWAYS takes priority over Global
+    if let Some(exact) = keys.iter().find_map(|key| table.get(key).cloned()) {
+        return Some(exact);
+    }
+    // 2. Fallback to Global profile if enabled and package is neither excluded nor protected
+    let global_spec = table.get(GLOBAL_SPEC_KEY)?;
+    if keys.iter().any(|k| is_protected_system_package(k)) {
+        return None;
+    }
+    let excluded_guard = EXCLUDED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(excluded) = excluded_guard.as_ref() {
+        for key in keys {
+            let bare = key.split('@').next().unwrap_or(key);
+            if excluded.contains(key.as_str()) || excluded.contains(bare) {
+                return None;
+            }
+        }
+    }
+    Some(global_spec.clone())
 }
 
 fn push_opt(table: &mut toml::map::Map<String, toml::Value>, key: &str, value: &Option<String>) {
@@ -208,6 +262,12 @@ fn render_map(config: &Config) -> HashMap<String, String> {
             table.insert(package.clone(), render_doc(config, &merged, &package));
         }
     }
+    if let Some(global_merged) = config.get_global_merged_config() {
+        table.insert(
+            GLOBAL_SPEC_KEY.to_string(),
+            render_doc(config, &global_merged, GLOBAL_SPEC_KEY),
+        );
+    }
     table
 }
 
@@ -256,12 +316,20 @@ fn maybe_render_at(path: &str) {
         Ok(config) => {
             let table = render_map(&config);
             let count = table.len();
+            let excluded: HashSet<String> = config
+                .global_excluded_packages()
+                .iter()
+                .cloned()
+                .collect();
             *SPECS
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(table);
+            *EXCLUDED
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(excluded);
             state.rendered = Some(id);
             state.failed = None;
-            info!("Rendered {count} per-package spec(s) in memory");
+            info!("Rendered {count} spec(s) in memory");
         }
         Err(err) => {
             state.failed = Some(id);
@@ -302,8 +370,8 @@ fn watch_config_events() {
         | WatchFlags::DELETE;
     let mut watched = false;
     for dir in [
-        "/data/adb/device_faker/config",
-        "/data/adb/device_faker",
+        "/data/adb/hollowx/config",
+        "/data/adb/hollowx",
         "/data/adb",
     ] {
         if inotify::add_watch(&fd, dir, mask).is_ok() {

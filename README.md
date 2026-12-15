@@ -1,20 +1,20 @@
 # HollowX
 
-**HollowX** is a zero-LSPosed Zygisk Android device identity & environment spoofer with a **Material 3 Expressive** animated WebUI — built on top of [Seyud/device_faker](https://github.com/Seyud/device_faker) (GPL-3.0-or-later).
+**HollowX** is a zero-LSPosed Zygisk Android device identity & environment spoofer designed for KernelSU, APatch, and Magisk (ZygiskNext / ReZygisk), paired with a native Material 3 WebUI.
 
-## Key Features
+## Key Capabilities
 
-- **Zero-LSPosed Zygisk COW Engine (from `device_faker`):** Per-process Copy-on-Write Bionic property area spoofing + JNI `android.os.Build` patching with zero system-wide side effects.
-- **Per-App Android ID (SSAID) Manager (Zero-LSPosed):** Pre-zygote `settings_ssaid.xml` editing with automatic ABX binary XML & plain XML detection, unique 16-hex IDs per package, and automatic backup/restore on disable or uninstall.
-- **Boot-Guard Auto-Recovery & Prop Safety Auditor:** Detects 2 consecutive incomplete boots and enters Safe Mode automatically; real-time WebUI auditor flags risky or mismatched properties.
-- **Offline Device Vault (16 Curated Flagships + 54,827 Guise Catalog Devices):** 100% offline searchable device catalog with brand filter and 1-tap randomizer.
-- **Per-App Carrier, SIM, Timezone & Locale Spoofer:** Integrated 1,670 global mobile carriers + 8 quick region presets applied via Zygisk COW custom properties — no LSPosed and no reboot required.
-- **Material 3 Expressive WebUI:** Dynamic M3 color seeds (Cobalt, Teal, Indigo, Amber, Rose), tonal surfaces, smooth spring motion, and 5-tab swipeable navigation.
+- **Zero-LSPosed Zygisk COW Engine** — In-process copy-on-write system property spoofing and JNI `android.os.Build` overrides with automatic library unload (`DlClose`).
+- **Global + Per-App Simultaneous Mode** — Apply a Global device & region profile across all apps (with built-in core system package protection and custom exclusions), while overriding any individual app with its own Per-App identity—or run in **Per-App Only** mode.
+- **Unified Per-App Controls** — Configure device model, SIM/carrier/region/timezone/locale, per-app 16-hex Android ID (SSAID), and advanced build properties from a single Material 3 sheet per app.
+- **54,827 Real Devices + 1,670 Global Carriers Offline** — Built-in searchable Google Play certified device catalog, 16 curated full-fingerprint flagship builds, and 1,670 carrier presets.
+- **Safe Per-App SSAID & Boot-Guard Recovery** — ABX-aware `settings_ssaid.xml` patching with first-touch backup and automatic Safe Mode revert after 2 incomplete boots.
+- **Material 3 WebUI** — 4-tab Android-native interface (`Home`, `Apps`, `Profiles`, `Settings`) with 5 Material You accent seeds and Light/Dark/System themes.
 
-## License & Upstream Attributions
+## Configuration Path
 
-HollowX is free software released under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICES](NOTICES).
+`/data/adb/hollowx/config/config.toml`
 
-- **Device Faker** — Copyright (c) 2025-2026 [Seyud](https://github.com/Seyud/device_faker) (GPL-3.0-or-later): Core Rust Zygisk COW property engine, companion service, and Vue 3 WebUI architecture.
-- **Guise** — Author & Maintainer: [Lecheeel](https://github.com/Lecheeel/Guise) (Apache License 2.0): Offline 54,827 Google Play certified device catalog, 1,670 global carrier/PLMN catalog (upstream `mcc-mnc-list.json` MIT Copyright (c) 2016 Peter Bakondy), and telephony carrier property mapping.
-- **DeviceSpoofLab-Magisk** — [yubunus](https://github.com/yubunus/DeviceSpoofLab-Magisk) (MIT License): Pre-zygote ABX/XML `settings_ssaid.xml` editing approach, Boot-Guard stability watcher, prop safety rules, and curated Pixel/Galaxy build fingerprints.
+## License
+
+Released under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICES](NOTICES) for open-source attributions.

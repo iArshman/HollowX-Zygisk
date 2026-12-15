@@ -1,41 +1,31 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (c) 2025-2026 Seyud
-// Device Faker: https://github.com/Seyud/device_faker
-
 import type { AccentSeed } from '../types'
 
-export const DARK_THEME_COLOR = '#111318'
-export const LIGHT_THEME_COLOR = '#f8f9fc'
+export interface AccentSeedOption {
+  id: AccentSeed
+  label: string
+  swatch: string
+}
 
-export const ACCENT_SEEDS: { id: AccentSeed; swatch: string; label: string }[] = [
-  { id: 'cobalt', swatch: '#2563eb', label: 'Cobalt' },
-  { id: 'emerald', swatch: '#0d9488', label: 'Teal' },
-  { id: 'violet', swatch: '#6d28d9', label: 'Indigo' },
-  { id: 'amber', swatch: '#b45309', label: 'Amber' },
-  { id: 'crimson', swatch: '#be123c', label: 'Rose' },
+export const ACCENT_SEEDS: AccentSeedOption[] = [
+  { id: 'cobalt', label: 'Cobalt', swatch: '#1a73e8' },
+  { id: 'emerald', label: 'Teal', swatch: '#00897b' },
+  { id: 'violet', label: 'Indigo', swatch: '#5e35b1' },
+  { id: 'amber', label: 'Amber', swatch: '#c76d00' },
+  { id: 'crimson', label: 'Rose', swatch: '#c2185b' },
 ]
 
-export function applyThemeToDocument(dark: boolean, seed: AccentSeed = 'cobalt') {
+export function applyAccentSeed(seed: AccentSeed) {
+  document.documentElement.setAttribute('data-seed', seed || 'cobalt')
+}
+
+export function applyTheme(theme: 'system' | 'light' | 'dark') {
   const root = document.documentElement
-  const background = dark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR
+  const prefersDark =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
 
-  root.classList.toggle('dark', dark)
-  root.dataset.theme = dark ? 'dark' : 'light'
-  root.dataset.seed = seed
-  root.style.colorScheme = dark ? 'dark' : 'light'
-  root.style.backgroundColor = background
-
-  if (document.body) {
-    document.body.style.backgroundColor = background
-  }
-
-  const app = document.getElementById('app')
-  if (app) {
-    app.style.backgroundColor = background
-  }
-
-  const meta = document.getElementById('theme-color')
-  if (meta) {
-    meta.setAttribute('content', background)
-  }
+  const isDark = theme === 'dark' || (theme === 'system' && prefersDark)
+  root.classList.toggle('dark', isDark)
+  root.setAttribute('data-theme', isDark ? 'dark' : 'light')
 }

@@ -1,12 +1,11 @@
 [workspace]
 members = ["xtask"]
-exclude = ["device_faker_cli"]
 
 [package]
-name = "device_faker"
-version = "1.7.0"
+name = "hollowx"
+version = "2.0.0"
 edition = "2024"
-authors = ["Seyud"]
+authors = ["Arshman"]
 
 [dependencies]
 anyhow = { version = "1.0.102", default-features = false }
