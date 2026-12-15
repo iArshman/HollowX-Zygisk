@@ -144,9 +144,12 @@ export interface InstalledApp {
 }
 
 // 设置接口
+export type AccentSeed = 'cobalt' | 'emerald' | 'violet' | 'amber' | 'crimson'
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
   language: 'system' | 'zh' | 'en' | 'tr'
   showSystemApps: boolean
   onlineTemplateSource: OnlineTemplateSource
+  accentSeed: AccentSeed
 }

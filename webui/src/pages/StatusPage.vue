@@ -3,190 +3,235 @@
   Copyright (c) 2025-2026 Seyud
   Device Faker: https://github.com/Seyud/device_faker
 -->
-
 <template>
   <div class="status-page">
-    <div class="status-card glass-effect">
-      <h2 class="card-title">{{ t('status.items.module_status') }}</h2>
-
-      <div class="status-grid">
-        <div class="status-item">
-          <div class="status-icon gradient-icon-1">
-            <Shield :size="26" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.items.module_version') }}</span>
-            <span class="status-transition-slot">
-              <Transition name="status-swap">
-                <span
-                  v-if="moduleMetaReady"
-                  key="module-version"
-                  class="status-value status-value--resolved"
-                >
-                  {{ moduleVersionDisplay }}
-                </span>
-                <span
-                  v-else
-                  key="module-version-skeleton"
-                  class="status-value-skeleton status-value-skeleton--wide"
-                ></span>
-              </Transition>
-            </span>
-            <span class="status-transition-slot status-transition-slot--build">
-              <Transition name="status-swap">
-                <span v-if="moduleVersionBuild" key="module-build" class="status-build">{{
-                  moduleVersionBuild
-                }}</span>
-                <span
-                  v-else-if="!moduleMetaReady"
-                  key="module-build-skeleton"
-                  class="status-build-skeleton"
-                ></span>
-                <span v-else key="module-build-empty" class="status-build-placeholder"></span>
-              </Transition>
-            </span>
-          </div>
+    <!-- Material 3 Expressive Hero Overview Card -->
+    <section class="m3-card hero-card m3-stagger-1">
+      <div class="hero-top">
+        <div class="hero-emblem">
+          <Shield :size="26" />
         </div>
-
-        <div class="status-item">
-          <div class="status-icon gradient-icon-2">
-            <Smartphone :size="26" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.items.impersonated_apps_count') }}</span>
-            <span class="status-transition-slot">
-              <Transition name="status-swap">
-                <span
-                  v-if="configReady"
-                  key="device-faker-count"
-                  class="status-value status-value--resolved"
-                >
-                  {{ deviceFakerCountDisplay }}
-                </span>
-                <span
-                  v-else
-                  key="device-faker-count-skeleton"
-                  class="status-value-skeleton status-value-skeleton--short"
-                ></span>
-              </Transition>
-            </span>
-          </div>
-        </div>
-
-        <div class="status-item">
-          <div class="status-icon gradient-icon-3">
-            <FileText :size="26" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.items.templates_count') }}</span>
-            <span class="status-transition-slot">
-              <Transition name="status-swap">
-                <span
-                  v-if="configReady"
-                  key="template-count"
-                  class="status-value status-value--resolved"
-                >
-                  {{ templateCountDisplay }}
-                </span>
-                <span
-                  v-else
-                  key="template-count-skeleton"
-                  class="status-value-skeleton status-value-skeleton--short"
-                ></span>
-              </Transition>
-            </span>
-          </div>
-        </div>
-
-        <div
-          class="status-item clickable"
-          role="button"
-          tabindex="0"
-          @click="followDialogVisible = true"
-          @keydown.enter.prevent="followDialogVisible = true"
-          @keydown.space.prevent="followDialogVisible = true"
-        >
-          <div class="status-icon gradient-icon-5">
-            <HeartHandshake :size="26" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.follow.title') }}</span>
-            <span class="status-value">{{ t('status.follow.action') }}</span>
-            <span class="status-build">{{ t('status.follow.channels') }}</span>
-          </div>
-        </div>
-
-        <div
-          class="status-item clickable"
-          role="button"
-          tabindex="0"
-          @click="translatorsDialogVisible = true"
-          @keydown.enter.prevent="translatorsDialogVisible = true"
-          @keydown.space.prevent="translatorsDialogVisible = true"
-        >
-          <div class="status-icon gradient-icon-5">
-            <Languages :size="26" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.translators.title') }}</span>
-            <span class="status-value">{{ t('status.translators.action') }}</span>
+        <div class="hero-copy">
+          <h1 class="hero-title">HollowX</h1>
+          <div class="hero-meta">
+            <span class="mono-tabular">{{ moduleVersionDisplay }}</span>
+            <span v-if="moduleVersionBuild" aria-hidden="true">·</span>
+            <span v-if="moduleVersionBuild" class="mono-tabular">{{ moduleVersionBuild }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ t('status.hero.engine_label') }}</span>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 弹窗按需异步加载:避免 el-dialog/el-button 及其样式进入首屏关键路径 -->
+      <div class="hero-summary-row">
+        <span>
+          {{
+            ssaidStore.safeMode
+              ? t('identity.boot_guard.state_safe_mode')
+              : ssaidStore.bootGuardEnabled
+                ? t('identity.boot_guard.state_armed')
+                : t('identity.boot_guard.state_off')
+          }}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {{
+            safetyIssueCount === 0
+              ? t('status.hero.safety_clean')
+              : t('status.hero.safety_issues', { count: safetyIssueCount })
+          }}
+        </span>
+      </div>
+
+      <div class="quick-actions">
+        <button class="m3-filled-btn" type="button" @click="vaultDialogVisible = true">
+          <Sparkles :size="18" />
+          {{ t('status.quick.offline_vault') }}
+        </button>
+        <button class="m3-tonal-btn" type="button" @click="jumpToPage('identity')">
+          <Fingerprint :size="18" />
+          {{ t('status.quick.manage_ssaid') }}
+        </button>
+        <button class="m3-outlined-btn" type="button" @click="jumpToPage('apps')">
+          <Smartphone :size="18" />
+          {{ t('status.quick.configure_apps') }}
+        </button>
+      </div>
+    </section>
+
+    <!-- Material 3 Tonal Metrics Grid -->
+    <section class="m3-card status-card m3-stagger-2">
+      <h2 class="card-title">{{ t('status.items.module_status') }}</h2>
+      <div class="status-grid">
+        <button type="button" class="status-item clickable" @click="jumpToPage('apps')">
+          <div class="status-icon tonal-primary">
+            <Smartphone :size="22" />
+          </div>
+          <div class="status-info">
+            <span class="status-label">{{ t('status.items.impersonated_apps_count') }}</span>
+            <span class="status-value mono-tabular">{{ deviceFakerCountDisplay }}</span>
+          </div>
+        </button>
+
+        <button type="button" class="status-item clickable" @click="jumpToPage('templates')">
+          <div class="status-icon tonal-secondary">
+            <FileText :size="22" />
+          </div>
+          <div class="status-info">
+            <span class="status-label">{{ t('status.items.templates_count') }}</span>
+            <span class="status-value mono-tabular">{{ templateCountDisplay }}</span>
+          </div>
+        </button>
+
+        <button type="button" class="status-item clickable" @click="jumpToPage('identity')">
+          <div class="status-icon tonal-tertiary">
+            <KeyRound :size="22" />
+          </div>
+          <div class="status-info">
+            <span class="status-label">{{ t('status.items.ssaid_targets_count') }}</span>
+            <span class="status-value mono-tabular">{{ ssaidStore.targetCount }}</span>
+          </div>
+        </button>
+
+        <button type="button" class="status-item clickable" @click="jumpToPage('identity')">
+          <div class="status-icon" :class="safetyIssueCount > 0 ? 'tonal-warn' : 'tonal-success'">
+            <ShieldAlert v-if="safetyIssueCount > 0" :size="22" />
+            <ShieldCheck v-else :size="22" />
+          </div>
+          <div class="status-info">
+            <span class="status-label">{{ t('status.items.safety_audit') }}</span>
+            <span class="status-value mono-tabular">
+              {{ safetyIssueCount === 0 ? t('status.items.safety_ok') : safetyIssueCount }}
+            </span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Community & Credits -->
+    <section class="m3-card status-card m3-stagger-3">
+      <div class="community-grid">
+        <button type="button" class="status-item clickable" @click="followDialogVisible = true">
+          <div class="status-icon tonal-secondary">
+            <HeartHandshake :size="22" />
+          </div>
+          <div class="status-info">
+            <span class="status-label">{{ t('status.follow.title') }}</span>
+            <span class="status-value-sm">{{ t('status.follow.action') }}</span>
+            <span class="status-sub">{{ t('status.follow.channels') }}</span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          class="status-item clickable"
+          @click="translatorsDialogVisible = true"
+        >
+          <div class="status-icon tonal-secondary">
+            <Languages :size="22" />
+          </div>
+          <div class="status-info">
+            <span class="status-label">{{ t('status.translators.title') }}</span>
+            <span class="status-value-sm">{{ t('status.translators.action') }}</span>
+          </div>
+        </button>
+      </div>
+    </section>
+
     <FollowDialog v-if="followDialogVisible" v-model="followDialogVisible" />
     <TranslatorsDialog v-if="translatorsDialogVisible" v-model="translatorsDialogVisible" />
+    <OfflinePresetDialog v-if="vaultDialogVisible" v-model="vaultDialogVisible" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onActivated, ref } from 'vue'
-import { Shield, Smartphone, FileText, Languages, HeartHandshake } from '@lucide/vue'
+import {
+  FileText,
+  Fingerprint,
+  HeartHandshake,
+  KeyRound,
+  Languages,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+} from '@lucide/vue'
 import { useConfigStore } from '../stores/config'
+import { useNavigationStore, type PageId } from '../stores/navigation'
+import { useSsaidStore } from '../stores/ssaid'
 import { useI18n } from '../utils/i18n'
+import { evaluateDeviceSafety } from '../utils/propSafety'
 
 const FollowDialog = defineAsyncComponent(() => import('../components/status/FollowDialog.vue'))
 const TranslatorsDialog = defineAsyncComponent(
   () => import('../components/status/TranslatorsDialog.vue')
 )
+const OfflinePresetDialog = defineAsyncComponent(
+  () => import('../components/templates/OfflinePresetDialog.vue')
+)
 
 const configStore = useConfigStore()
+const navigationStore = useNavigationStore()
+const ssaidStore = useSsaidStore()
 const { t } = useI18n()
+
 const followDialogVisible = ref(false)
 const translatorsDialogVisible = ref(false)
+const vaultDialogVisible = ref(false)
 
-// 直接使用 store 中的 computed 属性，避免重复计算
 const moduleVersion = computed(() => configStore.moduleVersion)
 const configReady = computed(() => configStore.configReady)
 const moduleMetaReady = computed(() => configStore.moduleMetaReady)
-const moduleVersionDisplay = computed(() =>
-  moduleMetaReady.value && moduleVersionMain.value ? moduleVersionMain.value : '--'
-)
+
 const moduleVersionMain = computed(() => {
   const v = moduleVersion.value
   const idx = v.indexOf('(')
   return idx > 0 ? v.substring(0, idx).trim() : v
 })
-const moduleVersionBuild = computed(() => {
-  if (!moduleMetaReady.value) {
-    return ''
-  }
 
+const moduleVersionDisplay = computed(() =>
+  moduleMetaReady.value && moduleVersionMain.value ? moduleVersionMain.value : '--'
+)
+
+const moduleVersionBuild = computed(() => {
+  if (!moduleMetaReady.value) return ''
   const v = moduleVersion.value
   const match = v.match(/\((.+)\)/)
   return match ? match[1] : ''
 })
+
 const deviceFakerCountDisplay = computed(() =>
   configReady.value ? String(configStore.deviceFakerCount) : '--'
 )
+
 const templateCountDisplay = computed(() =>
   configReady.value ? String(configStore.templateCount) : '--'
 )
-// KeepAlive 激活时的钩子
+
+const safetyIssueCount = computed(() => {
+  let count = 0
+  const templates = configStore.config.templates || {}
+  for (const tpl of Object.values(templates)) {
+    count += evaluateDeviceSafety(tpl).findings.length
+  }
+  const apps = configStore.config.apps || []
+  for (const appCfg of apps) {
+    count += evaluateDeviceSafety(appCfg).findings.length
+  }
+  return count
+})
+
+function jumpToPage(pageId: PageId) {
+  navigationStore.setCurrentPage(pageId)
+  window.dispatchEvent(new window.CustomEvent('df-navigate-page', { detail: pageId }))
+}
+
 onActivated(() => {
-  // 页面激活
+  if (!ssaidStore.loaded) {
+    void ssaidStore.refresh()
+  }
 })
 </script>
 
@@ -196,69 +241,101 @@ onActivated(() => {
   flex-direction: column;
   gap: 1rem;
   width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  /* 确保宽度稳定，不受滚动条影响 */
-  overflow: hidden;
+  max-width: var(--content-max-width, 64rem);
+  margin-inline: auto;
 }
 
+.hero-card,
 .status-card {
-  padding: 1.5rem;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  position: relative;
-  overflow: hidden;
+  padding: 1.375rem;
 }
 
-.status-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, var(--primary-soft) 0%, var(--accent-soft) 100%);
-  opacity: 0.3;
-  pointer-events: none;
-}
-
-.card-title {
-  font-size: 1.125rem;
-  font-weight: 600;
-  margin-bottom: 1.25rem;
-  color: var(--text);
-  position: relative;
-}
-
-/*
- * 状态条目固定 5 个。用 flex-wrap + flex-grow 而不是 grid auto-fit：
- * 整行按断点等分，末行条目少时就按剩余条目把这一行等分铺满（左对齐），
- * 于是横屏是 3 + 2×50%，竖屏是 2+2+1，右下角不会再留一块空地。
- */
-.status-grid {
+.hero-top {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
+  align-items: center;
   gap: 1rem;
 }
 
-/* 手机竖屏：单列 */
-.status-grid > .status-item {
-  flex: 0 0 100%;
-  min-width: 0;
+.hero-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  flex-shrink: 0;
 }
 
-/* 平板竖屏（≈700dp+）：两列等分；末行只剩一条时独占整行 */
-@media (min-width: 700px) {
-  .status-grid > .status-item {
-    flex: 1 1 calc((100% - 1rem) / 2);
+.hero-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.hero-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.hero-meta,
+.hero-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.hero-meta {
+  margin-top: 0.25rem;
+}
+
+.hero-summary-row {
+  margin-top: 0.875rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border);
+}
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+
+.card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  color: var(--text);
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 820px) {
+  .status-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-/* 平板横屏 / 桌面窗口（≥900px，内容列 960dp）：三列等分；末行两条时各占一半 */
-@media (min-width: 900px) {
-  .status-grid > .status-item {
-    flex: 1 1 calc((100% - 2rem) / 3);
+.community-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 680px) {
+  .community-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -266,30 +343,25 @@ onActivated(() => {
   display: flex;
   align-items: center;
   gap: 0.875rem;
-  padding: 0.875rem 1rem;
+  padding: 0.9375rem 1rem;
   background: var(--surface-muted);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  transition:
-    background-color 0.15s ease,
-    transform 0.15s ease,
-    opacity 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.status-item.clickable {
+  text-align: left;
+  width: 100%;
   cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
+  transition:
+    transform var(--md-duration-short) var(--md-ease-emphasized),
+    background-color var(--md-duration-short) ease,
+    border-color var(--md-duration-short) ease;
 }
 
-.status-item.disabled {
-  opacity: 0.65;
+.status-item:hover {
+  border-color: var(--border);
 }
 
-.status-item.clickable:active {
-  background: linear-gradient(135deg, var(--primary-soft) 0%, var(--accent-soft) 100%);
-  transform: scale(0.98);
-  opacity: 0.9;
+.status-item:active {
+  transform: scale(0.975);
 }
 
 .status-icon {
@@ -298,33 +370,33 @@ onActivated(() => {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-md);
-  position: relative;
+  border-radius: 14px;
   flex-shrink: 0;
 }
 
-.gradient-icon-1 {
-  background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28);
+.tonal-primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 }
 
-.gradient-icon-2 {
-  background: linear-gradient(135deg, #06b6d4 0%, #0ea5e9 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.28);
+.tonal-secondary {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
 }
 
-.gradient-icon-3 {
-  background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.28);
+.tonal-tertiary {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
 }
 
-.gradient-icon-5 {
-  background: linear-gradient(135deg, #f97316 0%, #fb7185 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.28);
+.tonal-success {
+  background: var(--success-container);
+  color: var(--on-success-container);
+}
+
+.tonal-warn {
+  background: var(--warning-container);
+  color: var(--on-warning-container);
 }
 
 .status-info {
@@ -334,103 +406,30 @@ onActivated(() => {
 }
 
 .status-label {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
 }
 
 .status-value {
-  font-size: 1.125rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-top: 0.1rem;
+}
+
+.status-value-sm {
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text);
-  font-variant-numeric: tabular-nums;
+  margin-top: 0.1rem;
 }
 
-.status-value--resolved {
-  display: inline-flex;
-  align-items: center;
-}
-
-.status-build {
+.status-sub {
   font-size: 0.75rem;
   color: var(--text-secondary);
-  opacity: 0.7;
-  font-family: monospace;
-}
-
-.status-build-placeholder {
-  display: inline-flex;
-  height: 0.75rem;
-}
-
-.status-transition-slot {
-  display: inline-grid;
-  align-items: center;
-  justify-items: start;
-  min-height: 1.75rem;
-}
-
-.status-transition-slot > * {
-  grid-area: 1 / 1;
-}
-
-.status-transition-slot--build {
-  min-height: 0.75rem;
-  margin-top: 0.25rem;
-}
-
-.status-value-skeleton,
-.status-build-skeleton {
-  display: inline-flex;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--border) 25%, var(--card-bg) 50%, var(--border) 75%);
-  background-size: 200% 100%;
-  animation: status-skeleton-shimmer 1.3s linear infinite;
-  opacity: 0.8;
-}
-
-.status-value-skeleton {
-  height: 1.35rem;
   margin-top: 0.15rem;
-}
-
-.status-value-skeleton--short {
-  width: 2.75rem;
-}
-
-.status-value-skeleton--medium {
-  width: 5.5rem;
-}
-
-.status-value-skeleton--wide {
-  width: 7.5rem;
-}
-
-.status-build-skeleton {
-  width: 4.25rem;
-  height: 0.75rem;
-  margin-top: 0.25rem;
-}
-
-@keyframes status-skeleton-shimmer {
-  from {
-    background-position: -200% 0;
-  }
-
-  to {
-    background-position: 200% 0;
-  }
-}
-
-.status-swap-enter-active,
-.status-swap-leave-active {
-  transition:
-    opacity 0.22s ease,
-    transform 0.22s ease;
-}
-
-.status-swap-enter-from,
-.status-swap-leave-to {
-  opacity: 0;
-  transform: translateY(6px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

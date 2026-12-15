@@ -28,6 +28,39 @@
         />
       </div>
 
+      <div class="setting-item">
+        <div class="setting-info">
+          <div class="setting-icon icon-chip">
+            <Palette :size="20" />
+          </div>
+          <div class="setting-text">
+            <h3 class="setting-name">{{ t('settings.display.accent.label') }}</h3>
+            <p class="setting-desc">{{ t('settings.display.accent.desc') }}</p>
+          </div>
+        </div>
+        <div
+          class="accent-swatches"
+          role="radiogroup"
+          :aria-label="t('settings.display.accent.label')"
+        >
+          <button
+            v-for="seed in accentSeeds"
+            :key="seed.id"
+            type="button"
+            class="accent-swatch"
+            :class="{ active: currentAccentSeed === seed.id }"
+            :aria-checked="currentAccentSeed === seed.id"
+            role="radio"
+            @click="onAccentSeedChange(seed.id)"
+          >
+            <span class="swatch-dot" :style="{ backgroundColor: seed.swatch }">
+              <Check v-if="currentAccentSeed === seed.id" :size="14" />
+            </span>
+            <span class="swatch-label">{{ seed.label }}</span>
+          </button>
+        </div>
+      </div>
+
       <div class="setting-item setting-item-split">
         <div class="setting-info">
           <div class="setting-icon icon-chip">
@@ -123,12 +156,13 @@
 
 <script setup lang="ts">
 import { ref, watch, computed, onActivated } from 'vue'
-import { Moon, Globe, Bug, FileUp } from '@lucide/vue'
+import { Moon, Globe, Bug, FileUp, Palette, Check } from '@lucide/vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useI18n } from '../utils/i18n'
 import { toast } from 'kernelsu-alt'
-import type { Template } from '../types'
+import type { AccentSeed, Template } from '../types'
+import { ACCENT_SEEDS } from '../utils/theme'
 import { parseFirstTemplateFromToml } from '../utils/templateTransfer'
 import { readZipEntries } from '../utils/zipReader'
 import { convertZipEntriesToTemplate } from '../utils/propsToTemplate'
@@ -138,6 +172,8 @@ const settingsStore = useSettingsStore()
 const { t } = useI18n()
 
 const currentTheme = ref(settingsStore.theme)
+const currentAccentSeed = ref<AccentSeed>(settingsStore.accentSeed)
+const accentSeeds = ACCENT_SEEDS
 const currentLanguage = ref(settingsStore.language)
 const debugMode = ref(configStore.config.debug || false)
 
@@ -146,6 +182,11 @@ const converting = ref(false)
 const convertedTemplate = ref<Template | null>(null)
 const convertedTemplateName = ref('')
 const convertedContent = ref('')
+
+function onAccentSeedChange(seed: AccentSeed) {
+  currentAccentSeed.value = seed
+  settingsStore.setAccentSeed(seed)
+}
 
 function onThemeChange(value: string | number) {
   settingsStore.setTheme(value as 'system' | 'light' | 'dark')
@@ -263,6 +304,7 @@ watch(
 // KeepAlive 激活时同步最新配置
 onActivated(() => {
   currentTheme.value = settingsStore.theme
+  currentAccentSeed.value = settingsStore.accentSeed
   currentLanguage.value = settingsStore.language
   debugMode.value = configStore.config.debug || false
 })
@@ -388,5 +430,49 @@ onActivated(() => {
   font-size: 0.75rem;
   color: var(--text-secondary);
   margin-top: 0.25rem;
+}
+.accent-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.accent-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0 0.875rem 0 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--md-ease-emphasized),
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.accent-swatch.active {
+  border-color: var(--md-primary);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.accent-swatch:active {
+  transform: scale(0.96);
+}
+
+.swatch-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #ffffff;
 }
 </style>

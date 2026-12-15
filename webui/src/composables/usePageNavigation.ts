@@ -3,7 +3,7 @@
 // Device Faker: https://github.com/Seyud/device_faker
 
 import { computed, defineAsyncComponent, defineComponent, h, ref } from 'vue'
-import { FileText, House, Settings, Smartphone } from '@lucide/vue'
+import { FileText, Fingerprint, House, Settings, Smartphone } from '@lucide/vue'
 import AppsPageSkeleton from '../components/apps/AppsPageSkeleton.vue'
 import { useAppsStore } from '../stores/apps'
 import { useConfigStore } from '../stores/config'
@@ -14,14 +14,16 @@ import StatusPage from '../pages/StatusPage.vue'
 
 type AppsPageComponent = (typeof import('../pages/AppsPage.vue'))['default']
 type TemplatePageComponent = (typeof import('../pages/TemplatePage.vue'))['default']
+type IdentityPageComponent = (typeof import('../pages/IdentityPage.vue'))['default']
 type SettingsPageComponent = (typeof import('../pages/SettingsPage.vue'))['default']
 
-export const PAGE_ORDER: PageId[] = ['home', 'templates', 'apps', 'settings']
+export const PAGE_ORDER: PageId[] = ['home', 'templates', 'apps', 'identity', 'settings']
 export const PAGE_INDEX_BY_ID: Record<PageId, number> = {
   home: 0,
   templates: 1,
   apps: 2,
-  settings: 3,
+  identity: 3,
+  settings: 4,
 }
 
 const AsyncPagePlaceholder = defineComponent({
@@ -38,6 +40,7 @@ const AsyncPagePlaceholder = defineComponent({
 
 let appsPageLoader: Promise<AppsPageComponent> | null = null
 let templatePageLoader: Promise<TemplatePageComponent> | null = null
+let identityPageLoader: Promise<IdentityPageComponent> | null = null
 let settingsPageLoader: Promise<SettingsPageComponent> | null = null
 let idleWarmupTimer: number | null = null
 let idleWarmupId: number | null = null
@@ -66,6 +69,18 @@ function preloadTemplatePage() {
       })
   }
   return templatePageLoader
+}
+
+function preloadIdentityPage() {
+  if (!identityPageLoader) {
+    identityPageLoader = import('../pages/IdentityPage.vue')
+      .then((m) => m.default)
+      .catch((e) => {
+        identityPageLoader = null
+        throw e
+      })
+  }
+  return identityPageLoader
 }
 
 function preloadSettingsPage() {
@@ -107,6 +122,12 @@ export function usePageNavigation(opts?: {
     loadingComponent: AsyncPagePlaceholder,
     delay: 0,
   })
+  const AsyncIdentityPage = defineAsyncComponent<IdentityPageComponent>({
+    loader: preloadIdentityPage,
+    suspensible: false,
+    loadingComponent: AsyncPagePlaceholder,
+    delay: 0,
+  })
   const AsyncSettingsPage = defineAsyncComponent<SettingsPageComponent>({
     loader: preloadSettingsPage,
     suspensible: false,
@@ -123,6 +144,12 @@ export function usePageNavigation(opts?: {
       component: AsyncTemplatePage,
     },
     { id: 'apps' as const, label: t('nav.apps'), icon: Smartphone, component: AsyncAppsPage },
+    {
+      id: 'identity' as const,
+      label: t('nav.identity'),
+      icon: Fingerprint,
+      component: AsyncIdentityPage,
+    },
     {
       id: 'settings' as const,
       label: t('nav.settings'),
@@ -161,6 +188,10 @@ export function usePageNavigation(opts?: {
     }
     if (pageId === 'templates') {
       void preloadTemplatePage().catch(() => {})
+      return
+    }
+    if (pageId === 'identity') {
+      void preloadIdentityPage().catch(() => {})
       return
     }
     if (pageId === 'settings') {
@@ -229,6 +260,7 @@ export function usePageNavigation(opts?: {
       idleWarmupId = null
       idleWarmupTimer = null
       warmPage('templates')
+      warmPage('identity')
       warmPage('settings')
       warmPage('apps')
     }

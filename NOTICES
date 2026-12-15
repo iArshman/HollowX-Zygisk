@@ -13,3 +13,10 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with device_faker. If not, see <https://www.gnu.org/licenses/>.
+
+Additional Third-Party Notices:
+- DeviceSpoofLab-Magisk (https://github.com/yubunus/DeviceSpoofLab-Magisk) — MIT License
+  Per-app Android ID (SSAID) ABX/XML editing, Boot-Guard stability watcher, and curated device build fingerprints.
+- Guise (https://github.com/Lecheeel/Guise) — Apache License 2.0
+  Author & Maintainer: Lecheeel.
+  Offline device catalog (54,827 Google Play supported device records), global carrier/PLMN catalog (1,670 operators, upstream mcc-mnc-list.json MIT Copyright (c) 2016 Peter Bakondy), and telephony carrier property mapping.

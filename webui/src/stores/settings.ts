@@ -4,7 +4,7 @@
 
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-import type { OnlineTemplateSource, Settings } from '../types'
+import type { AccentSeed, OnlineTemplateSource, Settings } from '../types'
 
 const SETTINGS_KEY = 'device_faker_settings'
 
@@ -14,6 +14,7 @@ export const useSettingsStore = defineStore('settings', () => {
     language: 'system',
     showSystemApps: false,
     onlineTemplateSource: 'gitee',
+    accentSeed: 'cobalt',
   })
 
   // 加载设置
@@ -27,6 +28,7 @@ export const useSettingsStore = defineStore('settings', () => {
           language: 'system',
           showSystemApps: false,
           onlineTemplateSource: 'gitee',
+          accentSeed: 'cobalt',
           ...parsed,
         }
       } catch {
@@ -66,6 +68,13 @@ export const useSettingsStore = defineStore('settings', () => {
     saveSettings()
   }
 
+  const accentSeed = ref<AccentSeed>('cobalt')
+  function setAccentSeed(seed: AccentSeed) {
+    settings.value.accentSeed = seed
+    accentSeed.value = seed
+    saveSettings()
+  }
+
   const onlineTemplateSource = ref<OnlineTemplateSource>('gitee')
 
   function setOnlineTemplateSource(source: OnlineTemplateSource) {
@@ -83,6 +92,7 @@ export const useSettingsStore = defineStore('settings', () => {
   language.value = settings.value.language
   showSystemApps.value = settings.value.showSystemApps
   onlineTemplateSource.value = settings.value.onlineTemplateSource
+  accentSeed.value = settings.value.accentSeed
 
   return {
     settings,
@@ -90,9 +100,11 @@ export const useSettingsStore = defineStore('settings', () => {
     language,
     showSystemApps,
     onlineTemplateSource,
+    accentSeed,
     setTheme,
     setLanguage,
     setShowSystemApps,
     setOnlineTemplateSource,
+    setAccentSeed,
   }
 })

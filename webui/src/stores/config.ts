@@ -26,6 +26,8 @@ const CONFIG_PATH = '/data/adb/device_faker/config/config.toml'
  * 相同，硬编码 `device_faker` 会在这些情况下读到不存在的文件。
  */
 const MODULE_PROP_FALLBACK_PATHS = [
+  '/data/adb/modules/hollowx/module.prop',
+  '/data/adb/modules_update/hollowx/module.prop',
   '/data/adb/modules/device_faker/module.prop',
   '/data/adb/modules_update/device_faker/module.prop',
 ]

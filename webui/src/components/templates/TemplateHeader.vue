@@ -21,6 +21,10 @@
         </button>
       </div>
       <div class="header-actions" :class="{ 'vertical-layout': locale === 'en' }">
+        <button class="add-btn secondary" @click="emit('open-vault')">
+          <Sparkles :size="18" />
+          {{ t('templates.actions.vault') }}
+        </button>
         <button class="add-btn secondary" @click="emit('open-online')">
           <Download :size="18" />
           {{ t('templates.actions.online') }}
@@ -39,13 +43,14 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeftRight, Plus, Download, Search, X } from '@lucide/vue'
+import { ArrowLeftRight, Plus, Download, Search, Sparkles, X } from '@lucide/vue'
 import { toRefs, ref, watch } from 'vue'
 import { useI18n } from '../../utils/i18n'
 
 const props = defineProps<{ locale: string }>()
 const { locale } = toRefs(props)
 const emit = defineEmits<{
+  'open-vault': []
   'open-online': []
   'open-create': []
   'open-transfer': []

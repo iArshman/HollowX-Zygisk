@@ -16,6 +16,7 @@
       <div v-else key="template-list" class="template-home-view">
         <TemplateHeader
           :locale="locale"
+          @open-vault="vaultDialogVisible = true"
           @open-online="showOnlineLibrary"
           @open-create="showCreateDialog"
           @open-transfer="showTransferDialog"
@@ -63,6 +64,7 @@
         />
 
         <TemplateTransferDialog v-if="transferDialogVisible" v-model="transferDialogVisible" />
+        <OfflinePresetDialog v-if="vaultDialogVisible" v-model="vaultDialogVisible" />
       </div>
     </Transition>
   </div>
@@ -89,6 +91,9 @@ const TemplateDialog = defineAsyncComponent(
 )
 const TemplateTransferDialog = defineAsyncComponent(
   () => import('../components/templates/TemplateTransferDialog.vue')
+)
+const OfflinePresetDialog = defineAsyncComponent(
+  () => import('../components/templates/OfflinePresetDialog.vue')
 )
 
 const configStore = useConfigStore()
@@ -143,6 +148,7 @@ function handleSearch(query: string) {
 
 const dialogVisible = ref(false)
 const transferDialogVisible = ref(false)
+const vaultDialogVisible = ref(false)
 const isEditing = ref(false)
 const editingTemplateName = ref<string | null>(null)
 const editingTemplate = ref<Template | null>(null)
@@ -168,6 +174,9 @@ useModalHistory(dialogVisible, () => {
 })
 useModalHistory(transferDialogVisible, () => {
   transferDialogVisible.value = false
+})
+useModalHistory(vaultDialogVisible, () => {
+  vaultDialogVisible.value = false
 })
 
 function showCreateDialog() {

@@ -78,6 +78,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useSettingsStore } from './stores/settings'
+import { useSsaidStore } from './stores/ssaid'
 import { applyThemeToDocument } from './utils/theme'
 import { usePageNavigation, PAGE_INDEX_BY_ID } from './composables/usePageNavigation'
 import { usePageSwipe } from './composables/usePageSwipe'
@@ -107,6 +108,7 @@ let mediaQueryListener: ((event: { matches: boolean }) => void) | null = null
 const pageStageRef = ref<HTMLElement | null>(null)
 const bottomNavRef = ref<HTMLElement | null>(null)
 const settingsStore = useSettingsStore()
+const ssaidStore = useSsaidStore()
 const systemPrefersDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
 
 const isDark = computed(() => {
@@ -164,13 +166,24 @@ function handleNavClick(pageId: PageId) {
   nav.handlePageChange(pageId)
 }
 
+function handleExternalNavigate(event: Event) {
+  const customEvent = event as globalThis.CustomEvent<PageId>
+  if (customEvent.detail) {
+    nav.handlePageChange(customEvent.detail)
+  }
+}
+
 function primePage(pageId: PageId) {
   if (pageId === 'home') return
   nav.primeNeighborPages(PAGE_INDEX_BY_ID[pageId])
 }
 
 // Theme
-watch(isDark, (v) => applyThemeToDocument(v), { immediate: true })
+watch(
+  [isDark, () => settingsStore.accentSeed],
+  ([dark, seed]) => applyThemeToDocument(dark, seed),
+  { immediate: true }
+)
 
 // Lifecycle
 function syncWidth() {
@@ -181,11 +194,13 @@ function syncWidth() {
 onMounted(() => {
   history.setupHistory()
   nav.scheduleConfigBootstrap()
+  void ssaidStore.refresh()
   nav.schedulePageWarmup()
   nav.scheduleAppDataWarmup()
   syncWidth()
 
   window.addEventListener('resize', syncWidth, { passive: true })
+  window.addEventListener('df-navigate-page', handleExternalNavigate)
 
   if (typeof window.ResizeObserver === 'function' && pageStageRef.value) {
     pageStageResizeObserver = new window.ResizeObserver(syncWidth)
@@ -207,6 +222,7 @@ onUnmounted(() => {
   nav.cleanup()
 
   window.removeEventListener('resize', syncWidth)
+  window.removeEventListener('df-navigate-page', handleExternalNavigate)
   pageStageResizeObserver?.disconnect()
   pageStageResizeObserver = null
 
@@ -472,8 +488,12 @@ onUnmounted(() => {
   color: var(--primary);
 }
 
+.nav-item.active {
+  color: var(--md-on-primary-container);
+}
 .nav-item.active svg {
-  filter: drop-shadow(0 0 8px var(--primary-soft-strong));
+  transform: scale(1.06);
+  transition: transform 200ms var(--md-ease-emphasized);
 }
 
 .nav-label {
