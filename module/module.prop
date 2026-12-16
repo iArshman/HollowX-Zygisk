@@ -3,4 +3,4 @@ name=HollowX
 version=v2.0.0
 versionCode=20261215
 author=Arshman
-description=Zero-LSPosed Zygisk COW device spoofer with Global + Per-App profiles, 54k+ offline device catalog, 1,670 global carriers, per-app SSAID, Boot-Guard, and Material 3 WebUI.
+description=Next-gen Zygisk device identity, Widevine DRM, carrier & SSAID spoofer with Global + Per-App modes, 54k+ offline devices, anti-softloop guard, and Material 3 WebUI.
