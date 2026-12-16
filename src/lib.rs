@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2025-2026 Seyud
-// Device Faker: https://github.com/Seyud/device_faker
+// Modified & extended by Muhammad Arshman <itxarshman@gmail.com>
+// HollowX: https://github.com/iArshman/HollowX-Zygisk
 
 #[cfg(target_os = "android")]
 mod atexit;
+mod binder_hook;
 mod companion;
 mod config;
 mod cow_props;
 mod drm;
 mod fake;
+mod locale;
 #[cfg(target_os = "android")]
 mod fg_observer;
 #[cfg(target_os = "android")]
@@ -37,7 +40,7 @@ static KEEP_RESIDENT: AtomicBool = AtomicBool::new(false);
 
 /// 版本 banner 用的构建标识，格式为
 /// `v<版本> (<git hash>, built <YYYY-MM-DD HH:MM:SS ±HH:MM>) <上游仓库>`，例如
-/// `v1.7.0 (16e269f, built 2026-10-31 04:28:53 +08:00) <https://github.com/Seyud/device_faker>`。
+/// `v2.0.0 (<hash>, built <timestamp>) <https://github.com/iArshman/HollowX-Zygisk>`.
 ///
 /// - `DF_GIT_HASH` / `DF_BUILD_EPOCH` 由 `build.rs` 在编译期注入（工作区脏会带 `-dirty`）；
 /// - 时间按**设备本地时区**渲染并附 UTC 偏移——真机上排查「时钟/时区」相关问题时，
@@ -96,9 +99,10 @@ impl ZygiskModule for MyModule {
     fn post_app_specialize(
         &self,
         mut api: ZygiskApi<V4>,
-        _env: EnvUnowned,
+        mut env: EnvUnowned,
         _args: &<V4 as ZygiskRaw>::AppSpecializeArgs,
     ) {
+        locale::reapply_in_post_specialize(&mut env);
         if !KEEP_RESIDENT.load(Ordering::Acquire) {
             api.set_option(ZygiskOption::DlCloseModuleLibrary);
         }
@@ -212,10 +216,14 @@ impl MyModule {
         // ── 统一执行流（按需调度）──────────────────────────────────────────
         // ① JNI 字段覆写（始终执行）
         fake_build_fields(env, &merged)?;
+        locale::apply_locale_and_timezone(env, &merged);
         if let Some(level) = merged.drm_security_level.as_deref()
             && !level.trim().is_empty()
             && drm::install_drm_hook(api, env, level.trim())
         {
+            KEEP_RESIDENT.store(true, Ordering::Release);
+        }
+        if binder_hook::install_binder_hook(api, env, &merged) {
             KEEP_RESIDENT.store(true, Ordering::Release);
         }
         if config.debug {

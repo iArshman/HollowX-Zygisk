@@ -78,6 +78,9 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
     'characteristics',
     'android_version',
     'drm_security_level',
+    'locale',
+    'timezone',
+    'spoof_installer',
   ] as const
 
   for (const key of strKeys) {
@@ -104,6 +107,14 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
   const companionResetprop = asOptionalBoolean(source.companion_resetprop)
   if (companionResetprop !== undefined) {
     normalized.companion_resetprop = companionResetprop
+  }
+  const hideVpn = asOptionalBoolean(source.hide_vpn)
+  if (hideVpn !== undefined) {
+    normalized.hide_vpn = hideVpn
+  }
+  const hideAdb = asOptionalBoolean(source.hide_adb)
+  if (hideAdb !== undefined) {
+    normalized.hide_adb = hideAdb
   }
 
   return normalized

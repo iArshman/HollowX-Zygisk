@@ -169,6 +169,15 @@ fn app_table(merged: &MergedAppConfig, package: &str) -> toml::Value {
     push_opt(&mut app, "characteristics", &merged.characteristics);
     push_opt(&mut app, "android_version", &merged.android_version);
     push_opt(&mut app, "drm_security_level", &merged.drm_security_level);
+    push_opt(&mut app, "locale", &merged.locale);
+    push_opt(&mut app, "timezone", &merged.timezone);
+    push_opt(&mut app, "spoof_installer", &merged.spoof_installer);
+    if merged.hide_vpn {
+        app.insert("hide_vpn".to_string(), toml::Value::Boolean(true));
+    }
+    if merged.hide_adb {
+        app.insert("hide_adb".to_string(), toml::Value::Boolean(true));
+    }
     if let Some(first_api) = merged.first_api_level {
         app.insert(
             "first_api_level".to_string(),
@@ -236,6 +245,9 @@ fn app_table(merged: &MergedAppConfig, package: &str) -> toml::Value {
 fn render_doc(config: &Config, merged: &MergedAppConfig, package: &str) -> String {
     let mut root = toml::map::Map::new();
     root.insert("debug".to_string(), toml::Value::Boolean(config.debug));
+    if config.stealth_adb_usb {
+        root.insert("stealth_adb_usb".to_string(), toml::Value::Boolean(true));
+    }
     root.insert(
         "default_force_denylist_unmount".to_string(),
         toml::Value::Boolean(config.default_force_denylist_unmount),

@@ -139,6 +139,53 @@
       </div>
     </article>
 
+    <!-- Region, Locale & Pure-Zygisk Binder Shields -->
+    <article class="gp-card">
+      <div class="gp-copy">
+        <h3 class="t-title-md gp-title">Region &amp; Pure-Zygisk Shields</h3>
+        <p class="t-body-sm gp-sub">
+          Enforce Java Locale/TimeZone and hide VPN / ADB / sideload installer via native Binder
+          hooks (no LSPosed).
+        </p>
+      </div>
+      <div class="gp-grid">
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Locale Tag</label>
+          <input v-model="form.locale" type="text" class="st-input" placeholder="en-US" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Timezone ID</label>
+          <input
+            v-model="form.timezone"
+            type="text"
+            class="st-input"
+            placeholder="America/New_York"
+          />
+        </div>
+      </div>
+      <div class="gp-row">
+        <div class="gp-copy">
+          <h4 class="t-title-sm gp-title">Hide VPN Transport</h4>
+          <p class="t-body-sm gp-sub">Strip TRANSPORT_VPN from ConnectivityManager</p>
+        </div>
+        <M3Switch v-model="form.hide_vpn" size="md" />
+      </div>
+      <div class="gp-row">
+        <div class="gp-copy">
+          <h4 class="t-title-sm gp-title">Hide ADB &amp; Dev Mode</h4>
+          <p class="t-body-sm gp-sub">Return 0 for adb_enabled &amp; development_settings</p>
+        </div>
+        <M3Switch v-model="form.hide_adb" size="md" />
+      </div>
+      <div class="gp-row">
+        <div class="gp-copy">
+          <h4 class="t-title-sm gp-title">Spoof Play Store Installer</h4>
+          <p class="t-body-sm gp-sub">Report com.android.vending to apps</p>
+        </div>
+        <M3Switch v-model="spoofInstallerPlay" size="md" />
+      </div>
+    </article>
+
     <!-- Widevine DRM Security Level -->
     <article class="gp-card">
       <div class="gp-copy">
@@ -254,7 +301,12 @@ const form = reactive({
   display_id: '',
   incremental: '',
   marketname: '',
+  locale: '',
+  timezone: '',
+  hide_vpn: false,
+  hide_adb: false,
 })
+const spoofInstallerPlay = ref(false)
 
 const rawProps = ref('')
 const carrier = reactive<CarrierState>({
@@ -303,6 +355,11 @@ function hydrate() {
   carrier.country = c.country
   carrier.timezone = c.timezone
   carrier.locale = c.locale
+  form.locale = merged.locale || c.locale || ''
+  form.timezone = merged.timezone || c.timezone || ''
+  form.hide_vpn = Boolean(merged.hide_vpn)
+  form.hide_adb = Boolean(merged.hide_adb)
+  spoofInstallerPlay.value = merged.spoof_installer === 'com.android.vending'
   rawProps.value = extractNonCarrierPropsText(merged.custom_props)
 }
 
@@ -348,6 +405,8 @@ function onPickCarrier(next: CarrierState) {
   carrier.country = next.country
   carrier.timezone = next.timezone
   carrier.locale = next.locale
+  if (next.locale) form.locale = next.locale
+  if (next.timezone) form.timezone = next.timezone
 }
 
 function clearCarrier() {
@@ -356,6 +415,8 @@ function clearCarrier() {
   carrier.country = ''
   carrier.timezone = ''
   carrier.locale = ''
+  form.locale = ''
+  form.timezone = ''
 }
 
 function removeExclusion(pkg: string) {
@@ -365,6 +426,8 @@ function removeExclusion(pkg: string) {
 async function onSave() {
   saving.value = true
   try {
+    if (form.locale.trim()) carrier.locale = form.locale.trim()
+    if (form.timezone.trim()) carrier.timezone = form.timezone.trim()
     const customProps = mergeCarrierAndRawProps(carrier, rawProps.value)
     const next: GlobalConfig = {
       enabled: enabled.value,
@@ -391,6 +454,11 @@ async function onSave() {
       ...(form.display_id.trim() ? { display_id: form.display_id.trim() } : {}),
       ...(form.incremental.trim() ? { incremental: form.incremental.trim() } : {}),
       ...(form.marketname.trim() ? { marketname: form.marketname.trim() } : {}),
+      ...(form.locale.trim() ? { locale: form.locale.trim() } : {}),
+      ...(form.timezone.trim() ? { timezone: form.timezone.trim() } : {}),
+      ...(form.hide_vpn ? { hide_vpn: true } : {}),
+      ...(form.hide_adb ? { hide_adb: true } : {}),
+      ...(spoofInstallerPlay.value ? { spoof_installer: 'com.android.vending' } : {}),
       ...(customProps ? { custom_props: customProps } : {}),
     }
     await configStore.setGlobalConfig(next)

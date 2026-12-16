@@ -49,7 +49,7 @@
       </div>
     </article>
 
-    <!-- 2. Stealth & Anti-Detection (COPG Hardening) -->
+    <!-- 2. Stealth & Anti-Detection (HollowX Hardening) -->
     <article class="set-card">
       <div class="set-card-head">
         <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
@@ -265,13 +265,15 @@
         <span class="about-pill t-mono-sm">54,827 Certified Devices</span>
         <span class="about-pill t-mono-sm">1,670 Carriers</span>
         <span class="about-pill t-mono-sm">Widevine DRM</span>
+        <span class="about-pill t-mono-sm">BinderProxy Shields</span>
+        <span class="about-pill t-mono-sm">Locale &amp; TimeZone</span>
         <span class="about-pill t-mono-sm">Global + Per-App</span>
       </div>
     </article>
 
     <M3Sheet v-model="resetConfirmOpen" title="Reset Configuration" subtitle="Clean factory state">
       <p class="t-body-md reset-copy">
-        This clears all per-app overrides, custom personas, and resets
+        This clears all per-app overrides, saved profiles, and resets
         /data/adb/hollowx/config/config.toml to the clean default Pixel 9 Pro XL preset (Global
         off).
       </p>

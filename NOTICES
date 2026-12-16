@@ -1,22 +1,24 @@
-device_faker
-Copyright (c) 2025-2026 Seyud
+HollowX — Pure-Zygisk Device Identity & Stealth Engine
+Copyright (c) 2026 Muhammad Arshman <itxarshman@gmail.com>
+Repository: https://github.com/iArshman/HollowX-Zygisk
 
-device_faker is free software: you can redistribute it and/or modify
+HollowX is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 
-device_faker is distributed in the hope that it will be useful,
+HollowX is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with device_faker. If not, see <https://www.gnu.org/licenses/>.
+along with HollowX. If not, see <https://www.gnu.org/licenses/>.
 
-Additional Third-Party Notices:
+Third-Party & Upstream Open-Source Attributions:
+- device_faker (https://github.com/Seyud/device_faker) — GPL-3.0-or-later (Copyright (c) 2025-2026 Seyud)
+  Core per-process copy-on-write property virtualization engine and Zygisk foundation.
 - DeviceSpoofLab-Magisk (https://github.com/yubunus/DeviceSpoofLab-Magisk) — MIT License
-  Per-app Android ID (SSAID) ABX/XML editing, Boot-Guard stability watcher, and curated device build fingerprints.
+  Per-app Android ID (SSAID) ABX/XML editing and Boot-Guard recovery patterns.
 - Guise (https://github.com/Lecheeel/Guise) — Apache License 2.0
-  Author & Maintainer: Lecheeel.
-  Offline device catalog (54,827 Google Play supported device records), global carrier/PLMN catalog (1,670 operators, upstream mcc-mnc-list.json MIT Copyright (c) 2016 Peter Bakondy), and telephony carrier property mapping.
+  Offline device catalog (54,827 Play-certified records) and global carrier/PLMN catalog (mcc-mnc-list.json MIT Copyright (c) 2016 Peter Bakondy).

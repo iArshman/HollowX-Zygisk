@@ -249,6 +249,71 @@
           </div>
         </article>
 
+        <!-- 4b. Region, Locale & Pure-Zygisk Binder Shields -->
+        <article class="cfg-card">
+          <header class="card-head">
+            <div>
+              <h2 class="t-title-md card-title">Region &amp; Pure-Zygisk Shields</h2>
+              <p class="t-body-sm card-sub">
+                Enforce Java Locale/TimeZone &amp; intercept Binder IPC without LSPosed
+              </p>
+            </div>
+          </header>
+
+          <div class="fields-grid">
+            <div class="field-group">
+              <label for="cfg-locale" class="t-label-md field-label">Locale Tag</label>
+              <input
+                id="cfg-locale"
+                v-model="form.locale"
+                type="text"
+                placeholder="en-US"
+                class="st-input"
+              />
+            </div>
+            <div class="field-group">
+              <label for="cfg-timezone" class="t-label-md field-label">Timezone ID</label>
+              <input
+                id="cfg-timezone"
+                v-model="form.timezone"
+                type="text"
+                placeholder="America/New_York"
+                class="st-input"
+              />
+            </div>
+          </div>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Hide VPN Transport</span>
+              <span class="t-body-sm copy-sub"
+                >Strip TRANSPORT_VPN so apps cannot detect active VPN</span
+              >
+            </div>
+            <M3Switch v-model="form.hide_vpn" size="md" />
+          </div>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Hide ADB &amp; Dev Mode</span>
+              <span class="t-body-sm copy-sub"
+                >Return 0 for adb_enabled &amp; development_settings_enabled</span
+              >
+            </div>
+            <M3Switch v-model="form.hide_adb" size="md" />
+          </div>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Spoof Play Store Installer</span>
+              <span class="t-body-sm copy-sub"
+                >Report com.android.vending via PackageManager Binder</span
+              >
+            </div>
+            <M3Switch v-model="spoofInstallerPlay" size="md" />
+          </div>
+        </article>
+
         <!-- 5. Device & Build Properties Card (Full Mode) -->
         <article v-if="appMode === 'full'" class="cfg-card">
           <header class="card-head">
@@ -550,9 +615,14 @@ const form = reactive({
   display_id: '',
   incremental: '',
   marketname: '',
+  locale: '',
+  timezone: '',
+  hide_vpn: false,
+  hide_adb: false,
   force_denylist_unmount: false,
   companion_resetprop: false,
 })
+const spoofInstallerPlay = ref(false)
 
 const boardHardware = ref('')
 const dpiInput = ref('')
@@ -631,6 +701,12 @@ function applyDeviceInfoToForm(info?: DeviceInfo | null) {
   form.marketname = info?.marketname || ''
   form.force_denylist_unmount = Boolean(info?.force_denylist_unmount)
   form.companion_resetprop = Boolean(info?.companion_resetprop)
+  form.hide_vpn = Boolean(info?.hide_vpn)
+  form.hide_adb = Boolean(info?.hide_adb)
+  spoofInstallerPlay.value = info?.spoof_installer === 'com.android.vending'
+  const c0 = extractCarrierState(info?.custom_props)
+  form.locale = info?.locale || c0.locale || ''
+  form.timezone = info?.timezone || c0.timezone || ''
 
   const hwParts = [info?.hardware, info?.board].filter(Boolean)
   boardHardware.value =
@@ -711,6 +787,8 @@ function onPickCarrier(next: CarrierState) {
   carrier.country = next.country
   carrier.timezone = next.timezone
   carrier.locale = next.locale
+  if (next.locale) form.locale = next.locale
+  if (next.timezone) form.timezone = next.timezone
   showToast(`Applied ${next.carrierName}`)
 }
 
@@ -720,6 +798,8 @@ function clearCarrier() {
   carrier.country = ''
   carrier.timezone = ''
   carrier.locale = ''
+  form.locale = ''
+  form.timezone = ''
 }
 
 function buildDeviceInfoPayload(): DeviceInfo {
@@ -727,6 +807,8 @@ function buildDeviceInfoPayload(): DeviceInfo {
   const dpiNum = parseInt(String(dpiInput.value || '').trim(), 10)
   const sdkNum = parseInt(String(sdkInput.value || '').trim(), 10)
   const firstApiNum = parseInt(String(firstApiInput.value || '').trim(), 10)
+  if (form.locale.trim()) carrier.locale = form.locale.trim()
+  if (form.timezone.trim()) carrier.timezone = form.timezone.trim()
   const customProps = mergeCarrierAndRawProps(carrier, rawCustomProps.value)
 
   const info: DeviceInfo = {}
@@ -754,6 +836,11 @@ function buildDeviceInfoPayload(): DeviceInfo {
   if (form.marketname.trim()) info.marketname = form.marketname.trim()
   if (!Number.isNaN(dpiNum) && dpiNum > 0) info.dpi = dpiNum
   if (!Number.isNaN(sdkNum) && sdkNum > 0) info.sdk_int = sdkNum
+  if (form.locale.trim()) info.locale = form.locale.trim()
+  if (form.timezone.trim()) info.timezone = form.timezone.trim()
+  if (form.hide_vpn) info.hide_vpn = true
+  if (form.hide_adb) info.hide_adb = true
+  if (spoofInstallerPlay.value) info.spoof_installer = 'com.android.vending'
   if (form.force_denylist_unmount) info.force_denylist_unmount = true
   if (form.companion_resetprop) info.companion_resetprop = true
   if (customProps) info.custom_props = customProps

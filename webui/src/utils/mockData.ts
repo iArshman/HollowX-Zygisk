@@ -4,7 +4,7 @@
 
 // 开发环境的模拟数据
 export const mockConfig = `
-# 机型伪装配置文件
+# HollowX Device Profile Configuration
 
 [templates.redmagic_9_pro]
 packages = [
@@ -34,13 +34,13 @@ name=HollowX
 version=1.0.0
 versionCode=100
 author=Arshman
-description=机型伪装模块
+description=Zygisk Device & Identity Spoofer
 `
 
 export const mockInstalledApps = [
   {
     packageName: 'com.android.settings',
-    appName: '设置',
+    appName: 'Settings',
     versionName: '15',
     versionCode: 35,
     installed: true,
@@ -48,7 +48,7 @@ export const mockInstalledApps = [
   },
   {
     packageName: 'com.tencent.mm',
-    appName: '微信',
+    appName: 'WeChat',
     versionName: '8.0.40',
     versionCode: 2340,
     installed: true,

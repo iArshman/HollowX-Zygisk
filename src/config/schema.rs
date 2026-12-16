@@ -70,6 +70,16 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub dpi: Option<u32>,
     #[serde(default)]
+    pub locale: Option<String>,
+    #[serde(default)]
+    pub timezone: Option<String>,
+    #[serde(default)]
+    pub hide_vpn: Option<bool>,
+    #[serde(default)]
+    pub hide_adb: Option<bool>,
+    #[serde(default)]
+    pub spoof_installer: Option<String>,
+    #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]
     pub force_denylist_unmount: Option<bool>,
@@ -134,6 +144,16 @@ pub struct DeviceTemplate {
     #[serde(default)]
     pub dpi: Option<u32>,
     #[serde(default)]
+    pub locale: Option<String>,
+    #[serde(default)]
+    pub timezone: Option<String>,
+    #[serde(default)]
+    pub hide_vpn: Option<bool>,
+    #[serde(default)]
+    pub hide_adb: Option<bool>,
+    #[serde(default)]
+    pub spoof_installer: Option<String>,
+    #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]
     pub force_denylist_unmount: Option<bool>,
@@ -195,6 +215,16 @@ pub struct AppConfig {
     pub drm_security_level: Option<String>,
     #[serde(default)]
     pub dpi: Option<u32>,
+    #[serde(default)]
+    pub locale: Option<String>,
+    #[serde(default)]
+    pub timezone: Option<String>,
+    #[serde(default)]
+    pub hide_vpn: Option<bool>,
+    #[serde(default)]
+    pub hide_adb: Option<bool>,
+    #[serde(default)]
+    pub spoof_installer: Option<String>,
     #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]

@@ -133,6 +133,54 @@
       </div>
     </article>
 
+    <!-- Region & Pure-Zygisk Binder Shields -->
+    <article class="pe-card">
+      <div class="pe-row">
+        <div class="pe-copy">
+          <span class="t-title-md pe-title">Region &amp; Pure-Zygisk Shields</span>
+          <span class="t-body-sm pe-sub"
+            >Locale/TimeZone + Binder VPN/ADB/Installer shields (no LSPosed)</span
+          >
+        </div>
+      </div>
+      <div class="pe-grid">
+        <div class="pe-field">
+          <label class="t-label-md pe-label">Locale Tag</label>
+          <input v-model="form.locale" type="text" class="st-input" placeholder="en-US" />
+        </div>
+        <div class="pe-field">
+          <label class="t-label-md pe-label">Timezone ID</label>
+          <input
+            v-model="form.timezone"
+            type="text"
+            class="st-input"
+            placeholder="America/New_York"
+          />
+        </div>
+      </div>
+      <div class="pe-row">
+        <div class="pe-copy">
+          <span class="t-title-sm pe-title">Hide VPN Transport</span>
+          <span class="t-body-sm pe-sub">Strip TRANSPORT_VPN from ConnectivityManager</span>
+        </div>
+        <M3Switch v-model="form.hide_vpn" size="md" />
+      </div>
+      <div class="pe-row">
+        <div class="pe-copy">
+          <span class="t-title-sm pe-title">Hide ADB &amp; Dev Mode</span>
+          <span class="t-body-sm pe-sub">Return 0 for adb_enabled &amp; development_settings</span>
+        </div>
+        <M3Switch v-model="form.hide_adb" size="md" />
+      </div>
+      <div class="pe-row">
+        <div class="pe-copy">
+          <span class="t-title-sm pe-title">Spoof Play Store Installer</span>
+          <span class="t-body-sm pe-sub">Report com.android.vending to apps</span>
+        </div>
+        <M3Switch v-model="spoofInstallerPlay" size="md" />
+      </div>
+    </article>
+
     <!-- Extra Custom Props -->
     <article class="pe-card">
       <div class="pe-field">
@@ -157,7 +205,7 @@
         :disabled="saving"
         @click="onSave"
       >
-        {{ saving ? 'Saving...' : 'Save Persona' }}
+        {{ saving ? 'Saving...' : 'Save Profile' }}
       </button>
     </template>
 
@@ -169,6 +217,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import M3Sheet from '../m3/M3Sheet.vue'
 import M3Segmented from '../m3/M3Segmented.vue'
+import M3Switch from '../m3/M3Switch.vue'
 import CarrierPickerSheet from '../m3/CarrierPickerSheet.vue'
 import { useConfigStore } from '../../stores/config'
 import type { Template } from '../../types'
@@ -212,7 +261,12 @@ const form = reactive({
   soc_model: '',
   soc_platform: '',
   serial: '',
+  locale: '',
+  timezone: '',
+  hide_vpn: false,
+  hide_adb: false,
 })
+const spoofInstallerPlay = ref(false)
 
 const carrier = reactive<CarrierState>({
   carrierName: '',
@@ -252,6 +306,11 @@ watch(
     carrier.country = c.country
     carrier.timezone = c.timezone
     carrier.locale = c.locale
+    form.locale = t?.locale || c.locale || ''
+    form.timezone = t?.timezone || c.timezone || ''
+    form.hide_vpn = Boolean(t?.hide_vpn)
+    form.hide_adb = Boolean(t?.hide_adb)
+    spoofInstallerPlay.value = t?.spoof_installer === 'com.android.vending'
     rawProps.value = extractNonCarrierPropsText(t?.custom_props)
   }
 )
@@ -262,6 +321,8 @@ function onPickCarrier(next: CarrierState) {
   carrier.country = next.country
   carrier.timezone = next.timezone
   carrier.locale = next.locale
+  if (next.locale) form.locale = next.locale
+  if (next.timezone) form.timezone = next.timezone
 }
 
 function clearCarrier() {
@@ -270,18 +331,22 @@ function clearCarrier() {
   carrier.country = ''
   carrier.timezone = ''
   carrier.locale = ''
+  form.locale = ''
+  form.timezone = ''
 }
 
 async function onSave() {
   const cleanName = nameInput.value.trim()
   if (!cleanName) {
-    showToast('Persona name is required', 'error')
+    showToast('Profile name is required', 'error')
     return
   }
   saving.value = true
   try {
     const dpiNum = parseInt(String(dpiInput.value || '').trim(), 10)
     const firstApiNum = parseInt(String(firstApiInput.value || '').trim(), 10)
+    if (form.locale.trim()) carrier.locale = form.locale.trim()
+    if (form.timezone.trim()) carrier.timezone = form.timezone.trim()
     const customProps = mergeCarrierAndRawProps(carrier, rawProps.value)
     const next: Template = {
       ...(props.templateData || {}),
@@ -297,6 +362,11 @@ async function onSave() {
       soc_model: form.soc_model.trim() || undefined,
       soc_platform: form.soc_platform.trim() || undefined,
       serial: form.serial.trim() || undefined,
+      locale: form.locale.trim() || undefined,
+      timezone: form.timezone.trim() || undefined,
+      hide_vpn: form.hide_vpn || undefined,
+      hide_adb: form.hide_adb || undefined,
+      spoof_installer: spoofInstallerPlay.value ? 'com.android.vending' : undefined,
       first_api_level: !Number.isNaN(firstApiNum) && firstApiNum > 0 ? firstApiNum : undefined,
       drm_security_level: drmLevel.value ? (drmLevel.value as 'L1' | 'L3') : undefined,
       dpi: !Number.isNaN(dpiNum) && dpiNum > 0 ? dpiNum : undefined,

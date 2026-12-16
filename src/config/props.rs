@@ -152,6 +152,17 @@ impl Config {
         if let Some(sdk_int) = merged.sdk_int.and_then(NumberSetting::value) {
             insert_build_family(&mut map, "version.sdk", &sdk_int.to_string());
         }
+        if let Some(loc) = field_str(&merged.locale) {
+            let tag = loc.replace('_', "-");
+            map.insert("persist.sys.locale".to_string(), tag.clone());
+            map.insert("ro.product.locale".to_string(), tag);
+            explicit.insert("persist.sys.locale".to_string());
+            explicit.insert("ro.product.locale".to_string());
+        }
+        if let Some(tz) = field_str(&merged.timezone) {
+            map.insert("persist.sys.timezone".to_string(), tz.to_string());
+            explicit.insert("persist.sys.timezone".to_string());
+        }
 
         // 自定义属性：已知属性族先整族展开，精确 key 随后覆盖（优先级最高）
         if let Some(custom_props) = &merged.custom_props {

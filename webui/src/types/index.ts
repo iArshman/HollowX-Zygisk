@@ -28,6 +28,11 @@ export interface DeviceInfo {
   first_api_level?: number
   drm_security_level?: DrmLevel | string
   dpi?: number
+  locale?: string
+  timezone?: string
+  hide_vpn?: boolean
+  hide_adb?: boolean
+  spoof_installer?: string
   custom_props?: CustomProps
   force_denylist_unmount?: boolean
   companion_resetprop?: boolean

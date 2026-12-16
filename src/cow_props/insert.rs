@@ -38,6 +38,7 @@ const SIBLING_PROBES: &[(&str, &[&str])] = &[
     ("ro.vendor", &["ro.vendor.build.fingerprint"]),
     ("ro.hardware", &["ro.hardware"]),
     ("persist", &["persist.sys.timezone"]),
+    ("gsm", &["gsm.sim.operator.numeric", "gsm.operator.numeric"]),
     ("ro", &["ro.build.id", "ro.product.model"]),
 ];
 

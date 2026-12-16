@@ -26,7 +26,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Check the build of device_faker
+    /// Check the build of HollowX
     Check {
         /// Build in release mode (default: false)
         #[clap(short, long, default_value = "false")]
@@ -37,7 +37,7 @@ enum Commands {
         verbose: bool,
     },
 
-    /// Build device_faker and device_faker_cli
+    /// Build HollowX Zygisk module and WebUI
     Build {
         /// Build in release mode (default: false)
         #[clap(short, long, default_value = "false")]

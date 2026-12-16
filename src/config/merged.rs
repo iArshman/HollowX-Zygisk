@@ -54,6 +54,11 @@ struct Profile<'a> {
     first_api_level: Option<u32>,
     drm_security_level: &'a Option<String>,
     dpi: Option<u32>,
+    locale: &'a Option<String>,
+    timezone: &'a Option<String>,
+    hide_vpn: Option<bool>,
+    hide_adb: Option<bool>,
+    spoof_installer: &'a Option<String>,
     custom_props: &'a Option<HashMap<String, String>>,
     force_denylist_unmount: Option<bool>,
     hide_maps: Option<&'a Vec<String>>,
@@ -93,6 +98,11 @@ macro_rules! impl_profile_source {
                     first_api_level,
                     drm_security_level,
                     dpi,
+                    locale,
+                    timezone,
+                    hide_vpn,
+                    hide_adb,
+                    spoof_installer,
                     custom_props,
                     force_denylist_unmount,
                     hide_maps,
@@ -123,6 +133,11 @@ macro_rules! impl_profile_source {
                     first_api_level: *first_api_level,
                     drm_security_level,
                     dpi: *dpi,
+                    locale,
+                    timezone,
+                    hide_vpn: *hide_vpn,
+                    hide_adb: *hide_adb,
+                    spoof_installer,
                     custom_props,
                     force_denylist_unmount: *force_denylist_unmount,
                     hide_maps: hide_maps.as_ref(),
@@ -199,6 +214,11 @@ impl Config {
             first_api_level: p.first_api_level,
             drm_security_level: p.drm_security_level.clone(),
             dpi: valid_dpi(p.dpi),
+            locale: p.locale.clone(),
+            timezone: p.timezone.clone(),
+            hide_vpn: p.hide_vpn.unwrap_or(false),
+            hide_adb: p.hide_adb.unwrap_or(self.stealth_adb_usb),
+            spoof_installer: p.spoof_installer.clone(),
             custom_props: p.custom_props.clone(),
             force_denylist_unmount: p
                 .force_denylist_unmount
@@ -250,6 +270,11 @@ pub struct MergedAppConfig {
     pub drm_security_level: Option<String>,
     /// 最终显示密度覆盖值，超出 120–640 的配置会被忽略
     pub dpi: Option<u32>,
+    pub locale: Option<String>,
+    pub timezone: Option<String>,
+    pub hide_vpn: bool,
+    pub hide_adb: bool,
+    pub spoof_installer: Option<String>,
     pub custom_props: Option<HashMap<String, String>>,
     pub force_denylist_unmount: bool,
     /// 要从 /proc/self/maps 中清除的属性映射模式列表
@@ -289,6 +314,11 @@ impl MergedAppConfig {
         if p.first_api_level.is_some() { self.first_api_level = p.first_api_level; }
         if p.drm_security_level.is_some() { self.drm_security_level = p.drm_security_level.clone(); }
         if let Some(dpi) = valid_dpi(p.dpi) { self.dpi = Some(dpi); }
+        if p.locale.is_some() { self.locale = p.locale.clone(); }
+        if p.timezone.is_some() { self.timezone = p.timezone.clone(); }
+        if let Some(hv) = p.hide_vpn { self.hide_vpn = hv; }
+        if let Some(ha) = p.hide_adb { self.hide_adb = ha; }
+        if p.spoof_installer.is_some() { self.spoof_installer = p.spoof_installer.clone(); }
         if let Some(force) = p.force_denylist_unmount { self.force_denylist_unmount = force; }
         if let Some(hide_maps) = p.hide_maps { self.hide_maps = hide_maps.clone(); }
         if let Some(cr) = p.companion_resetprop { self.companion_resetprop = cr; }
@@ -325,6 +355,11 @@ impl MergedAppConfig {
             || self.first_api_level.is_some()
             || self.drm_security_level.is_some()
             || self.dpi.is_some()
+            || self.locale.is_some()
+            || self.timezone.is_some()
+            || self.hide_vpn
+            || self.hide_adb
+            || self.spoof_installer.is_some()
             || self.custom_props.as_ref().is_some_and(|m| !m.is_empty())
     }
 
@@ -412,4 +447,69 @@ fn real_framework_sdk() -> Option<u32> {
         }
         None
     })
+}
+
+
+impl MergedAppConfig {
+    /// Effective Java/Android locale tag (`locale` field or `persist.sys.locale` / `ro.product.locale`).
+    pub fn effective_locale(&self) -> Option<&str> {
+        if let Some(loc) = field_str(&self.locale) {
+            return Some(loc);
+        }
+        let props = self.custom_props.as_ref()?;
+        for key in ["persist.sys.locale", "ro.product.locale"] {
+            if let Some(val) = props.get(key) {
+                let t = val.trim();
+                if !t.is_empty() && t != super::fields::EMPTY_MARKER && t != super::fields::DELETE_MARKER {
+                    return Some(t);
+                }
+            }
+        }
+        None
+    }
+
+    /// Effective Java/Android timezone ID (`timezone` field or `persist.sys.timezone`).
+    pub fn effective_timezone(&self) -> Option<&str> {
+        if let Some(tz) = field_str(&self.timezone) {
+            return Some(tz);
+        }
+        let props = self.custom_props.as_ref()?;
+        if let Some(val) = props.get("persist.sys.timezone") {
+            let t = val.trim();
+            if !t.is_empty() && t != super::fields::EMPTY_MARKER && t != super::fields::DELETE_MARKER {
+                return Some(t);
+            }
+        }
+        None
+    }
+
+    /// Resolved carrier metadata (`operator_name`, `plmn`, `iso_country`) from `custom_props`.
+    pub fn effective_carrier_info(&self) -> (Option<&str>, Option<&str>, Option<&str>) {
+        let Some(props) = self.custom_props.as_ref() else {
+            return (None, None, None);
+        };
+        let pick = |keys: &[&str]| -> Option<&str> {
+            for k in keys {
+                if let Some(v) = props.get(*k) {
+                    let t = v.trim();
+                    if !t.is_empty() && t != super::fields::EMPTY_MARKER && t != super::fields::DELETE_MARKER {
+                        return Some(t);
+                    }
+                }
+            }
+            None
+        };
+        let alpha = pick(&["gsm.sim.operator.alpha", "gsm.operator.alpha"]);
+        let plmn = pick(&["gsm.sim.operator.numeric", "gsm.operator.numeric"]);
+        let iso = pick(&["gsm.sim.operator.iso-country", "gsm.operator.iso-country"]);
+        (alpha, plmn, iso)
+    }
+
+    /// Returns true if any feature requiring the pure-Zygisk BinderProxy engine is enabled.
+    pub fn needs_binder_hook(&self) -> bool {
+        let (alpha, plmn, iso) = self.effective_carrier_info();
+        let has_carrier = alpha.is_some() || plmn.is_some() || iso.is_some();
+        let has_installer = field_str(&self.spoof_installer).is_some();
+        self.hide_vpn || self.hide_adb || has_installer || has_carrier
+    }
 }
