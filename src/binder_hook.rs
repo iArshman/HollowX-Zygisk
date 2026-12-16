@@ -107,7 +107,7 @@ unsafe fn call_orig(
 ) -> jboolean {
     let ptr = ORIG_TRANSACT_NATIVE.load(Ordering::Acquire);
     if ptr.is_null() {
-        return 0;
+        return false;
     }
     let orig: unsafe extern "C" fn(
         *mut JNIEnv,
@@ -176,7 +176,7 @@ unsafe extern "C" fn hooked_transact_native(
         .resolve::<ThrowRuntimeExAndDefault>();
 
     let orig_ret = unsafe { call_orig(raw_env, thiz, code, data, reply, flags) };
-    if orig_ret == 0 || action == MethodAction::None {
+    if !orig_ret || action == MethodAction::None {
         return orig_ret;
     }
 

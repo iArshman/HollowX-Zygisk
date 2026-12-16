@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use super::{
-    fields::{NumberSetting, fill_profile_default, has_profile_value, valid_dpi},
+    fields::{NumberSetting, field_str, fill_profile_default, has_profile_value, valid_dpi},
     fingerprint::FingerprintParts,
     schema::{AppConfig, Config, DeviceTemplate, GlobalConfig},
 };
