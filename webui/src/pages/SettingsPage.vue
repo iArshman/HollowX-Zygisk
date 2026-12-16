@@ -1,5 +1,5 @@
 <template>
-  <TopAppBar />
+  <TopAppBar title="Settings" subtitle="Appearance, stealth & recovery" hide-reboot />
 
   <main class="st-main">
     <!-- 1. Appearance Card -->
@@ -47,20 +47,6 @@
           </button>
         </div>
       </div>
-
-      <div class="set-block">
-        <span class="t-label-md set-label">Language</span>
-        <M3Segmented
-          :model-value="settingsStore.language"
-          :options="[
-            { value: 'system', label: 'Auto' },
-            { value: 'en', label: 'EN' },
-            { value: 'zh', label: '中文' },
-            { value: 'tr', label: 'TR' },
-          ]"
-          @update:model-value="onLanguageChange"
-        />
-      </div>
     </article>
 
     <!-- 2. Stealth & Anti-Detection (COPG Hardening) -->
@@ -72,11 +58,17 @@
         <h2 class="t-title-md set-heading">Stealth &amp; Hardening</h2>
       </div>
 
+      <div class="set-note t-body-sm">
+        Applied system-wide via resetprop on boot. Only enable what you need &mdash; keep toggles
+        OFF if TrickyStore or Play Integrity Fix already handles them to prevent conflicts.
+      </div>
+
       <div class="set-row">
         <div class="set-copy">
           <span class="t-title-sm set-title">Verified Boot &amp; Locked State</span>
           <span class="t-body-sm set-sub">
-            Report green verified boot &amp; locked bootloader properties
+            Reports green verified boot &amp; locked bootloader (vbmeta/flash) for banking apps.
+            Leave OFF if using TrickyStore or PIF.
           </span>
         </div>
         <M3Switch
@@ -90,7 +82,8 @@
         <div class="set-copy">
           <span class="t-title-sm set-title">SELinux Enforcing Props</span>
           <span class="t-body-sm set-sub">
-            Mask bootmode &amp; report ro.boot.selinux=enforcing
+            Masks abnormal bootmode flags &amp; reports enforcing SELinux state. Safe to keep ON for
+            anti-cheat and banking checks.
           </span>
         </div>
         <M3Switch
@@ -104,7 +97,8 @@
         <div class="set-copy">
           <span class="t-title-sm set-title">Hide ADB &amp; USB Debug Props</span>
           <span class="t-body-sm set-sub">
-            Report adb_secure=1 &amp; stopped adbd service status
+            Hides USB debugging &amp; reports MTP-only state so apps don't block developer options.
+            Turn OFF while using PC ADB or scrcpy.
           </span>
         </div>
         <M3Switch
@@ -117,7 +111,10 @@
       <div class="set-row">
         <div class="set-copy">
           <span class="t-title-sm set-title">Anti-Emulator &amp; Debuggable</span>
-          <span class="t-body-sm set-sub"> Set ro.debuggable=0 &amp; clear emulator flags </span>
+          <span class="t-body-sm set-sub">
+            Forces ro.debuggable=0 &amp; clears QEMU emulator flags so custom ROMs aren't flagged as
+            emulators or debug builds.
+          </span>
         </div>
         <M3Switch
           size="md"
@@ -339,10 +336,6 @@ function onThemeChange(val: string) {
   settingsStore.setTheme(val as Settings['theme'])
 }
 
-function onLanguageChange(val: string) {
-  settingsStore.setLanguage(val as Settings['language'])
-}
-
 async function onToggleStealth(
   flag: 'stealth_boot_state' | 'stealth_selinux' | 'stealth_adb_usb' | 'stealth_anti_emulator',
   next: boolean
@@ -450,6 +443,14 @@ async function onConvertFile(e: Event) {
 
 .set-ico {
   color: var(--md-primary);
+}
+
+.set-note {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  line-height: 1.45;
 }
 
 .set-heading {

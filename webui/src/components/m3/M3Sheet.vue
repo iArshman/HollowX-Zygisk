@@ -43,6 +43,7 @@
 
 <script setup lang="ts">
 import { watch, onUnmounted } from 'vue'
+import { useNavigationStore } from '../../stores/navigation'
 
 const props = defineProps<{
   modelValue: boolean
@@ -52,6 +53,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
+const navStore = useNavigationStore()
+let unregisterBack: (() => void) | null = null
 
 function close() {
   emit('update:modelValue', false)
@@ -67,9 +70,20 @@ watch(
     if (open) {
       document.addEventListener('keydown', onKeydown)
       document.body.style.overflow = 'hidden'
+      if (!unregisterBack) {
+        unregisterBack = navStore.registerOverlay(() => {
+          unregisterBack = null
+          emit('update:modelValue', false)
+        })
+      }
     } else {
       document.removeEventListener('keydown', onKeydown)
       document.body.style.overflow = ''
+      if (unregisterBack) {
+        const fn = unregisterBack
+        unregisterBack = null
+        fn()
+      }
     }
   },
   { immediate: true }
@@ -78,6 +92,11 @@ watch(
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeydown)
   document.body.style.overflow = ''
+  if (unregisterBack) {
+    const fn = unregisterBack
+    unregisterBack = null
+    fn()
+  }
 })
 </script>
 

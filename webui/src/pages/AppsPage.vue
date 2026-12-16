@@ -1,5 +1,5 @@
 <template>
-  <TopAppBar />
+  <TopAppBar title="Apps" subtitle="Per-app spoofing & overrides" />
 
   <main class="st-main">
     <!-- Native M3 Expressive Search Pill -->

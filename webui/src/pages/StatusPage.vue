@@ -132,8 +132,10 @@
           <p class="t-body-sm identity-sub">
             {{
               identityView === 'spoofed'
-                ? `${spoofedFieldCount}/${liveRows.length} properties spoofed globally`
-                : 'Showing real unspoofed hardware'
+                ? configStore.isGlobalEnabled
+                  ? `Active spoofed device (${spoofedFieldCount}/${liveRows.length} fields overridden)`
+                  : 'Main Profile off — tap Original or enable Main Profile'
+                : 'Real hardware values from device'
             }}
           </p>
         </div>
@@ -178,13 +180,6 @@
             ]"
           >
             {{ row.value || 'Unavailable' }}
-          </div>
-          <div
-            v-if="row.spoofed && row.original && row.original !== row.value"
-            class="t-mono-sm live-orig"
-            :class="row.multiline ? 'break-all' : 'truncate'"
-          >
-            Original: {{ row.original }}
           </div>
         </div>
       </div>
@@ -319,9 +314,9 @@ const customAppsPreview = computed(() => {
 
 const heroStatusText = computed(() => {
   if (ssaidStore.safeMode) return 'Safe Mode • Paused'
-  if (configStore.isGlobalEnabled) return 'Active • Zygisk'
-  if (customAppsCount.value > 0) return 'Per-App Only • Zygisk'
-  return 'Paused • Zygisk'
+  if (configStore.isGlobalEnabled) return 'Global + Per-App Active'
+  if (customAppsCount.value > 0) return 'Per-App Only Active'
+  return 'Global Off • Ready'
 })
 
 const heroStatusClass = computed(() => {
@@ -332,7 +327,7 @@ const heroStatusClass = computed(() => {
 
 const heroDeviceName = computed(() => {
   if (!configStore.isGlobalEnabled) {
-    return customAppsCount.value > 0 ? 'Per-App Mode' : 'Global Off'
+    return customAppsCount.value > 0 ? 'Per-App Only Mode' : 'Global Profile Off'
   }
   return globalSummary.value || 'Not Selected'
 })
@@ -363,8 +358,8 @@ function formatPatchShort(patch?: string): string {
 const heroDeviceSubtitle = computed(() => {
   if (!configStore.isGlobalEnabled) {
     return customAppsCount.value > 0
-      ? `${customAppsCount.value} app override(s) active • System untouched`
-      : 'Toggle on or customize individual apps'
+      ? `${customAppsCount.value} custom app(s) still spoofing independently`
+      : 'Turn ON for whole device, or pick apps in Apps tab'
   }
   const p = effectiveGlobalProps.value
   const parts = [
@@ -372,7 +367,8 @@ const heroDeviceSubtitle = computed(() => {
     p?.device || p?.model || '',
     formatPatchShort(p?.security_patch) || (p?.brand ? p.brand : ''),
   ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' • ') : 'Tap Switch to choose a phone profile'
+  const base = parts.length > 0 ? parts.join(' • ') : 'Tap Switch to choose a phone profile'
+  return customAppsCount.value > 0 ? `${base} • Per-app rules override` : base
 })
 
 const heroAppsSummary = computed(() => {

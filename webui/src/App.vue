@@ -92,6 +92,7 @@ watch(
 )
 
 onMounted(async () => {
+  navStore.initHistoryBridge()
   settingsStore.loadSettings()
   await Promise.all([
     configStore.bootstrap(),

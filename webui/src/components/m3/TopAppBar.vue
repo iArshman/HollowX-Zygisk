@@ -1,6 +1,6 @@
 <template>
   <header class="st-topbar">
-    <div class="st-topbar-brand">
+    <div v-if="!title" class="st-topbar-brand">
       <div class="st-brand-badge">
         <span
           class="material-symbols-outlined is-filled"
@@ -18,7 +18,13 @@
       </div>
     </div>
 
+    <div v-else class="st-topbar-page">
+      <h1 class="t-headline-lg st-page-title truncate">{{ title }}</h1>
+      <p v-if="subtitle" class="t-body-sm st-brand-sub truncate">{{ subtitle }}</p>
+    </div>
+
     <button
+      v-if="!hideReboot"
       type="button"
       class="st-icon-circle"
       aria-label="Reboot device"
@@ -33,11 +39,11 @@
   <M3Sheet
     v-model="rebootConfirmOpen"
     title="Reboot Device"
-    subtitle="Applies Android ID (SSAID) changes"
+    subtitle="Applies Android ID (SSAID) & Stealth changes"
   >
     <p class="t-body-md reboot-copy">
-      Device properties & carrier spoofing take effect immediately on app restart. Reboot is only
-      needed if you changed per-app Android IDs (SSAID).
+      Device properties &amp; carrier spoofing apply immediately on app restart. Reboot is only
+      required after changing per-app Android IDs (SSAID) or Stealth Hardening flags.
     </p>
     <template #footer>
       <button
@@ -60,6 +66,12 @@ import M3Sheet from './M3Sheet.vue'
 import { useConfigStore } from '../../stores/config'
 import { rebootAndroidDevice } from '../../utils/hardwareProps'
 import { showToast } from '../../utils/toast'
+
+defineProps<{
+  title?: string
+  subtitle?: string
+  hideReboot?: boolean
+}>()
 
 const configStore = useConfigStore()
 const rebootConfirmOpen = ref(false)
@@ -95,6 +107,14 @@ async function confirmReboot() {
   min-width: 0;
 }
 
+.st-topbar-page {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
 .st-brand-badge {
   width: 40px;
   height: 40px;
@@ -112,6 +132,12 @@ async function confirmReboot() {
 }
 
 .st-brand-title {
+  margin: 0;
+  color: var(--md-on-surface);
+  line-height: 1.2;
+}
+
+.st-page-title {
   margin: 0;
   color: var(--md-on-surface);
   line-height: 1.2;

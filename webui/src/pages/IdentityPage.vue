@@ -1,5 +1,5 @@
 <template>
-  <TopAppBar />
+  <TopAppBar title="Personas" subtitle="Global profiles & app templates" />
 
   <main class="st-main">
     <!-- Material 3 Expressive Segmented Pill Switch -->
