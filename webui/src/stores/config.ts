@@ -461,6 +461,27 @@ export const useConfigStore = defineStore('config', () => {
     await saveConfig()
   }
 
+  async function setTemplatePackages(templateName: string, packages: string[]) {
+    if (!config.value.templates?.[templateName]) return
+    const cleanSet = new Set(packages.filter(Boolean))
+    if (config.value.apps) {
+      config.value.apps = config.value.apps.filter((a) => !cleanSet.has(a.package))
+    }
+    for (const [name, tpl] of Object.entries(config.value.templates)) {
+      if (name === templateName) {
+        tpl.packages = Array.from(cleanSet)
+      } else if (tpl.packages) {
+        tpl.packages = tpl.packages.filter((p) => !cleanSet.has(p))
+      }
+    }
+    if (config.value.global?.exclude_packages) {
+      config.value.global.exclude_packages = config.value.global.exclude_packages.filter(
+        (p) => !cleanSet.has(p)
+      )
+    }
+    await saveConfig()
+  }
+
   async function clearAppConfig(packageName: string) {
     if (config.value.apps) {
       config.value.apps = config.value.apps.filter((a) => a.package !== packageName)
@@ -521,12 +542,19 @@ export const useConfigStore = defineStore('config', () => {
           name: 'komodo',
           device: 'komodo',
           product: 'komodo',
+          hardware: 'komodo',
+          board: 'komodo',
           fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
+          vendor_fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
           build_id: 'AP4A.250205.002',
           incremental: '12821495',
+          security_patch: '2025-11-05',
           android_version: '15',
           sdk_int: 35,
+          first_api_level: 35,
+          dpi: 480,
           soc_model: 'Tensor G4',
+          soc_platform: 'zumapro',
           packages: [],
         },
       },
@@ -593,6 +621,7 @@ export const useConfigStore = defineStore('config', () => {
     getEffectiveDeviceForApp,
     setAppConfig,
     assignAppToTemplate,
+    setTemplatePackages,
     clearAppConfig,
     setDebug,
     setDefaultForceDenylistUnmount,

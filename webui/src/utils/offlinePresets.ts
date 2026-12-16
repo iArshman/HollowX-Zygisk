@@ -15,7 +15,13 @@ export interface OfflineDevicePreset {
   model: string
   device: string
   product: string
+  hardware?: string
+  board?: string
   socModel: string
+  socPlatform?: string
+  securityPatch?: string
+  firstApiLevel?: number
+  dpi?: number
   androidVersion: string
   sdkInt: number
   buildId: string
@@ -347,26 +353,90 @@ export function getOfflinePresetBrands(): string[] {
   return Array.from(set).sort((a, b) => a.localeCompare(b))
 }
 
+function inferHardwareSpec(preset: OfflineDevicePreset): {
+  hardware: string
+  board: string
+  socPlatform: string
+  securityPatch: string
+  firstApiLevel: number
+  dpi: number
+} {
+  const b = preset.brand.toLowerCase()
+  const soc = preset.socModel.toLowerCase()
+  let hardware = preset.hardware || 'qcom'
+  let board = preset.board || preset.device
+  let socPlatform = preset.socPlatform || 'pineapple'
+  let dpi = preset.dpi || 480
+
+  if (b === 'google') {
+    hardware = preset.hardware || preset.device
+    board = preset.board || preset.device
+    socPlatform = soc.includes('g4') ? 'zumapro' : soc.includes('g3') ? 'zuma' : 'gs201'
+  } else if (soc.includes('mt6991')) {
+    hardware = preset.hardware || 'mt6991'
+    board = preset.board || preset.device
+    socPlatform = 'mt6991'
+  } else if (soc.includes('s5e8845')) {
+    hardware = preset.hardware || 's5e8845'
+    board = preset.board || 's5e8845'
+    socPlatform = 's5e8845'
+    dpi = 450
+  } else if (soc.includes('8750')) {
+    socPlatform = 'sun'
+  } else if (soc.includes('8650') || soc.includes('8635')) {
+    socPlatform = 'pineapple'
+  } else if (soc.includes('8475')) {
+    socPlatform = 'taro'
+  }
+
+  return {
+    hardware,
+    board,
+    socPlatform,
+    securityPatch: preset.securityPatch || '2025-11-05',
+    firstApiLevel: preset.firstApiLevel || Math.max(31, preset.sdkInt - 1),
+    dpi,
+  }
+}
+
 export function presetToTemplate(preset: OfflineDevicePreset): Template {
+  const hw = inferHardwareSpec(preset)
   return {
     manufacturer: preset.manufacturer,
     brand: preset.brand,
     model: preset.model,
     device: preset.device,
+    name: preset.product,
     product: preset.product,
+    hardware: hw.hardware,
+    board: hw.board,
     soc_model: preset.socModel,
+    soc_platform: hw.socPlatform,
     marketname: preset.displayName,
     android_version: preset.androidVersion,
     sdk_int: preset.sdkInt,
+    first_api_level: hw.firstApiLevel,
+    security_patch: hw.securityPatch,
+    dpi: hw.dpi,
     build_id: preset.buildId,
     display_id: preset.displayId,
     incremental: preset.incremental,
     fingerprint: preset.fingerprint,
+    vendor_fingerprint: preset.fingerprint,
     characteristics: preset.characteristics,
     description: preset.tagline,
-    author: 'Offline Vault',
+    author: 'HollowX Vault',
     packages: [],
   }
+}
+
+export function generateRandomSerial(): string {
+  const chars = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const out: string[] = []
+  for (let i = 0; i < 12; i += 1) {
+    out.push(chars[Math.floor(Math.random() * chars.length)])
+  }
+  return out.join('')
 }
 
 export function pickRandomPreset(tier?: PresetTier | 'all'): OfflineDevicePreset {

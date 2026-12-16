@@ -1,165 +1,172 @@
 <template>
-  <TopAppBar title="Personas" subtitle="Global profiles & app templates" />
+  <TopAppBar title="Profiles" subtitle="Reusable devices for Main Profile or individual apps" />
 
   <main class="st-main">
-    <!-- Material 3 Expressive Segmented Pill Switch -->
-    <M3Segmented
-      v-model="activeTab"
-      :options="[
-        { value: 'personas', label: 'Global Personas', icon: 'badge' },
-        { value: 'templates', label: 'App Templates', icon: 'library_books' },
-      ]"
-    />
-
-    <!-- GLOBAL PERSONAS PANEL -->
-    <section v-if="activeTab === 'personas'" class="id-panel">
-      <p class="t-body-sm panel-hint">
-        Global Personas set your device identity system-wide. Individual apps can still use a
-        different template in Apps.
-      </p>
-
-      <!-- Action Toolbar -->
-      <div class="action-bar">
-        <button
-          type="button"
-          class="st-pill-btn st-pill-btn--primary gen-btn"
-          @click="openCatalogForPersona('curated')"
+    <!-- Unified Action Toolbar -->
+    <div class="action-bar">
+      <button
+        type="button"
+        class="st-pill-btn st-pill-btn--primary add-btn"
+        @click="openAddPicker('curated')"
+      >
+        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+          add
+        </span>
+        <span>Add Device</span>
+      </button>
+      <button
+        type="button"
+        class="st-pill-btn st-pill-btn--secondary"
+        @click="openAddPicker('catalog')"
+      >
+        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+          search
+        </span>
+        <span>54k+ Catalog</span>
+      </button>
+      <button type="button" class="import-chip t-label-md" @click="triggerImport">
+        <span
+          class="material-symbols-outlined import-ico"
+          style="font-size: 16px"
+          aria-hidden="true"
         >
-          <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
-            add
-          </span>
-          <span>Generate Persona</span>
-        </button>
+          upload_file
+        </span>
+        <span>Import</span>
+      </button>
+      <input
+        ref="importInput"
+        type="file"
+        accept=".persona,.json,.prop,.txt,.zip"
+        class="sr-hidden"
+        @change="onImportFile"
+      />
+    </div>
 
-        <button type="button" class="import-chip t-label-md" @click="triggerImport">
-          <span
-            class="material-symbols-outlined import-ico"
-            style="font-size: 16px"
-            aria-hidden="true"
-          >
-            download
-          </span>
-          <span>Import .persona</span>
-        </button>
-        <input
-          ref="importInput"
-          type="file"
-          accept=".persona,.json,.prop,.txt,.zip"
-          class="sr-hidden"
-          @change="onImportFile"
-        />
-      </div>
-
-      <!-- Empty State -->
-      <div v-if="personaEntries.length === 0" class="id-empty">
+    <!-- Empty State -->
+    <div v-if="personaEntries.length === 0" class="id-empty">
+      <div class="empty-ico-box">
         <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
           devices
         </span>
-        <p class="t-body-md">
-          No personas saved yet. Generate one from 16 flagships or 54,827 Play-certified models.
-        </p>
       </div>
+      <h2 class="t-title-md empty-title">No Device Profiles Yet</h2>
+      <p class="t-body-sm">
+        Add any flagship or Play-certified device to use as your Main Profile or assign to specific
+        apps.
+      </p>
+    </div>
 
-      <!-- Persona Cards -->
-      <article
-        v-for="[name, tpl] in personaEntries"
-        :key="name"
-        class="persona-card"
-        :class="{ 'is-active': isActiveGlobalPersona(name) }"
-      >
-        <header class="persona-head">
+    <!-- Unified Device Profile Cards -->
+    <article
+      v-for="[name, tpl] in personaEntries"
+      :key="name"
+      class="persona-card"
+      :class="{ 'is-active': isActiveGlobalPersona(name) }"
+    >
+      <header class="persona-head">
+        <div class="persona-left">
+          <div class="persona-ico" :class="{ 'is-active': isActiveGlobalPersona(name) }">
+            <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+              smartphone
+            </span>
+          </div>
           <div class="persona-info">
             <div class="persona-title-row">
-              <h2 class="t-title-lg persona-name truncate">{{ name }}</h2>
-              <span v-if="isActiveGlobalPersona(name)" class="active-badge t-label-md">Active</span>
+              <h2 class="t-title-md persona-name truncate">
+                {{ tpl.marketname || name }}
+              </h2>
+              <span v-if="isActiveGlobalPersona(name)" class="status-badge status-badge--main">
+                Main Active
+              </span>
+              <span v-if="templateAppCount(tpl) > 0" class="status-badge status-badge--apps">
+                {{ templateAppCount(tpl) }} {{ templateAppCount(tpl) === 1 ? 'App' : 'Apps' }}
+              </span>
             </div>
-            <p class="t-mono-md persona-spec truncate">{{ formatSpec(tpl) }}</p>
+            <p class="t-mono-sm persona-spec truncate">{{ formatPrimaryLine(tpl, name) }}</p>
           </div>
+        </div>
+
+        <div class="persona-head-actions">
           <button
             type="button"
-            class="export-icon-btn"
-            aria-label="Export persona"
+            class="icon-action-btn"
+            aria-label="Edit device profile"
+            @click="openEditor(name, tpl)"
+          >
+            <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+              edit
+            </span>
+          </button>
+          <button
+            type="button"
+            class="icon-action-btn"
+            aria-label="Export device profile"
             @click="exportPersona(name, tpl)"
           >
-            <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+            <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
               ios_share
             </span>
           </button>
-        </header>
+        </div>
+      </header>
 
-        <footer class="persona-footer">
-          <button
-            type="button"
-            class="st-pill-btn st-pill-btn--surface"
-            @click="openEditor(name, tpl)"
-          >
-            Edit Props
-          </button>
-          <button
-            v-if="isActiveGlobalPersona(name)"
-            type="button"
-            class="st-pill-btn st-pill-btn--error"
-            @click="deactivateGlobal"
-          >
-            Deactivate
-          </button>
-          <button
-            v-else
-            type="button"
-            class="st-pill-btn st-pill-btn--primary"
-            @click="activateGlobal(name)"
-          >
-            Activate
-          </button>
-        </footer>
-      </article>
-    </section>
+      <!-- Hardware Spec Chips -->
+      <div class="spec-chips">
+        <span v-if="tpl.android_version" class="spec-chip t-label-md">
+          Android {{ tpl.android_version }}{{ tpl.sdk_int ? ` • SDK ${tpl.sdk_int}` : '' }}
+        </span>
+        <span v-if="tpl.soc_model" class="spec-chip t-label-md">
+          {{ tpl.soc_model }}
+        </span>
+        <span v-if="tpl.soc_platform" class="spec-chip t-label-md">
+          {{ tpl.soc_platform }}
+        </span>
+        <span v-if="tpl.drm_security_level" class="spec-chip spec-chip--drm t-label-md">
+          DRM {{ tpl.drm_security_level }}
+        </span>
+      </div>
 
-    <!-- APP TEMPLATES PANEL -->
-    <section v-else class="id-panel">
-      <div class="tpl-bar">
-        <span class="t-title-sm tpl-heading">Saved &amp; 54k Catalog</span>
+      <p v-if="templateAppCount(tpl) > 0" class="t-body-sm assigned-line truncate">
+        Apps: {{ formatAssignedApps(tpl) }}
+      </p>
+
+      <!-- Dual Global + Per-App Actions -->
+      <footer class="persona-footer">
+        <button
+          v-if="isActiveGlobalPersona(name)"
+          type="button"
+          class="st-pill-btn st-pill-btn--error-text footer-btn"
+          @click="deactivateGlobal"
+        >
+          Pause Main
+        </button>
+        <button
+          v-else
+          type="button"
+          class="st-pill-btn st-pill-btn--secondary footer-btn"
+          @click="activateGlobal(name)"
+        >
+          Set as Main
+        </button>
+
         <button
           type="button"
-          class="st-pill-btn st-pill-btn--secondary"
-          @click="openCatalogForPersona('catalog')"
+          class="st-pill-btn st-pill-btn--primary footer-btn"
+          @click="openAssignSheet(name, tpl)"
         >
           <span class="material-symbols-outlined" style="font-size: 16px" aria-hidden="true">
-            travel_explore
+            apps
           </span>
-          <span>54k Device Catalog</span>
+          <span>Assign to Apps</span>
         </button>
-      </div>
-
-      <div v-if="personaEntries.length === 0" class="id-empty">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
-          library_books
-        </span>
-        <p class="t-body-md">
-          Browse the 54,827 device catalog to save templates for per-app spoofing.
-        </p>
-      </div>
-
-      <article
-        v-for="[name, tpl] in personaEntries"
-        :key="`tpl-${name}`"
-        class="tpl-card"
-        @click="openEditor(name, tpl)"
-      >
-        <div class="tpl-top">
-          <h3 class="t-title-md tpl-name truncate">{{ name }}</h3>
-          <span class="apps-count-pill t-label-md">
-            {{ templateAppCount(tpl) }} {{ templateAppCount(tpl) === 1 ? 'App' : 'Apps' }}
-          </span>
-        </div>
-        <p class="t-mono-md tpl-spec truncate">{{ formatTemplateLine(tpl) }}</p>
-      </article>
-    </section>
+      </footer>
+    </article>
 
     <DevicePickerSheet
       v-model="pickerOpen"
       :initial-tab="pickerInitialTab"
-      title="Generate Persona / Template"
+      title="Add Device Profile"
       @select="onDevicePicked"
     />
 
@@ -168,16 +175,83 @@
       :template-name="editingName"
       :template-data="editingTemplate"
     />
+
+    <!-- Assign Profile to Apps Multi-Select Sheet -->
+    <M3Sheet
+      v-model="assignSheetOpen"
+      :title="`Assign ${assignTargetDisplay}`"
+      subtitle="Select apps to spoof with this device"
+      full-height
+    >
+      <div class="st-search-pill">
+        <span
+          class="material-symbols-outlined search-ico"
+          style="font-size: 20px"
+          aria-hidden="true"
+        >
+          search
+        </span>
+        <input
+          v-model="assignSearch"
+          type="search"
+          placeholder="Search installed apps..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="assign-list">
+        <button
+          v-for="app in filteredAssignApps"
+          :key="app.packageName"
+          type="button"
+          class="assign-row"
+          :class="{ 'is-selected': selectedPackages.has(app.packageName) }"
+          @click="toggleAssignPkg(app.packageName)"
+        >
+          <div class="assign-copy">
+            <div class="t-title-sm assign-name truncate">{{ app.appName }}</div>
+            <div class="t-mono-sm assign-pkg truncate">{{ app.packageName }}</div>
+          </div>
+          <span
+            class="material-symbols-outlined assign-check"
+            :class="{ 'is-checked': selectedPackages.has(app.packageName) }"
+            style="font-size: 22px"
+            aria-hidden="true"
+          >
+            {{ selectedPackages.has(app.packageName) ? 'check_circle' : 'radio_button_unchecked' }}
+          </span>
+        </button>
+      </div>
+
+      <template #footer>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--surface st-pill-btn--lg"
+          @click="assignSheetOpen = false"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--primary st-pill-btn--lg assign-save"
+          :disabled="savingAssign"
+          @click="saveAssignApps"
+        >
+          {{ savingAssign ? 'Applying...' : `Apply to ${selectedPackages.size} App(s)` }}
+        </button>
+      </template>
+    </M3Sheet>
   </main>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import TopAppBar from '../components/m3/TopAppBar.vue'
-import M3Segmented from '../components/m3/M3Segmented.vue'
+import M3Sheet from '../components/m3/M3Sheet.vue'
 import DevicePickerSheet, { type DevicePickResult } from '../components/m3/DevicePickerSheet.vue'
 import ProfileEditorSheet from '../components/sheets/ProfileEditorSheet.vue'
 import { useConfigStore } from '../stores/config'
+import { useAppsStore } from '../stores/apps'
 import type { Template } from '../types'
 import {
   convertPropertyTextToTemplate,
@@ -187,54 +261,74 @@ import { readZipEntries } from '../utils/zipReader'
 import { showToast } from '../utils/toast'
 
 const configStore = useConfigStore()
+const appsStore = useAppsStore()
 
-const activeTab = ref<'personas' | 'templates'>('personas')
 const pickerOpen = ref(false)
 const pickerInitialTab = ref<'saved' | 'curated' | 'catalog'>('curated')
-
 const editorOpen = ref(false)
 const editingName = ref('')
 const editingTemplate = ref<Template | null>(null)
-
 const importInput = ref<{ click: () => void; value: string } | null>(null)
 
+const assignSheetOpen = ref(false)
+const assignTemplateName = ref('')
+const assignSearch = ref('')
+const selectedPackages = ref<Set<string>>(new Set())
+const savingAssign = ref(false)
+
 const personaEntries = computed<[string, Template][]>(() => {
-  const entries = Object.entries(configStore.getTemplates())
-  const activeGlobal = configStore.isGlobalEnabled ? configStore.globalConfig?.template : ''
-  return entries.sort(([a], [b]) => {
-    if (a === activeGlobal) return -1
-    if (b === activeGlobal) return 1
-    return a.localeCompare(b)
+  return Object.entries(configStore.getTemplates())
+})
+
+const assignTargetDisplay = computed(() => {
+  const tpl = assignTemplateName.value
+    ? configStore.getTemplate(assignTemplateName.value)
+    : undefined
+  return tpl?.marketname || assignTemplateName.value || 'Profile'
+})
+
+const filteredAssignApps = computed(() => {
+  const q = assignSearch.value.trim().toLowerCase()
+  const list = appsStore.installedApps
+  const sorted = [...list].sort((a, b) => {
+    const aSel = selectedPackages.value.has(a.packageName) ? 0 : 1
+    const bSel = selectedPackages.value.has(b.packageName) ? 0 : 1
+    if (aSel !== bSel) return aSel - bSel
+    return a.appName.localeCompare(b.appName)
   })
+  if (!q) return sorted
+  return sorted.filter(
+    (a) => a.appName.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q)
+  )
 })
 
 function isActiveGlobalPersona(name: string): boolean {
-  return Boolean(configStore.isGlobalEnabled && configStore.globalConfig?.template === name)
-}
-
-function formatSpec(tpl: Template): string {
-  const parts = [
-    tpl.device || tpl.model || '',
-    tpl.brand || tpl.manufacturer || '',
-    tpl.android_version ? `Android ${tpl.android_version}` : '',
-  ].filter(Boolean)
-  return parts.join(' • ') || 'Custom hardware profile'
-}
-
-function formatTemplateLine(tpl: Template): string {
-  const parts = [
-    tpl.model || tpl.device || '',
-    tpl.dpi ? `${tpl.dpi} DPI` : tpl.brand || '',
-    tpl.android_version ? `Android ${tpl.android_version}` : '',
-  ].filter(Boolean)
-  return parts.join(' • ') || 'Custom template'
+  if (!configStore.isGlobalEnabled) return false
+  const g = configStore.globalConfig
+  if (g?.template && g.template === name) return true
+  const tpl = configStore.getTemplate(name)
+  return Boolean(tpl?.model && g?.model === tpl.model && !g?.template)
 }
 
 function templateAppCount(tpl: Template): number {
   return tpl.packages?.length || 0
 }
 
-function openCatalogForPersona(tab: 'curated' | 'catalog') {
+function formatPrimaryLine(tpl: Template, fallbackName: string): string {
+  const parts = [tpl.brand || tpl.manufacturer, tpl.model, tpl.device].filter(Boolean)
+  return parts.length > 0 ? parts.join(' • ') : fallbackName
+}
+
+function formatAssignedApps(tpl: Template): string {
+  const pkgs = tpl.packages || []
+  const names = pkgs.slice(0, 3).map((pkg) => {
+    const found = appsStore.installedApps.find((a) => a.packageName === pkg)
+    return found?.appName || pkg.split('.').pop() || pkg
+  })
+  return pkgs.length > 3 ? `${names.join(', ')} +${pkgs.length - 3}` : names.join(', ')
+}
+
+function openAddPicker(tab: 'curated' | 'catalog') {
   pickerInitialTab.value = tab
   pickerOpen.value = true
 }
@@ -245,7 +339,7 @@ async function onDevicePicked(result: DevicePickResult) {
     return
   }
   try {
-    let key = result.name.trim() || 'New Persona'
+    let key = result.name.trim() || 'New Profile'
     const existing = configStore.getTemplates()
     if (existing[key]) {
       let i = 2
@@ -253,9 +347,9 @@ async function onDevicePicked(result: DevicePickResult) {
       key = `${key} (${i})`
     }
     await configStore.setTemplate(key, result.template)
-    showToast(`Saved "${key}"`, 'success')
+    showToast(`Added "${key}"`, 'success')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to save persona', 'error')
+    showToast(err instanceof Error ? err.message : 'Failed to save device profile', 'error')
   }
 }
 
@@ -268,18 +362,52 @@ function openEditor(name: string, tpl: Template) {
 async function activateGlobal(name: string) {
   try {
     await configStore.setGlobalFromTemplate(name)
-    showToast(`Global Persona set to ${name}`, 'success')
+    showToast(`Main Profile set to ${configStore.getTemplate(name)?.marketname || name}`, 'success')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to activate persona', 'error')
+    showToast(err instanceof Error ? err.message : 'Failed to set Main Profile', 'error')
   }
 }
 
 async function deactivateGlobal() {
   try {
     await configStore.setGlobalEnabled(false)
-    showToast('Global Persona paused (Per-App overrides still active)')
+    showToast('Main Profile paused (per-app overrides stay active)')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to deactivate', 'error')
+    showToast(err instanceof Error ? err.message : 'Failed to pause Main Profile', 'error')
+  }
+}
+
+async function openAssignSheet(name: string, tpl: Template) {
+  assignTemplateName.value = name
+  assignSearch.value = ''
+  selectedPackages.value = new Set(tpl.packages || [])
+  assignSheetOpen.value = true
+  if (appsStore.installedApps.length === 0) {
+    await appsStore.ensureUserAppsLoaded()
+  }
+}
+
+function toggleAssignPkg(pkg: string) {
+  const next = new Set(selectedPackages.value)
+  if (next.has(pkg)) next.delete(pkg)
+  else next.add(pkg)
+  selectedPackages.value = next
+}
+
+async function saveAssignApps() {
+  if (!assignTemplateName.value) return
+  savingAssign.value = true
+  try {
+    await configStore.setTemplatePackages(
+      assignTemplateName.value,
+      Array.from(selectedPackages.value)
+    )
+    showToast(`Assigned to ${selectedPackages.value.size} app(s)`, 'success')
+    assignSheetOpen.value = false
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Failed to assign apps', 'error')
+  } finally {
+    savingAssign.value = false
   }
 }
 
@@ -309,8 +437,7 @@ async function onImportFile(e: Event) {
   if (!file) return
   try {
     const lower = file.name.toLowerCase()
-    let importedName =
-      file.name.replace(/\.(persona|json|prop|txt|zip)$/i, '') || 'Imported Persona'
+    let importedName = file.name.replace(/\.(persona|json|prop|txt|zip)$/i, '') || 'Imported Device'
     let importedTpl: Template
 
     if (lower.endsWith('.zip')) {
@@ -342,27 +469,16 @@ async function onImportFile(e: Event) {
 </script>
 
 <style scoped>
-.id-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.panel-hint {
-  margin: 0;
-  padding: 0 4px;
-  color: var(--md-on-surface-variant);
-}
-
 .action-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
-.gen-btn {
-  padding: 10px 20px;
+.add-btn {
+  flex: 1;
+  min-width: 130px;
 }
 
 .import-chip {
@@ -389,7 +505,7 @@ async function onImportFile(e: Event) {
 }
 
 .persona-card {
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--md-surface-container-low);
   border: 1px solid transparent;
   padding: 16px;
@@ -407,7 +523,32 @@ async function onImportFile(e: Event) {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.persona-left {
+  display: flex;
+  align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.persona-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.persona-ico.is-active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 }
 
 .persona-info {
@@ -418,7 +559,8 @@ async function onImportFile(e: Event) {
 .persona-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .persona-name {
@@ -426,12 +568,23 @@ async function onImportFile(e: Event) {
   color: var(--md-on-surface);
 }
 
-.active-badge {
-  padding: 2px 10px;
+.status-badge {
+  padding: 2px 8px;
   border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  flex-shrink: 0;
+}
+
+.status-badge--main {
   background: var(--md-success-container);
   color: var(--md-on-success-container);
-  flex-shrink: 0;
+}
+
+.status-badge--apps {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
 }
 
 .persona-spec {
@@ -439,90 +592,68 @@ async function onImportFile(e: Event) {
   color: var(--md-on-surface-variant);
 }
 
-.persona-card.is-active .persona-spec {
-  color: var(--md-on-primary-container);
+.persona-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
-.export-icon-btn {
-  width: 36px;
-  height: 36px;
+.icon-action-btn {
+  width: 34px;
+  height: 34px;
   border-radius: 9999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--md-on-surface-variant);
-  flex-shrink: 0;
   transition: background var(--dur-state) var(--ease-state);
 }
 
-.persona-card.is-active .export-icon-btn {
-  color: var(--md-on-primary-container);
-}
-
-.export-icon-btn:active {
+.icon-action-btn:active {
   background: var(--md-surface-container-high);
 }
 
-.persona-footer {
+.spec-chips {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.tpl-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tpl-heading {
-  color: var(--md-on-surface);
-}
-
-.tpl-card {
-  border-radius: 16px;
-  background: var(--md-surface-container-low);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  cursor: pointer;
-  transition: background var(--dur-state) var(--ease-state);
-}
-
-.tpl-card:active {
-  background: var(--md-surface-container);
-}
-
-.tpl-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tpl-name {
-  margin: 0;
-  color: var(--md-on-surface);
-}
-
-.apps-count-pill {
-  padding: 2px 10px;
+.spec-chip {
+  padding: 3px 10px;
   border-radius: 9999px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+}
+
+.spec-chip--drm {
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
-  flex-shrink: 0;
 }
 
-.tpl-spec {
+.assigned-line {
   margin: 0;
   color: var(--md-on-surface-variant);
 }
 
+.persona-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(63, 72, 74, 0.2);
+}
+
+.footer-btn {
+  width: 100%;
+  justify-content: center;
+}
+
 .id-empty {
-  padding: 40px 16px;
+  padding: 40px 20px;
+  border-radius: 20px;
+  background: var(--md-surface-container-low);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -531,8 +662,80 @@ async function onImportFile(e: Event) {
   color: var(--md-on-surface-variant);
 }
 
+.empty-ico-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--md-surface-container-high);
+  color: var(--md-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-title {
+  margin: 0;
+  color: var(--md-on-surface);
+}
+
 .id-empty p {
   margin: 0;
   max-width: 280px;
+}
+
+.search-ico {
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.assign-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.assign-row {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--md-surface-container-low);
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  transition: background var(--dur-state) var(--ease-state);
+}
+
+.assign-row.is-selected {
+  background: var(--md-primary-container-soft);
+  border-color: var(--md-primary);
+}
+
+.assign-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.assign-name {
+  color: var(--md-on-surface);
+}
+
+.assign-pkg {
+  color: var(--md-on-surface-variant);
+}
+
+.assign-check {
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.assign-check.is-checked {
+  color: var(--md-primary);
+}
+
+.assign-save {
+  flex: 1;
 }
 </style>

@@ -180,6 +180,7 @@ import {
   type OfflineDevicePreset,
 } from '../../utils/offlinePresets'
 import {
+  getCatalogBrandChips,
   guiseDeviceToTemplate,
   guiseDeviceToTemplateKey,
   loadGuiseDevicesPayload,
@@ -248,7 +249,7 @@ const filteredCurated = computed(() => {
 
 const catalogBrands = computed(() => {
   if (!catalogPayload.value) return []
-  return catalogPayload.value.b.slice(0, 16)
+  return getCatalogBrandChips(catalogPayload.value)
 })
 
 const catalogResults = computed(() => {

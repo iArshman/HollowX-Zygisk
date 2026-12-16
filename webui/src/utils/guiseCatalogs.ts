@@ -170,6 +170,55 @@ export async function loadGuiseOperators(): Promise<GuiseOperatorEntry[]> {
   return cachedOperators
 }
 
+export const POPULAR_PHONE_BRANDS = [
+  'Samsung',
+  'Google',
+  'Xiaomi',
+  'OnePlus',
+  'OPPO',
+  'vivo',
+  'ASUS',
+  'Nothing',
+  'Sony',
+  'Motorola',
+  'realme',
+  'HONOR',
+  'ZTE',
+  'Lenovo',
+  'Huawei',
+  'TECNO',
+] as const
+
+const POPULAR_BRAND_SET = new Set(POPULAR_PHONE_BRANDS.map((b) => b.toLowerCase()))
+
+function isLikelyNonPhone(name: string, codename: string): boolean {
+  const s = `${name} ${codename}`.toLowerCase()
+  return (
+    s.includes('tv box') ||
+    s.includes('tvbox') ||
+    s.includes('android tv') ||
+    s.includes('google tv') ||
+    s.includes('puck') ||
+    s.includes('set-top') ||
+    s.includes('projector') ||
+    s.includes('watch')
+  )
+}
+
+export function getCatalogBrandChips(payload: RawGuiseDevicesPayload): string[] {
+  const available = new Map<string, string>()
+  for (const b of payload.b) {
+    available.set(b.toLowerCase(), b)
+  }
+  const picked: string[] = []
+  for (const brand of POPULAR_PHONE_BRANDS) {
+    const match = available.get(brand.toLowerCase())
+    if (match) picked.push(match)
+  }
+  if (picked.length > 0) return picked
+  return payload.b.slice(0, 16)
+}
+
 export function searchGuiseDevices(
   payload: RawGuiseDevicesPayload,
   opts: { query?: string; brand?: string; limit?: number }
@@ -177,9 +226,25 @@ export function searchGuiseDevices(
   const tokens = (opts.query || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
   const brandFilter = (opts.brand || '').trim().toLowerCase()
   const limit = opts.limit ?? 60
-
   const items: GuiseDeviceEntry[] = []
+  const isDefaultBrowse = tokens.length === 0 && !brandFilter
   let totalMatches = 0
+
+  if (isDefaultBrowse) {
+    const prioritized: GuiseDeviceEntry[] = []
+    for (let i = payload.r.length - 1; i >= 0; i -= 1) {
+      const [bIdx, marketingName, model, codename] = payload.r[i]
+      const brand = payload.b[bIdx] || ''
+      if (!POPULAR_BRAND_SET.has(brand.toLowerCase())) continue
+      if (isLikelyNonPhone(marketingName, codename)) continue
+      if (prioritized.length < limit) {
+        prioritized.push({ brand, marketingName, model, codename })
+      } else {
+        break
+      }
+    }
+    return { items: prioritized, totalMatches: payload.r.length }
+  }
 
   for (let i = 0; i < payload.r.length; i += 1) {
     const [bIdx, marketingName, model, codename] = payload.r[i]
@@ -226,16 +291,110 @@ export function guiseDeviceToTemplateKey(entry: GuiseDeviceEntry): string {
   return raw.slice(0, 48) || 'guise_device'
 }
 
+function sanitizePropToken(raw: string, fallback: string): string {
+  const clean = raw.replace(/[^a-zA-Z0-9._-]+/g, '').trim()
+  return clean || fallback
+}
+
+function deterministicBuildNumber(seed: string): string {
+  let hash = 2166136261
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  const num = (hash >>> 0) % 90000000
+  return String(10000000 + num)
+}
+
+function inferCatalogHardware(
+  brand: string,
+  codename: string
+): {
+  hardware: string
+  board: string
+  socModel: string
+  socPlatform: string
+  dpi: number
+} {
+  const b = brand.toLowerCase()
+  if (b === 'google') {
+    return {
+      hardware: codename || 'komodo',
+      board: codename || 'komodo',
+      socModel: 'Tensor G4',
+      socPlatform: 'zumapro',
+      dpi: 480,
+    }
+  }
+  if (b === 'samsung') {
+    return {
+      hardware: 'qcom',
+      board: 'pineapple',
+      socModel: 'SM8650',
+      socPlatform: 'pineapple',
+      dpi: 450,
+    }
+  }
+  if (b === 'vivo' || b === 'iqoo' || b === 'tecno' || b === 'infinix') {
+    return {
+      hardware: 'mt6991',
+      board: codename || 'mt6991',
+      socModel: 'MT6991',
+      socPlatform: 'mt6991',
+      dpi: 480,
+    }
+  }
+  if (b === 'huawei' || b === 'honor') {
+    return {
+      hardware: 'qcom',
+      board: codename || 'kalama',
+      socModel: 'SM8550',
+      socPlatform: 'kalama',
+      dpi: 440,
+    }
+  }
+  return {
+    hardware: 'qcom',
+    board: 'pineapple',
+    socModel: 'SM8650',
+    socPlatform: 'pineapple',
+    dpi: 480,
+  }
+}
+
 export function guiseDeviceToTemplate(entry: GuiseDeviceEntry): Template {
+  const brandClean = sanitizePropToken(entry.brand, 'Android')
+  const codenameClean = sanitizePropToken(entry.codename || entry.model, 'device')
+  const buildId = 'AP3A.250205.002'
+  const incremental = deterministicBuildNumber(`${entry.brand}:${entry.model}:${entry.codename}`)
+  const fp = `${brandClean}/${codenameClean}/${codenameClean}:15/${buildId}/${incremental}:user/release-keys`
+  const hw = inferCatalogHardware(entry.brand, codenameClean)
+
   return {
     manufacturer: entry.brand,
     brand: entry.brand,
     model: entry.model,
-    device: entry.codename,
-    product: entry.codename,
+    device: entry.codename || codenameClean,
+    name: codenameClean,
+    product: codenameClean,
     marketname: entry.marketingName || entry.model,
-    description: `Guise Catalog · ${entry.brand} ${entry.marketingName} (${entry.codename})`,
-    author: 'Guise Catalog (Lecheeel)',
+    hardware: hw.hardware,
+    board: hw.board,
+    soc_model: hw.socModel,
+    soc_platform: hw.socPlatform,
+    android_version: '15',
+    sdk_int: 35,
+    first_api_level: 34,
+    security_patch: '2025-11-05',
+    dpi: hw.dpi,
+    build_id: buildId,
+    display_id: buildId,
+    incremental,
+    fingerprint: fp,
+    vendor_fingerprint: fp,
+    characteristics: 'nosdcard',
+    description: `${entry.brand} ${entry.marketingName || entry.model}`,
+    author: 'Play Catalog',
     packages: [],
   }
 }

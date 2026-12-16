@@ -158,20 +158,24 @@
           </div>
         </article>
 
-        <!-- 3. Full Device ID Card (Per-App Android ID / SSAID) -->
+        <!-- 3. Per-App Android ID (SSAID) -->
         <article class="cfg-card">
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="t-title-md copy-title">Full Device ID</span>
+              <span class="t-title-md copy-title">Per-App Android ID (SSAID)</span>
               <span class="t-body-sm copy-sub">
-                Spoofs full device identity and gives this app a unique ID.
+                {{
+                  appMode === 'device-id'
+                    ? 'Required in Device ID mode — generates an isolated 16-hex Android ID.'
+                    : 'Optional: assign a separate 16-hex Android ID for this app (reboot to apply).'
+                }}
               </span>
             </div>
             <M3Switch
               size="md"
               :model-value="appMode === 'device-id' ? true : ssaidEnabled"
               :disabled="appMode === 'device-id'"
-              aria-label="Enable unique Device ID"
+              aria-label="Enable unique Android ID"
               @update:model-value="onToggleSsaid"
             />
           </div>
@@ -396,12 +400,21 @@
               </div>
               <div class="field-group">
                 <label class="t-label-md field-label">Serial Number</label>
-                <input
-                  v-model="form.serial"
-                  type="text"
-                  placeholder="Optional hardware serial"
-                  class="st-input"
-                />
+                <div class="serial-inline">
+                  <input
+                    v-model="form.serial"
+                    type="text"
+                    placeholder="Optional serial"
+                    class="st-input"
+                  />
+                  <button
+                    type="button"
+                    class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
+                    @click="form.serial = generateRandomSerial()"
+                  >
+                    New
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -495,7 +508,7 @@ import {
   type CarrierState,
 } from '../../utils/carrierProps'
 import { evaluateDeviceSafety } from '../../utils/propSafety'
-import { generateRandomSsaid, isValidSsaid } from '../../utils/offlinePresets'
+import { generateRandomSerial, generateRandomSsaid, isValidSsaid } from '../../utils/offlinePresets'
 import { relaunchPackage } from '../../utils/hardwareProps'
 import { showToast } from '../../utils/toast'
 
@@ -1067,6 +1080,22 @@ async function onRelaunch() {
 .copy-sub {
   margin: 0;
   color: var(--md-on-surface-variant);
+}
+
+.serial-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.serial-inline .st-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.serial-gen-btn {
+  padding: 8px 10px;
+  flex-shrink: 0;
 }
 
 .ssaid-row {
