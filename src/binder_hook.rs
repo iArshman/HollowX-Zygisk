@@ -11,7 +11,8 @@ use std::sync::{Mutex, OnceLock};
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteArray, JObject, JString, JValue};
 use jni::sys::{JNIEnv, JNINativeMethod, jboolean, jint, jobject};
-use jni::{Env, EnvUnowned, JNIStr, jni_sig, jni_str};
+use jni::strings::JNIStr;
+use jni::{Env, EnvUnowned, jni_sig, jni_str};
 use log::{debug, info};
 use zygisk_api::api::{V4, ZygiskApi};
 

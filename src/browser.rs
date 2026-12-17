@@ -18,7 +18,7 @@ fn build_http_agent(merged: &MergedAppConfig) -> Option<String> {
     }
     let rel = field_str(&merged.android_version).unwrap_or("14");
     let model = field_str(&merged.model).unwrap_or("Pixel 8 Pro");
-    let build_id = field_str(&merged.id).unwrap_or("AP2A.240905.003");
+    let build_id = field_str(&merged.build_id).unwrap_or("AP2A.240905.003");
     Some(format!(
         "Dalvik/2.1.0 (Linux; U; Android {rel}; {model} Build/{build_id})"
     ))

@@ -203,7 +203,7 @@ impl MyModule {
         {
             let drm_seed = merged
                 .effective_android_id()
-                .or_else(|| field_str(&merged.serialno).map(str::to_string))
+                .or_else(|| field_str(&merged.serial).map(str::to_string))
                 .unwrap_or_else(|| package_name.clone());
             if drm::install_drm_hook(api, env, level.trim(), &drm_seed) {
                 KEEP_RESIDENT.store(true, Ordering::Release);

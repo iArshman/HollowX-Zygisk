@@ -49,7 +49,7 @@ struct NativeConfig {
 
 struct SavedIfaddrs {
     orig_head: usize,
-    orig_links: Vec<(usize, *mut libc::ifaddrs)>,
+    orig_links: Vec<(usize, usize)>,
 }
 
 static NATIVE_CFG: OnceLock<NativeConfig> = OnceLock::new();
@@ -384,7 +384,7 @@ unsafe extern "C" fn hooked_getifaddrs(ifap: *mut *mut libc::ifaddrs) -> c_int {
     let mut cur = orig_head;
     while !cur.is_null() {
         let next = unsafe { (*cur).ifa_next };
-        orig_links.push((cur as usize, next));
+        orig_links.push((cur as usize, next as usize));
         let vpn = unsafe { is_vpn_iface_name((*cur).ifa_name) };
         if vpn {
             has_vpn = true;
@@ -403,14 +403,14 @@ unsafe extern "C" fn hooked_getifaddrs(ifap: *mut *mut libc::ifaddrs) -> c_int {
     if !has_vpn {
         // Restore exact links (none changed structurally, just ensure original order)
         for (node_addr, next_ptr) in orig_links {
-            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr };
+            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs };
         }
         return ret;
     }
 
     if new_head.is_null() {
         for (node_addr, next_ptr) in orig_links {
-            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr };
+            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs };
         }
         unsafe { *ifap = core::ptr::null_mut() };
         let free_ptr = ORIG_FREEIFADDRS.load(Ordering::Acquire);
@@ -448,7 +448,7 @@ unsafe extern "C" fn hooked_freeifaddrs(ifa: *mut libc::ifaddrs) {
         && let Some(saved) = guard.remove(&(ifa as usize))
     {
         for (node_addr, next_ptr) in saved.orig_links {
-            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr };
+            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs };
         }
         target_head = saved.orig_head as *mut libc::ifaddrs;
     }
@@ -465,8 +465,7 @@ unsafe extern "C" fn hooked_freeifaddrs(ifa: *mut libc::ifaddrs) {
 
 fn filter_proc_net_lines(raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len());
-    for line in raw.split_inclusive(|&b| b == b'
-') {
+    for line in raw.split_inclusive(|&b| b == b'\n') {
         if !contains_vpn_iface_token(line) {
             out.extend_from_slice(line);
         }
