@@ -1,8 +1,8 @@
 <template>
   <M3Sheet
     :model-value="modelValue"
-    :title="title || 'Select Phone Identity'"
-    subtitle="Saved personas, 16 flagships, or 54,827 Play-certified models"
+    :title="title || 'Choose a Phone'"
+    subtitle="Your saved profiles, 16 ready-to-use flagships, or 54k+ models"
     full-height
     @update:model-value="$emit('update:modelValue', $event)"
   >
@@ -37,13 +37,13 @@
         <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
           devices
         </span>
-        <p class="t-body-md">No saved personas match your search.</p>
+        <p class="t-body-md">No saved profiles match your search.</p>
         <button
           type="button"
           class="st-pill-btn st-pill-btn--secondary"
           @click="sourceTab = 'curated'"
         >
-          Browse Flagships
+          Browse Popular Phones
         </button>
       </div>
 
@@ -66,7 +66,7 @@
           </div>
         </div>
         <span class="picker-tag t-label-md">
-          {{ tpl.android_version ? `A${tpl.android_version}` : 'Saved' }}
+          {{ tpl.android_version ? `Android ${tpl.android_version}` : 'Saved' }}
         </span>
       </button>
     </div>
@@ -91,7 +91,7 @@
             {{ preset.brand }} • {{ preset.model }} • Android {{ preset.androidVersion }}
           </div>
         </div>
-        <span class="picker-tag picker-tag--success t-label-md">Full FP</span>
+        <span class="picker-tag picker-tag--success t-label-md">Complete</span>
       </button>
     </div>
 
@@ -135,9 +135,8 @@
       <template v-else>
         <div class="catalog-count t-body-sm">
           Showing {{ catalogResults.items.length }} of
-          {{ catalogResults.totalMatches.toLocaleString() }} certified models • Sets Brand, Model
-          &amp; Codename (add a Build Fingerprint in the editor if needed; Flagships include Full
-          FP)
+          {{ catalogResults.totalMatches.toLocaleString() }} certified phones • Sets Brand &amp;
+          Model (Popular flagships include full system specs)
         </div>
         <div class="picker-list">
           <button
@@ -157,10 +156,10 @@
                 {{ entry.marketingName || entry.model }}
               </div>
               <div class="t-mono-sm picker-meta truncate">
-                {{ entry.brand }} • {{ entry.model }} • {{ entry.codename }}
+                {{ entry.brand }} • {{ entry.model }}
               </div>
             </div>
-            <span class="picker-tag t-label-md">Model Only</span>
+            <span class="picker-tag t-label-md">Basic</span>
           </button>
         </div>
       </template>
@@ -218,14 +217,14 @@ const catalogError = ref('')
 
 const sourceTabs = computed<SegmentedOption[]>(() => [
   { value: 'saved', label: `Saved (${configStore.templateCount})` },
-  { value: 'curated', label: 'Flagships' },
-  { value: 'catalog', label: '54k Catalog' },
+  { value: 'curated', label: 'Popular' },
+  { value: 'catalog', label: 'All Models' },
 ])
 
 const searchPlaceholder = computed(() => {
-  if (sourceTab.value === 'saved') return 'Filter saved personas...'
-  if (sourceTab.value === 'curated') return 'Search 16 full-fingerprint flagships...'
-  return 'Search 54,827 models, brands, codenames...'
+  if (sourceTab.value === 'saved') return 'Search saved profiles...'
+  if (sourceTab.value === 'curated') return 'Search popular flagship phones...'
+  return 'Search 54,827 phone models and brands...'
 })
 
 const filteredSaved = computed<[string, Template][]>(() => {

@@ -154,7 +154,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
       throw new Error('Invalid package name')
     }
     if (!isValidSsaid(cleanHex)) {
-      throw new Error('Android ID (SSAID) must be 16 hex characters')
+      throw new Error('Private ID must be 16 characters (0-9, a-f)')
     }
     if (import.meta.env?.DEV) {
       const nextList = targets.value.filter((t) => t.package !== cleanPkg)

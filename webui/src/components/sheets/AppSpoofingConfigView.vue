@@ -35,9 +35,9 @@
 
     <!-- Main Config Content -->
     <main class="cfg-main">
-      <!-- 1. Identity Source: Compact Main Phone vs Custom Phone -->
+      <!-- 1. Identity Source: Main Profile vs Custom Phone -->
       <section class="cfg-section">
-        <span class="t-label-md cfg-kicker">WHICH PHONE IDENTITY</span>
+        <span class="t-label-md cfg-kicker">PHONE IDENTITY</span>
         <div class="src-grid">
           <button
             type="button"
@@ -54,7 +54,7 @@
               {{ identitySource === 'global' ? 'check_circle' : 'public' }}
             </span>
             <div class="src-text">
-              <div class="t-title-sm src-title truncate">Main Phone</div>
+              <div class="t-title-sm src-title truncate">Main Profile</div>
               <div class="t-body-sm src-sub truncate">{{ globalModelSubtitle }}</div>
             </div>
           </button>
@@ -75,34 +75,34 @@
             </span>
             <div class="src-text">
               <div class="t-title-sm src-title truncate">Custom Phone</div>
-              <div class="t-body-sm src-sub truncate">For this app</div>
+              <div class="t-body-sm src-sub truncate">Just for this app</div>
             </div>
           </button>
         </div>
 
-        <!-- Global Bypass Toggle (visible only in Main Phone mode when Global is active) -->
+        <!-- Global Bypass Toggle (visible only in Main Profile mode when Global is active) -->
         <article
           v-if="identitySource === 'global' && configStore.isGlobalEnabled"
           class="cfg-card bypass-card"
         >
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Exclude from Global Spoofing</span>
+              <span class="t-title-sm copy-title">Use Real Phone Instead</span>
               <span class="t-body-sm copy-sub">
-                Let this app read your real hardware instead of the Main Profile.
+                Let this app see your real device instead of your Main Profile.
               </span>
             </div>
             <M3Switch
               v-model="excludeFromGlobal"
               size="md"
-              aria-label="Exclude app from global spoofing"
+              aria-label="Use real phone instead of Main Profile"
             />
           </div>
         </article>
       </section>
 
       <template v-if="identitySource === 'custom'">
-        <!-- 2. Applied Template & Mode (Full vs Device ID) -->
+        <!-- 2. Selected Phone & Mode -->
         <article class="cfg-card">
           <header class="selected-head">
             <div class="selected-left">
@@ -112,7 +112,7 @@
                 </span>
               </div>
               <div class="selected-titles">
-                <span class="t-label-md selected-kicker">SELECTED PHONE</span>
+                <span class="t-label-md selected-kicker">DISGUISED AS</span>
                 <h2 class="t-title-md selected-name truncate">{{ selectedPhoneLabel }}</h2>
               </div>
             </div>
@@ -125,49 +125,37 @@
             </button>
           </header>
 
-          <!-- Full vs Device ID Segmented Pills -->
+          <!-- Full Phone vs Private ID Only -->
           <div class="mode-block">
-            <span class="t-label-md field-label">Mode</span>
+            <span class="t-label-md field-label">Protection Mode</span>
             <M3Segmented
               v-model="appMode"
               :options="[
-                { value: 'full', label: 'Full' },
-                { value: 'device-id', label: 'Device ID' },
+                { value: 'full', label: 'Full Phone' },
+                { value: 'device-id', label: 'Private ID Only' },
               ]"
               variant="primary"
             />
             <p class="t-body-sm mode-hint">
               {{
                 appMode === 'full'
-                  ? 'Full: Spoofs phone model, build props & unique Device ID'
-                  : "Device ID: Spoofs only this app's unique Device ID"
+                  ? 'Disguises phone model, privacy shields, and Private App ID.'
+                  : 'Keeps your real phone, only gives this app a fresh Private ID.'
               }}
             </p>
           </div>
-
-          <div v-if="appMode === 'full'" class="mode-block">
-            <span class="t-label-md field-label">Widevine DRM Level</span>
-            <M3Segmented
-              v-model="drmLevel"
-              :options="[
-                { value: '', label: 'Off' },
-                { value: 'L1', label: 'L1' },
-                { value: 'L3', label: 'L3' },
-              ]"
-            />
-          </div>
         </article>
 
-        <!-- 3. Per-App Android ID (SSAID) -->
+        <!-- 3. Unified Private App ID -->
         <article class="cfg-card">
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="t-title-md copy-title">Per-App Android ID (SSAID)</span>
+              <span class="t-title-md copy-title">Private App ID</span>
               <span class="t-body-sm copy-sub">
                 {{
                   appMode === 'device-id'
-                    ? 'Required in Device ID mode — generates an isolated 16-hex Android ID.'
-                    : 'Optional: assign a separate 16-hex Android ID for this app (reboot to apply).'
+                    ? 'Gives this app its own unique Android ID so it cannot recognize your device (restart once to apply).'
+                    : 'Gives this app its own unique Android ID — applies right away on relaunch.'
                 }}
               </span>
             </div>
@@ -175,7 +163,7 @@
               size="md"
               :model-value="appMode === 'device-id' ? true : ssaidEnabled"
               :disabled="appMode === 'device-id'"
-              aria-label="Enable unique Android ID"
+              aria-label="Enable Private App ID"
               @update:model-value="onToggleSsaid"
             />
           </div>
@@ -185,14 +173,14 @@
               v-model="ssaidHex"
               type="text"
               maxlength="16"
-              placeholder="16-char hex Android ID"
-              aria-label="Random App ID value"
-              class="st-input ssaid-input"
+              placeholder="16-character private ID"
+              aria-label="Private App ID value"
+              class="st-input ssaid-input t-mono-md"
             />
             <button
               type="button"
               class="st-pill-btn st-pill-btn--secondary ssaid-btn"
-              @click="ssaidHex = generateRandomSsaid()"
+              @click="onGeneratePrivateId"
             >
               New ID
             </button>
@@ -201,20 +189,92 @@
             v-if="(ssaidEnabled || appMode === 'device-id') && ssaidHex && !isValidSsaid(ssaidHex)"
             class="t-body-sm err-note"
           >
-            Must be 16 hexadecimal characters (0-9, a-f).
+            Must be 16 letters/numbers (0-9, a-f).
           </p>
         </article>
 
-        <!-- 4. Carrier, SIM & Region Card (Full Mode) -->
+        <!-- 4. Privacy Shields (Plain-English Toggles) -->
         <article v-if="appMode === 'full'" class="cfg-card">
           <header class="card-head">
             <div>
-              <h2 class="t-title-md card-title">Carrier, SIM &amp; Region</h2>
+              <h2 class="t-title-md card-title">Privacy Shields</h2>
+              <p class="t-body-sm card-sub">Simple one-tap protections for this app</p>
+            </div>
+          </header>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Hide VPN</span>
+              <span class="t-body-sm copy-sub">
+                Stops this app from knowing you are connected to a VPN
+              </span>
+            </div>
+            <M3Switch v-model="form.hide_vpn" size="md" aria-label="Hide VPN" />
+          </div>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Hide Developer Mode</span>
+              <span class="t-body-sm copy-sub">
+                Hides USB debugging and developer options from this app
+              </span>
+            </div>
+            <M3Switch v-model="form.hide_adb" size="md" aria-label="Hide Developer Mode" />
+          </div>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Browser &amp; Web Privacy</span>
+              <span class="t-body-sm copy-sub">
+                Protects against browser fingerprinting and hides hardware clues
+              </span>
+            </div>
+            <M3Switch
+              :model-value="form.browser_spoof"
+              size="md"
+              aria-label="Browser and Web Privacy"
+              @update:model-value="onToggleBrowserSpoof"
+            />
+          </div>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Pretend Installed from Play Store</span>
+              <span class="t-body-sm copy-sub">
+                Makes sideloaded apps appear installed from Google Play
+              </span>
+            </div>
+            <M3Switch
+              v-model="spoofInstallerPlay"
+              size="md"
+              aria-label="Pretend installed from Play Store"
+            />
+          </div>
+
+          <div class="mode-block">
+            <span class="t-label-md field-label">Streaming Quality (Widevine)</span>
+            <M3Segmented
+              v-model="drmLevel"
+              :options="[
+                { value: '', label: 'Default' },
+                { value: 'L1', label: 'HD (L1)' },
+                { value: 'L3', label: 'Standard (L3)' },
+              ]"
+            />
+            <p class="t-body-sm mode-hint">Helps fix HD playback issues in streaming apps.</p>
+          </div>
+        </article>
+
+        <!-- 5. Region, Carrier & Location -->
+        <article v-if="appMode === 'full'" class="cfg-card">
+          <header class="card-head">
+            <div>
+              <h2 class="t-title-md card-title">Region, Carrier &amp; Location</h2>
               <p class="t-body-sm copy-sub">
                 {{
                   hasCarrier
-                    ? `${carrier.carrierName || 'Custom'} • ${carrier.country.toUpperCase() || '—'} • ${carrier.timezone || 'Default TZ'}`
-                    : 'Optional: spoof operator, country ISO, timezone & locale'
+                    ? `${carrier.carrierName || 'Custom'} • ${carrier.country.toUpperCase() || '—'} • ${carrier.timezone || 'Default time'}`
+                    : 'Optional: match a mobile carrier, region, or city location'
                 }}
               </p>
             </div>
@@ -241,145 +301,61 @@
             <span v-if="carrier.carrierName" class="carrier-pill t-mono-sm">{{
               carrier.carrierName
             }}</span>
-            <span v-if="carrier.plmn" class="carrier-pill t-mono-sm">PLMN {{ carrier.plmn }}</span>
             <span v-if="carrier.locale" class="carrier-pill t-mono-sm">{{ carrier.locale }}</span>
             <span v-if="carrier.timezone" class="carrier-pill t-mono-sm">{{
               carrier.timezone
             }}</span>
           </div>
-        </article>
 
-        <!-- 4b. Region, Locale & Pure-Zygisk Binder Shields -->
-        <article class="cfg-card">
-          <header class="card-head">
-            <div>
-              <h2 class="t-title-md card-title">Region &amp; Pure-Zygisk Shields</h2>
-              <p class="t-body-sm card-sub">
-                Enforce Java Locale/TimeZone &amp; intercept Binder IPC without LSPosed
-              </p>
-            </div>
-          </header>
-
-          <div class="fields-grid">
-            <div class="field-group">
-              <label for="cfg-locale" class="t-label-md field-label">Locale Tag</label>
-              <input
-                id="cfg-locale"
-                v-model="form.locale"
-                type="text"
-                placeholder="en-US"
-                class="st-input"
-              />
-            </div>
-            <div class="field-group">
-              <label for="cfg-timezone" class="t-label-md field-label">Timezone ID</label>
-              <input
-                id="cfg-timezone"
-                v-model="form.timezone"
-                type="text"
-                placeholder="America/New_York"
-                class="st-input"
-              />
-            </div>
-          </div>
-
-          <div class="toggle-row adv-switch-row">
-            <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Hide VPN Transport</span>
-              <span class="t-body-sm copy-sub"
-                >Strip TRANSPORT_VPN so apps cannot detect active VPN</span
-              >
-            </div>
-            <M3Switch v-model="form.hide_vpn" size="md" />
-          </div>
-
-          <div class="toggle-row adv-switch-row">
-            <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Hide ADB &amp; Dev Mode</span>
-              <span class="t-body-sm copy-sub"
-                >Return 0 for adb_enabled &amp; development_settings_enabled</span
-              >
-            </div>
-            <M3Switch v-model="form.hide_adb" size="md" />
-          </div>
-
-          <div class="toggle-row adv-switch-row">
-            <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Spoof Play Store Installer</span>
-              <span class="t-body-sm copy-sub"
-                >Report com.android.vending via PackageManager Binder</span
-              >
-            </div>
-            <M3Switch v-model="spoofInstallerPlay" size="md" />
-          </div>
-
-          <div class="toggle-row adv-switch-row">
-            <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Full Browser &amp; WebView Shield</span>
-              <span class="t-body-sm copy-sub"
-                >Spoof WebGL/Vulkan GPU, uname(), /proc/cpuinfo, /proc/net &amp; HTTP UA (plus
-                VPN/ADB)</span
-              >
-            </div>
-            <M3Switch
-              :model-value="form.browser_spoof"
-              size="md"
-              @update:model-value="onToggleBrowserSpoof"
-            />
-          </div>
-
-          <div v-if="form.browser_spoof" class="fields-grid">
-            <div class="field-group">
-              <label for="cfg-gpu-vendor" class="t-label-md field-label">GPU Vendor</label>
-              <input
-                id="cfg-gpu-vendor"
-                v-model="form.gpu_vendor"
-                type="text"
-                placeholder="Auto (SoC-matched)"
-                class="st-input"
-              />
-            </div>
-            <div class="field-group">
-              <label for="cfg-gpu-renderer" class="t-label-md field-label">GPU Renderer</label>
-              <input
-                id="cfg-gpu-renderer"
-                v-model="form.gpu_renderer"
-                type="text"
-                placeholder="Auto (e.g. Adreno 830)"
-                class="st-input"
-              />
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label class="t-label-md field-label">Live Android ID (No-Reboot Binder Hook)</label>
-            <div class="serial-inline">
-              <input
-                v-model="form.android_id"
-                type="text"
-                maxlength="32"
-                placeholder="16-hex or ${RANDOM_HEX:16}"
-                class="st-input t-mono-md"
-              />
+          <div class="mode-block">
+            <span class="t-label-md field-label">Quick Location</span>
+            <div class="carrier-pills">
               <button
                 type="button"
-                class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
-                @click="form.android_id = generateRandomSsaid()"
+                class="carrier-pill t-label-md"
+                @click="setCoords(40.7128, -74.006)"
               >
-                New
+                New York
+              </button>
+              <button
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="setCoords(51.5074, -0.1278)"
+              >
+                London
+              </button>
+              <button
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="setCoords(35.6762, 139.6503)"
+              >
+                Tokyo
+              </button>
+              <button
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="setCoords(1.3521, 103.8198)"
+              >
+                Singapore
+              </button>
+              <button
+                v-if="latInput || lonInput"
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="clearCoords"
+              >
+                Clear Location
               </button>
             </div>
+            <p v-if="latInput && lonInput" class="t-body-sm mode-hint">
+              Custom location active ({{ Number(latInput).toFixed(2) }},
+              {{ Number(lonInput).toFixed(2) }})
+            </p>
           </div>
         </article>
 
-        <!-- 5. Device & Build Properties Card (Full Mode) -->
+        <!-- 6. Collapsed Advanced Settings (Power-User Controls) -->
         <article v-if="appMode === 'full'" class="cfg-card">
-          <header class="card-head">
-            <h2 class="t-title-md card-title">Device &amp; Build Properties</h2>
-            <span class="fields-badge t-label-md">{{ filledFieldCount }} fields</span>
-          </header>
-
-          <!-- Inline Prop Safety Warning -->
           <div v-if="safetyReport.findings.length > 0" class="safety-banner">
             <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
               warning
@@ -387,96 +363,113 @@
             <span class="t-body-sm">{{ safetyReport.findings[0].message }}</span>
           </div>
 
-          <div class="fields-grid">
-            <div class="field-group">
-              <label for="cfg-brand" class="t-label-md field-label">Brand</label>
-              <input
-                id="cfg-brand"
-                v-model="form.brand"
-                type="text"
-                placeholder="google"
-                class="st-input"
-              />
+          <button
+            type="button"
+            class="adv-toggle adv-toggle--top"
+            @click="showAdvanced = !showAdvanced"
+          >
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Advanced Settings</span>
+              <span class="t-body-sm copy-sub">
+                Fine-tune phone details, hardware specs, and custom properties
+              </span>
             </div>
-
-            <div class="field-group">
-              <label for="cfg-model" class="t-label-md field-label">Model</label>
-              <input
-                id="cfg-model"
-                v-model="form.model"
-                type="text"
-                placeholder="Pixel 9 Pro XL"
-                class="st-input"
-              />
-            </div>
-
-            <div class="field-group">
-              <label for="cfg-device" class="t-label-md field-label">Device / Codename</label>
-              <input
-                id="cfg-device"
-                v-model="form.device"
-                type="text"
-                placeholder="komodo"
-                class="st-input"
-              />
-            </div>
-
-            <div class="field-group">
-              <label for="cfg-manufacturer" class="t-label-md field-label">Manufacturer</label>
-              <input
-                id="cfg-manufacturer"
-                v-model="form.manufacturer"
-                type="text"
-                placeholder="Google"
-                class="st-input"
-              />
-            </div>
-
-            <div class="field-group">
-              <label for="cfg-board" class="t-label-md field-label">Board / Hardware</label>
-              <input
-                id="cfg-board"
-                v-model="boardHardware"
-                type="text"
-                placeholder="qcom • pineapple"
-                class="st-input"
-              />
-            </div>
-
-            <div class="field-group">
-              <label for="cfg-dpi" class="t-label-md field-label">Density (DPI)</label>
-              <input
-                id="cfg-dpi"
-                v-model="dpiInput"
-                type="number"
-                inputmode="numeric"
-                placeholder="480"
-                class="st-input tabular"
-              />
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label for="cfg-fingerprint" class="t-label-md field-label">Build Fingerprint</label>
-            <textarea
-              id="cfg-fingerprint"
-              v-model="form.fingerprint"
-              rows="2"
-              placeholder="brand/product/device:15/BUILD_ID/INC:user/release-keys"
-              class="st-textarea"
-            />
-          </div>
-
-          <!-- Collapsible Advanced & Stealth Options -->
-          <button type="button" class="adv-toggle" @click="showAdvanced = !showAdvanced">
-            <span class="t-label-md">Advanced Build &amp; Stealth Props</span>
-            <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+            <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
               {{ showAdvanced ? 'expand_less' : 'expand_more' }}
             </span>
           </button>
 
           <div v-if="showAdvanced" class="adv-panel">
             <div class="fields-grid">
+              <div class="field-group">
+                <label for="cfg-brand" class="t-label-md field-label">Brand</label>
+                <input
+                  id="cfg-brand"
+                  v-model="form.brand"
+                  type="text"
+                  placeholder="google"
+                  class="st-input"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="cfg-model" class="t-label-md field-label">Model</label>
+                <input
+                  id="cfg-model"
+                  v-model="form.model"
+                  type="text"
+                  placeholder="Pixel 9 Pro XL"
+                  class="st-input"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="cfg-device" class="t-label-md field-label">Device Codename</label>
+                <input
+                  id="cfg-device"
+                  v-model="form.device"
+                  type="text"
+                  placeholder="komodo"
+                  class="st-input"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="cfg-manufacturer" class="t-label-md field-label">Manufacturer</label>
+                <input
+                  id="cfg-manufacturer"
+                  v-model="form.manufacturer"
+                  type="text"
+                  placeholder="Google"
+                  class="st-input"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="cfg-board" class="t-label-md field-label">Board / Hardware</label>
+                <input
+                  id="cfg-board"
+                  v-model="boardHardware"
+                  type="text"
+                  placeholder="qcom • pineapple"
+                  class="st-input"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="cfg-dpi" class="t-label-md field-label">Screen Density (DPI)</label>
+                <input
+                  id="cfg-dpi"
+                  v-model="dpiInput"
+                  type="number"
+                  inputmode="numeric"
+                  placeholder="480"
+                  class="st-input tabular"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="cfg-locale" class="t-label-md field-label">Language Tag</label>
+                <input
+                  id="cfg-locale"
+                  v-model="form.locale"
+                  type="text"
+                  placeholder="en-US"
+                  class="st-input"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="cfg-timezone" class="t-label-md field-label">Timezone</label>
+                <input
+                  id="cfg-timezone"
+                  v-model="form.timezone"
+                  type="text"
+                  placeholder="America/New_York"
+                  class="st-input"
+                />
+              </div>
+
               <div class="field-group">
                 <label class="t-label-md field-label">Android Version</label>
                 <input
@@ -487,7 +480,7 @@
                 />
               </div>
               <div class="field-group">
-                <label class="t-label-md field-label">SDK Int</label>
+                <label class="t-label-md field-label">SDK Level</label>
                 <input v-model="sdkInput" type="number" placeholder="35" class="st-input tabular" />
               </div>
               <div class="field-group">
@@ -500,11 +493,11 @@
                 />
               </div>
               <div class="field-group">
-                <label class="t-label-md field-label">SoC Model</label>
+                <label class="t-label-md field-label">Processor Model</label>
                 <input v-model="form.soc_model" type="text" placeholder="SM8650" class="st-input" />
               </div>
               <div class="field-group">
-                <label class="t-label-md field-label">SoC Platform</label>
+                <label class="t-label-md field-label">Chipset Platform</label>
                 <input
                   v-model="form.soc_platform"
                   type="text"
@@ -542,29 +535,42 @@
             </div>
 
             <div class="field-group">
-              <label class="t-label-md field-label">Vendor Build Fingerprint</label>
+              <label for="cfg-fingerprint" class="t-label-md field-label">System Fingerprint</label>
+              <textarea
+                id="cfg-fingerprint"
+                v-model="form.fingerprint"
+                rows="2"
+                placeholder="brand/product/device:15/BUILD_ID/INC:user/release-keys"
+                class="st-textarea"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="t-label-md field-label">Vendor Fingerprint</label>
               <textarea
                 v-model="form.vendor_fingerprint"
                 rows="2"
-                placeholder="Optional override for ro.vendor.build.fingerprint"
+                placeholder="Optional vendor fingerprint"
                 class="st-textarea"
               />
             </div>
 
             <div class="toggle-row adv-switch-row">
               <div class="toggle-copy">
-                <span class="t-title-sm copy-title">Force Denylist Unmount</span>
-                <span class="t-body-sm copy-sub">Extra mount-namespace hiding for strict apps</span>
+                <span class="t-title-sm copy-title">Extra Root Isolation</span>
+                <span class="t-body-sm copy-sub">
+                  Stronger hiding for strict banking or security apps
+                </span>
               </div>
               <M3Switch v-model="form.force_denylist_unmount" size="md" />
             </div>
 
             <div class="toggle-row adv-switch-row">
               <div class="toggle-copy">
-                <span class="t-title-sm copy-title">Companion Resetprop</span>
-                <span class="t-body-sm copy-sub"
-                  >Fallback for apps bypassing normal property hooks</span
-                >
+                <span class="t-title-sm copy-title">Compatibility Fallback</span>
+                <span class="t-body-sm copy-sub">
+                  Backup method for apps that ignore standard phone profiles
+                </span>
               </div>
               <M3Switch v-model="form.companion_resetprop" size="md" />
             </div>
@@ -609,12 +615,12 @@
             </div>
 
             <div class="field-group">
-              <label class="t-label-md field-label">Wi-Fi MAC Address</label>
+              <label class="t-label-md field-label">Wi-Fi Address</label>
               <div class="serial-inline">
                 <input
                   v-model="form.wifi_mac"
                   type="text"
-                  placeholder="02:xx:xx:xx:xx:xx or ${RANDOM_MAC}"
+                  placeholder="02:xx:xx:xx:xx:xx"
                   class="st-input t-mono-sm"
                 />
                 <button
@@ -628,12 +634,12 @@
             </div>
 
             <div class="field-group">
-              <label class="t-label-md field-label">Kernel Boot ID</label>
+              <label class="t-label-md field-label">Boot ID</label>
               <div class="serial-inline">
                 <input
                   v-model="form.boot_id"
                   type="text"
-                  placeholder="UUID or ${RANDOM_UUID}"
+                  placeholder="Optional random UUID"
                   class="st-input t-mono-sm"
                 />
                 <button
@@ -646,12 +652,37 @@
               </div>
             </div>
 
+            <div v-if="form.browser_spoof" class="fields-grid">
+              <div class="field-group">
+                <label for="cfg-gpu-vendor" class="t-label-md field-label">Graphics Vendor</label>
+                <input
+                  id="cfg-gpu-vendor"
+                  v-model="form.gpu_vendor"
+                  type="text"
+                  placeholder="Auto (matched to phone)"
+                  class="st-input"
+                />
+              </div>
+              <div class="field-group">
+                <label for="cfg-gpu-renderer" class="t-label-md field-label">
+                  Graphics Renderer
+                </label>
+                <input
+                  id="cfg-gpu-renderer"
+                  v-model="form.gpu_renderer"
+                  type="text"
+                  placeholder="Auto (e.g. Adreno 830)"
+                  class="st-input"
+                />
+              </div>
+            </div>
+
             <div class="field-group">
-              <label class="t-label-md field-label">OpenGL ES Version</label>
+              <label class="t-label-md field-label">OpenGL Version</label>
               <input
                 v-model="form.gl_version"
                 type="text"
-                placeholder="OpenGL ES 3.2 V@0800.0"
+                placeholder="OpenGL ES 3.2"
                 class="st-input t-mono-sm"
               />
             </div>
@@ -679,7 +710,7 @@
 
             <div class="fields-grid">
               <div class="field-group">
-                <label class="t-label-md field-label">GPS Latitude</label>
+                <label class="t-label-md field-label">Location Latitude</label>
                 <input
                   v-model="latInput"
                   type="number"
@@ -689,7 +720,7 @@
                 />
               </div>
               <div class="field-group">
-                <label class="t-label-md field-label">GPS Longitude</label>
+                <label class="t-label-md field-label">Location Longitude</label>
                 <input
                   v-model="lonInput"
                   type="number"
@@ -699,44 +730,6 @@
                 />
               </div>
             </div>
-            <div class="carrier-pills">
-              <button
-                type="button"
-                class="carrier-pill t-label-md"
-                @click="setCoords(40.7128, -74.006)"
-              >
-                New York
-              </button>
-              <button
-                type="button"
-                class="carrier-pill t-label-md"
-                @click="setCoords(51.5074, -0.1278)"
-              >
-                London
-              </button>
-              <button
-                type="button"
-                class="carrier-pill t-label-md"
-                @click="setCoords(35.6762, 139.6503)"
-              >
-                Tokyo
-              </button>
-              <button
-                type="button"
-                class="carrier-pill t-label-md"
-                @click="setCoords(1.3521, 103.8198)"
-              >
-                Singapore
-              </button>
-              <button
-                v-if="latInput || lonInput"
-                type="button"
-                class="carrier-pill t-label-md"
-                @click="clearCoords"
-              >
-                Clear GPS
-              </button>
-            </div>
 
             <button
               v-if="hasAnyRandomTokens"
@@ -744,15 +737,15 @@
               class="st-pill-btn st-pill-btn--secondary"
               @click="freezeAllTokens"
             >
-              Freeze ${RANDOM_*} Tokens Now
+              Lock Random IDs
             </button>
 
             <div class="field-group">
-              <label class="t-label-md field-label">Extra Custom Props (key=value per line)</label>
+              <label class="t-label-md field-label">Custom Properties (key=value per line)</label>
               <textarea
                 v-model="rawCustomProps"
                 rows="3"
-                placeholder="ro.product.marketname=ROG Phone 8 Pro"
+                placeholder="property.name=value"
                 class="st-textarea"
               />
             </div>
@@ -769,7 +762,7 @@
         :disabled="saving"
         @click="onUseGlobal"
       >
-        Use Global
+        Reset to Main
       </button>
       <button
         type="button"
@@ -903,7 +896,7 @@ const carrier = reactive<CarrierState>({
 })
 
 const globalModelSubtitle = computed(() => {
-  if (!configStore.isGlobalEnabled) return 'Original Hardware'
+  if (!configStore.isGlobalEnabled) return 'Real Phone'
   return configStore.getGlobalDeviceSummary() || 'Main Profile'
 })
 
@@ -911,24 +904,10 @@ const selectedPhoneLabel = computed(() => {
   if (selectedTemplateName.value) return selectedTemplateName.value
   if (form.marketname) return form.marketname
   if (form.model) return form.model
-  return 'Custom Device'
+  return 'Custom Phone'
 })
 
 const hasCarrier = computed(() => hasCarrierState(carrier))
-
-const filledFieldCount = computed(() => {
-  const vals = [
-    form.brand,
-    form.model,
-    form.device,
-    form.manufacturer,
-    boardHardware.value,
-    dpiInput.value,
-    form.fingerprint,
-    form.android_version,
-  ]
-  return vals.filter((v) => String(v || '').trim().length > 0).length
-})
 
 const safetyReport = computed(() => {
   const preview: DeviceInfo = buildDeviceInfoPayload()
@@ -1102,10 +1081,12 @@ function hydrateFromStore(pkg: string) {
   const tplName = configStore.getAppTemplate(pkg)
   const direct = configStore.getAppConfig(pkg)
   const ssaidEntry = ssaidStore.targets.find((t) => t.package === pkg)
+  const liveId = direct?.android_id || (tplName ? configStore.getTemplate(tplName)?.android_id : '')
+  const hasLiveHex = Boolean(liveId && isValidSsaid(liveId))
 
   excludeFromGlobal.value = configStore.isPackageExcludedFromGlobal(pkg)
-  ssaidEnabled.value = Boolean(ssaidEntry)
-  ssaidHex.value = ssaidEntry?.ssaid || generateRandomSsaid()
+  ssaidEnabled.value = Boolean(ssaidEntry) || hasLiveHex
+  ssaidHex.value = ssaidEntry?.ssaid || (hasLiveHex ? liveId! : generateRandomSsaid())
 
   if (tplName) {
     identitySource.value = 'custom'
@@ -1115,12 +1096,12 @@ function hydrateFromStore(pkg: string) {
   } else if (direct) {
     identitySource.value = 'custom'
     appMode.value = 'full'
-    selectedTemplateName.value = direct.marketname || direct.model || 'Custom Device'
+    selectedTemplateName.value = direct.marketname || direct.model || 'Custom Phone'
     applyDeviceInfoToForm(direct)
   } else if (ssaidEntry) {
     identitySource.value = 'custom'
     appMode.value = 'device-id'
-    selectedTemplateName.value = 'Device ID Only'
+    selectedTemplateName.value = 'Private ID Only'
     applyDeviceInfoToForm(null)
   } else {
     identitySource.value = 'global'
@@ -1160,13 +1141,23 @@ function freezeAllTokens() {
   if (form.boot_id) form.boot_id = freezeGeneratorTokens(form.boot_id)
   if (form.wifi_mac) form.wifi_mac = freezeGeneratorTokens(form.wifi_mac)
   if (rawCustomProps.value) rawCustomProps.value = freezeGeneratorTokens(rawCustomProps.value)
-  showToast('Random tokens frozen into fixed IDs', 'success')
+  showToast('Random IDs locked into fixed values', 'success')
 }
 
 function onToggleSsaid(next: boolean) {
   ssaidEnabled.value = next
   if (next && !isValidSsaid(ssaidHex.value)) {
     ssaidHex.value = generateRandomSsaid()
+  }
+  if (!next && !hasGeneratorTokens(form.android_id)) {
+    form.android_id = ''
+  }
+}
+
+function onGeneratePrivateId() {
+  ssaidHex.value = generateRandomSsaid()
+  if (!hasGeneratorTokens(form.android_id)) {
+    form.android_id = ssaidHex.value
   }
 }
 
@@ -1175,7 +1166,7 @@ function onToggleBrowserSpoof(next: boolean) {
   if (next && (!form.hide_vpn || !form.hide_adb)) {
     form.hide_vpn = true
     form.hide_adb = true
-    showToast('Browser Shield enabled (VPN & ADB also hidden)', 'success')
+    showToast('Browser Privacy turned on (VPN & Dev Mode also hidden)', 'success')
   }
 }
 
@@ -1309,15 +1300,7 @@ async function onSaveAndApply() {
     identitySource.value === 'custom' && (appMode.value === 'device-id' || ssaidEnabled.value)
 
   if (wantSsaid && !isValidSsaid(ssaidHex.value)) {
-    showToast('Android ID must be 16 hex characters', 'error')
-    return
-  }
-  if (
-    form.android_id.trim() &&
-    !hasGeneratorTokens(form.android_id.trim()) &&
-    !isValidSsaid(form.android_id.trim())
-  ) {
-    showToast('Live Android ID must be 16 hex characters', 'error')
+    showToast('Private App ID must be 16 letters/numbers (0-9, a-f)', 'error')
     return
   }
 
@@ -1331,7 +1314,7 @@ async function onSaveAndApply() {
       }
       showToast(
         excludeFromGlobal.value
-          ? `${props.app.appName} excluded from Global`
+          ? `${props.app.appName} will use your real phone`
           : `${props.app.appName} set to Main Profile`,
         'success'
       )
@@ -1345,9 +1328,18 @@ async function onSaveAndApply() {
     if (appMode.value === 'device-id') {
       await configStore.clearAppConfig(pkg)
       await ssaidStore.setTarget(pkg, ssaidHex.value.trim().toLowerCase())
-      showToast('Device ID saved (reboot to apply SSAID)', 'success')
+      showToast('Private App ID saved — restart phone once to apply', 'success')
       navStore.closeAppConfig()
       return
+    }
+
+    // Sync unified Private App ID into instant live android_id as well so it works on relaunch!
+    if (ssaidEnabled.value) {
+      if (!hasGeneratorTokens(form.android_id)) {
+        form.android_id = ssaidHex.value.trim().toLowerCase()
+      }
+    } else if (!hasGeneratorTokens(form.android_id)) {
+      form.android_id = ''
     }
 
     // Full mode: save direct AppConfig with all edited fields
@@ -1356,7 +1348,7 @@ async function onSaveAndApply() {
       ...buildDeviceInfoPayload(),
     }
     if (!payload.model && !payload.brand && !payload.fingerprint) {
-      showToast('Select a phone or enter at least Model / Brand', 'error')
+      showToast('Choose a phone profile first', 'error')
       return
     }
 
@@ -1369,10 +1361,10 @@ async function onSaveAndApply() {
       await ssaidStore.removeTarget(pkg)
     }
 
-    showToast(`Saved spoofing config for ${props.app.appName}`, 'success')
+    showToast(`Saved settings for ${props.app.appName}`, 'success')
     navStore.closeAppConfig()
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to save config', 'error')
+    showToast(err instanceof Error ? err.message : 'Could not save settings', 'error')
   } finally {
     saving.value = false
   }
@@ -1741,10 +1733,17 @@ async function onRelaunch() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   min-height: 44px;
   padding: 10px 4px 2px;
   border-top: 1px solid var(--md-outline-subtle);
   color: var(--md-primary);
+  text-align: left;
+}
+
+.adv-toggle--top {
+  border-top: none;
+  padding: 2px 0;
 }
 
 .adv-panel {

@@ -122,11 +122,11 @@
         </div>
         <div class="metric-body">
           <div class="t-display-lg metric-num tabular">{{ ssaidStore.targetCount }}</div>
-          <div class="t-title-sm metric-title">Unique IDs</div>
+          <div class="t-title-sm metric-title">Private IDs</div>
           <div class="t-body-sm metric-sub truncate">
             {{
               ssaidStore.targetCount > 0
-                ? `${ssaidStore.appliedCount} applied • ${configStore.templateCount} ${configStore.templateCount === 1 ? 'profile' : 'profiles'}`
+                ? `${ssaidStore.appliedCount} active • ${configStore.templateCount} ${configStore.templateCount === 1 ? 'profile' : 'profiles'}`
                 : `${configStore.templateCount} saved profile${configStore.templateCount === 1 ? '' : 's'}`
             }}
           </div>
@@ -166,7 +166,7 @@
         <div class="t-body-sm health-sub truncate">{{ healthSubtitle }}</div>
       </div>
       <span class="health-cta t-label-md">
-        {{ ssaidStore.safeMode ? 'Resume' : 'Logs' }}
+        {{ ssaidStore.safeMode ? 'Resume' : 'Details' }}
       </span>
     </button>
 
@@ -175,7 +175,7 @@
       <div class="inspector-head">
         <div class="inspector-titles">
           <div class="inspector-title-line">
-            <h3 id="inspector-heading" class="t-title-lg inspector-heading">Device Identity</h3>
+            <h3 id="inspector-heading" class="t-title-lg inspector-heading">What Apps See</h3>
             <span
               class="inspector-pill t-label-md tabular"
               :class="
@@ -186,8 +186,8 @@
             >
               {{
                 identityView === 'spoofed'
-                  ? `${spoofedFieldCount}/${liveRows.length} spoofed`
-                  : 'Hardware'
+                  ? `${spoofedFieldCount}/${liveRows.length} disguised`
+                  : 'Real Phone'
               }}
             </span>
           </div>
@@ -195,11 +195,11 @@
             {{
               identityView === 'spoofed'
                 ? ssaidStore.safeMode
-                  ? 'Paused while Boot-Guard Safe Mode is active'
+                  ? 'Paused while Safe Mode is active'
                   : configStore.isGlobalEnabled
-                    ? 'Tap any value to copy • Active Main Profile overrides'
-                    : 'Main Profile is off — showing hardware values'
-                : 'Pre-spoof hardware snapshot from device'
+                    ? 'Tap any item to copy • Showing your active profile'
+                    : 'Main Profile is off — apps see your real phone'
+                : "Your phone's real hardware details"
             }}
           </p>
         </div>
@@ -213,7 +213,7 @@
             :class="{ 'is-active': identityView === 'spoofed' }"
             @click="identityView = 'spoofed'"
           >
-            Spoofed
+            Active
           </button>
           <button
             type="button"
@@ -223,7 +223,7 @@
             :class="{ 'is-active': identityView === 'original' }"
             @click="identityView = 'original'"
           >
-            Original
+            Real
           </button>
         </div>
       </div>
@@ -252,9 +252,7 @@
             >
               <span class="prop-dot" aria-hidden="true" />
               <span>
-                {{
-                  identityView === 'original' ? 'Hardware' : row.spoofed ? 'Spoofed' : 'Original'
-                }}
+                {{ identityView === 'original' ? 'Real' : row.spoofed ? 'Disguised' : 'Real' }}
               </span>
             </span>
           </div>
@@ -284,9 +282,7 @@
       >
         <span>
           {{
-            showAllProps
-              ? 'Show fewer properties'
-              : `Show all ${activeInspectorRows.length} properties`
+            showAllProps ? 'Show fewer details' : `Show all ${activeInspectorRows.length} details`
           }}
         </span>
         <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
@@ -423,21 +419,21 @@ const heroStatusIcon = computed(() => {
 })
 
 const heroStatusText = computed(() => {
-  if (ssaidStore.safeMode) return 'Safe Mode • Paused'
-  if (configStore.isGlobalEnabled) return 'Global Active'
+  if (ssaidStore.safeMode) return 'Safe Mode'
+  if (configStore.isGlobalEnabled) return 'Active'
   if (customAppsCount.value > 0) return 'Per-App Only'
-  return 'Standby'
+  return 'Off'
 })
 
 const heroKicker = computed(() => {
-  if (ssaidStore.safeMode) return 'BOOT-GUARD RECOVERY'
-  if (configStore.isGlobalEnabled) return 'ACTIVE MAIN PROFILE'
-  return 'MAIN PROFILE PAUSED'
+  if (ssaidStore.safeMode) return 'AUTO-RECOVERY ACTIVE'
+  if (configStore.isGlobalEnabled) return 'ACTIVE PHONE IDENTITY'
+  return 'PHONE IDENTITY PAUSED'
 })
 
 const heroDeviceName = computed(() => {
   if (!configStore.isGlobalEnabled) {
-    return customAppsCount.value > 0 ? 'Per-App Mode' : 'Global Profile Off'
+    return customAppsCount.value > 0 ? 'Per-App Mode' : 'Real Phone'
   }
   return globalSummary.value || 'Not Selected'
 })
@@ -468,8 +464,8 @@ function formatPatchShort(patch?: string): string {
 const heroDeviceSubtitle = computed(() => {
   if (!configStore.isGlobalEnabled) {
     return customAppsCount.value > 0
-      ? `${customAppsCount.value} app${customAppsCount.value === 1 ? '' : 's'} running independent profiles`
-      : 'Switch ON for system-wide spoofing, or customize individual apps'
+      ? `${customAppsCount.value} app${customAppsCount.value === 1 ? '' : 's'} using custom identities`
+      : 'Turn ON to disguise your phone for all apps, or customize individual apps'
   }
   const p = effectiveGlobalProps.value
   const parts = [
@@ -477,7 +473,7 @@ const heroDeviceSubtitle = computed(() => {
     p?.device || p?.model || '',
     formatPatchShort(p?.security_patch) || (p?.brand ? p.brand : ''),
   ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' • ') : 'Tap Switch Profile to choose a device'
+  return parts.length > 0 ? parts.join(' • ') : 'Tap Switch Profile to choose a phone'
 })
 
 const activeShieldTags = computed<string[]>(() => {
@@ -485,15 +481,17 @@ const activeShieldTags = computed<string[]>(() => {
   const p = effectiveGlobalProps.value
   if (!p) return []
   const tags: string[] = []
-  if (p.drm_security_level) tags.push(`Widevine ${String(p.drm_security_level).toUpperCase()}`)
-  if (p.browser_spoof) tags.push('Browser Shield')
+  if (p.drm_security_level) {
+    tags.push(String(p.drm_security_level).toUpperCase() === 'L1' ? 'Streaming HD' : 'Streaming SD')
+  }
+  if (p.browser_spoof) tags.push('Browser Privacy')
   if (p.hide_vpn) tags.push('VPN Hidden')
-  if (p.hide_adb) tags.push('ADB Hidden')
+  if (p.hide_adb) tags.push('Dev Mode Hidden')
   if (p.ram_gb) tags.push(`${p.ram_gb}GB RAM`)
-  if (p.location_lat !== undefined && p.location_lon !== undefined) tags.push('GPS Spoof')
+  if (p.location_lat !== undefined && p.location_lon !== undefined) tags.push('Custom Location')
   if (p.locale) tags.push(p.locale)
   if (customAppsCount.value > 0)
-    tags.push(`${customAppsCount.value} App Override${customAppsCount.value === 1 ? '' : 's'}`)
+    tags.push(`${customAppsCount.value} Custom App${customAppsCount.value === 1 ? '' : 's'}`)
   return tags.slice(0, 5)
 })
 
@@ -520,21 +518,21 @@ const totalAuditIssues = computed(() => {
 const hasHealthWarning = computed(() => ssaidStore.safeMode || totalAuditIssues.value > 0)
 
 const healthTitle = computed(() => {
-  if (ssaidStore.safeMode) return 'Boot-Guard Safe Mode Active'
+  if (ssaidStore.safeMode) return 'Safe Mode Active'
   if (totalAuditIssues.value > 0) {
-    return `${totalAuditIssues.value} Prop Safety Notice${totalAuditIssues.value === 1 ? '' : 's'}`
+    return `${totalAuditIssues.value} Profile Notice${totalAuditIssues.value === 1 ? '' : 's'}`
   }
-  if (ssaidStore.pendingReboot) return 'Reboot Recommended'
-  return 'System Health & Logs'
+  if (ssaidStore.pendingReboot) return 'Restart Recommended'
+  return 'Protection & Activity'
 })
 
 const healthSubtitle = computed(() => {
-  if (ssaidStore.safeMode) return 'Spoofing paused after failed boots • Tap to resume'
-  if (totalAuditIssues.value > 0) return 'Inspect safety warnings & module logs'
-  if (ssaidStore.pendingReboot) return 'Reboot to apply updated Android IDs (SSAID)'
+  if (ssaidStore.safeMode) return 'Protection paused after startup issues • Tap to resume'
+  if (totalAuditIssues.value > 0) return 'Review profile notices and recent activity'
+  if (ssaidStore.pendingReboot) return 'Restart your phone to apply new Private App IDs'
   return ssaidStore.bootGuardEnabled
-    ? 'Boot-Guard armed • No prop warnings'
-    : 'Config loaded • No prop warnings'
+    ? 'Auto-Recovery on • All good'
+    : 'Ready • Everything looks good'
 })
 
 interface LiveRow {
@@ -590,24 +588,24 @@ const liveRows = computed<LiveRow[]>(() => {
       spoofed: patch.spoofed,
     },
     {
-      label: 'Build fingerprint',
+      label: 'System Fingerprint',
       value: fp.val,
       original: hw.fingerprint,
       spoofed: fp.spoofed,
       multiline: true,
     },
     { label: 'Manufacturer', value: mfg.val, original: hw.manufacturer, spoofed: mfg.spoofed },
-    { label: 'Product name', value: nm.val, original: hw.name, spoofed: nm.spoofed },
+    { label: 'Product Name', value: nm.val, original: hw.name, spoofed: nm.spoofed },
     {
-      label: 'Vendor fingerprint',
+      label: 'Vendor Fingerprint',
       value: vfp.val,
       original: hw.vendorFingerprint,
       spoofed: vfp.spoofed,
       multiline: true,
     },
-    { label: 'Serial', value: ser.val, original: hw.serial, spoofed: ser.spoofed },
+    { label: 'Serial Number', value: ser.val, original: hw.serial, spoofed: ser.spoofed },
     {
-      label: 'SoC platform',
+      label: 'Chipset Platform',
       value: socPlat.val,
       original: hw.socPlatform,
       spoofed: socPlat.spoofed,
@@ -616,9 +614,10 @@ const liveRows = computed<LiveRow[]>(() => {
   ]
 
   if (active && g?.drm_security_level) {
+    const level = String(g.drm_security_level).toUpperCase()
     rows.splice(5, 0, {
-      label: 'Widevine DRM',
-      value: String(g.drm_security_level).toUpperCase(),
+      label: 'Streaming Quality',
+      value: level === 'L1' ? 'HD (L1)' : 'Standard (L3)',
       spoofed: true,
     })
   }
@@ -630,21 +629,21 @@ const liveRows = computed<LiveRow[]>(() => {
     ]
       .filter(Boolean)
       .join(' • ')
-    rows.push({ label: 'Hardware VFS', value: hwSummary, spoofed: true })
+    rows.push({ label: 'Hardware Specs', value: hwSummary, spoofed: true })
   }
   if (active && (g?.gpu_renderer || g?.gl_version)) {
     rows.push({
-      label: 'GPU / OpenGL',
+      label: 'Graphics',
       value: [g?.gpu_vendor, g?.gpu_renderer, g?.gl_version].filter(Boolean).join(' • '),
       spoofed: true,
     })
   }
   if (active && g?.wifi_mac) {
-    rows.push({ label: 'Wi-Fi MAC', value: g.wifi_mac, spoofed: true })
+    rows.push({ label: 'Wi-Fi Address', value: g.wifi_mac, spoofed: true })
   }
   if (active && g?.location_lat !== undefined && g?.location_lon !== undefined) {
     rows.push({
-      label: 'GPS Location',
+      label: 'Location',
       value: `${g.location_lat.toFixed(4)}, ${g.location_lon.toFixed(4)}`,
       spoofed: true,
     })
@@ -661,23 +660,23 @@ const originalRows = computed<LiveRow[]>(() => {
     { label: 'Real Brand', value: hw.brand, spoofed: false },
     { label: 'Real Device', value: hw.device, spoofed: false },
     {
-      label: 'Android / SDK',
-      value: `Android ${hw.androidVersion} (SDK ${hw.sdkInt})`,
+      label: 'Android Version',
+      value: `Android ${hw.androidVersion}`,
       spoofed: false,
     },
-    { label: 'Android ID (SSAID)', value: hw.androidId, spoofed: false },
-    { label: 'Original Build Fingerprint', value: hw.fingerprint, spoofed: false, multiline: true },
+    { label: 'Device ID', value: hw.androidId, spoofed: false },
+    { label: 'Real System Fingerprint', value: hw.fingerprint, spoofed: false, multiline: true },
     { label: 'Real Manufacturer', value: hw.manufacturer, spoofed: false },
     {
-      label: 'Original Vendor Fingerprint',
+      label: 'Real Vendor Fingerprint',
       value: hw.vendorFingerprint,
       spoofed: false,
       multiline: true,
     },
     { label: 'Build ID', value: hw.buildId, spoofed: false },
     { label: 'Security Patch', value: hw.securityPatch, spoofed: false },
-    { label: 'Serial', value: hw.serial, spoofed: false },
-    { label: 'SoC Platform', value: hw.socPlatform, spoofed: false },
+    { label: 'Serial Number', value: hw.serial, spoofed: false },
+    { label: 'Chipset Platform', value: hw.socPlatform, spoofed: false },
     { label: 'Hardware', value: hw.hardware, spoofed: false },
   ]
 })
@@ -717,9 +716,9 @@ async function onToggleGlobal(next: boolean) {
       return
     }
     await configStore.setGlobalEnabled(next)
-    showToast(next ? 'Global spoofing enabled' : 'Global spoofing paused (Per-App still active)')
+    showToast(next ? 'Main Profile turned on' : 'Main Profile paused (Per-App settings stay on)')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to update global state', 'error')
+    showToast(err instanceof Error ? err.message : 'Could not update Main Profile', 'error')
   }
 }
 </script>

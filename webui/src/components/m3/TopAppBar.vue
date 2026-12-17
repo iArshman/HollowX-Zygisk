@@ -15,7 +15,7 @@
           <h1 class="t-headline-md st-brand-title">HollowX</h1>
           <span class="st-ver-pill t-mono-sm">{{ configStore.moduleVersion || 'v2.0.3' }}</span>
         </div>
-        <p class="t-body-sm st-brand-sub">Zygisk Identity Engine</p>
+        <p class="t-body-sm st-brand-sub">Device Identity &amp; Privacy</p>
       </div>
     </div>
 
@@ -29,7 +29,7 @@
       type="button"
       class="st-icon-circle reboot-btn"
       :class="{ 'is-pending': ssaidStore.pendingReboot }"
-      :aria-label="ssaidStore.pendingReboot ? 'Reboot device (pending changes)' : 'Reboot device'"
+      :aria-label="ssaidStore.pendingReboot ? 'Restart phone (pending changes)' : 'Restart phone'"
       @click="rebootConfirmOpen = true"
     >
       <span class="material-symbols-outlined" style="font-size: 21px" aria-hidden="true">
@@ -41,12 +41,12 @@
 
   <M3Sheet
     v-model="rebootConfirmOpen"
-    title="Reboot Device"
-    subtitle="Applies Android ID (SSAID) & Stealth changes"
+    title="Restart Phone"
+    subtitle="Apply pending privacy &amp; ID changes"
   >
     <p class="t-body-md reboot-copy">
-      Device properties &amp; carrier spoofing apply immediately on app restart. Reboot is only
-      required after changing per-app Android IDs (SSAID) or Stealth Hardening flags.
+      Most phone profiles and app shields work right away when you reopen the app. A restart is only
+      needed after changing a Permanent App ID or System Stealth settings.
     </p>
     <template #footer>
       <button
@@ -61,7 +61,7 @@
         class="st-pill-btn st-pill-btn--error st-pill-btn--lg"
         @click="confirmReboot"
       >
-        Reboot Now
+        Restart Now
       </button>
     </template>
   </M3Sheet>

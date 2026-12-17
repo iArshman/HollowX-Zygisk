@@ -54,17 +54,17 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
     findings.push({
       id: 'companion-resetprop',
       level: 'caution',
-      field: 'companion_resetprop',
+      field: 'Compatibility Fallback',
       message:
-        'Companion resetprop modifies global system properties while the app is foregrounded. Prefer default per-process COW mode unless required.',
+        'Compatibility Fallback changes system-wide properties while this app is open. Leave it off unless an app requires it.',
     })
     if (info.security_patch) {
       findings.push({
         id: 'global-security-patch',
         level: 'risky',
-        field: 'security_patch',
+        field: 'Security Patch',
         message:
-          'Modifying security_patch with global companion resetprop can break Play Integrity / Keystore attestation.',
+          'Changing Security Patch with Compatibility Fallback can interfere with strict banking or system security checks.',
       })
     }
   }
@@ -79,9 +79,9 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
       findings.push({
         id: 'malformed-fingerprint',
         level: 'caution',
-        field: 'fingerprint',
+        field: 'System Fingerprint',
         message:
-          'Build fingerprint does not match standard Android format (brand/product/device:release/id/incremental:type/tags).',
+          'System Fingerprint format looks incomplete. Pick a phone from Popular Flagships for a verified profile.',
       })
     } else {
       const [, fpBrand, , , , , , fpType, fpTags] = match
@@ -93,16 +93,17 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
         findings.push({
           id: 'fingerprint-brand-mismatch',
           level: 'caution',
-          field: 'brand',
-          message: `Profile brand "${info.brand}" does not match fingerprint brand "${fpBrand}" — strict apps flag cross-brand fingerprints.`,
+          field: 'Brand',
+          message: `Profile brand "${info.brand}" does not match the fingerprint brand "${fpBrand}" — strict apps may spot the mismatch.`,
         })
       }
       if (fpType !== 'user' || fpTags.includes('test-keys') || fpTags.includes('dev-keys')) {
         findings.push({
           id: 'fingerprint-non-release',
           level: 'caution',
-          field: 'fingerprint',
-          message: `Fingerprint uses "${fpType}/${fpTags}" instead of "user/release-keys", which triggers custom-ROM detection.`,
+          field: 'System Fingerprint',
+          message:
+            'Fingerprint is marked as a test/debug build instead of an official release, which can look like a custom ROM.',
         })
       }
     }
@@ -118,8 +119,8 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
       findings.push({
         id: 'sdk-version-mismatch',
         level: 'caution',
-        field: 'sdk_int',
-        message: `Android ${info.android_version} normally pairs with SDK ${expected} (currently ${info.sdk_int}). Mismatches can crash strict apps.`,
+        field: 'Android Version',
+        message: `Android ${info.android_version} normally pairs with SDK ${expected} (currently ${info.sdk_int}). Mismatches can crash some apps.`,
       })
     }
   }
@@ -132,7 +133,7 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
           id: `blocked-${k}`,
           level: 'risky',
           field: k,
-          message: `Custom prop "${k}" is unsafe for global resetprop and is automatically blocked by runtime Prop-Safety.`,
+          message: `Custom property "${k}" is blocked automatically to keep your phone safe.`,
         })
         continue
       }
@@ -141,7 +142,7 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
           id: `risky-${k}`,
           level: 'risky',
           field: k,
-          message: `System/hardware prop "${k}" can cause app crashes or instability.`,
+          message: `System property "${k}" can cause app crashes or instability.`,
         })
       }
     }
@@ -155,8 +156,8 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
     findings.push({
       id: 'invalid-wifi-mac',
       level: 'caution',
-      field: 'wifi_mac',
-      message: 'Wi-Fi MAC must be formatted as AA:BB:CC:DD:EE:FF or ${RANDOM_MAC}.',
+      field: 'Wi-Fi Address',
+      message: 'Wi-Fi Address should be formatted like AA:BB:CC:DD:EE:FF.',
     })
   }
 
@@ -168,8 +169,8 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
     findings.push({
       id: 'invalid-boot-id',
       level: 'caution',
-      field: 'boot_id',
-      message: 'Boot ID should be a valid 36-char UUID or ${RANDOM_UUID}.',
+      field: 'Boot ID',
+      message: 'Boot ID should be a standard 36-character UUID.',
     })
   }
 

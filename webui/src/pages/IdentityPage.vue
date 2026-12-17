@@ -1,5 +1,5 @@
 <template>
-  <TopAppBar title="Profiles" subtitle="Reusable device identities for Global or per-app use" />
+  <TopAppBar title="Profiles" subtitle="Saved phones for your device or apps" />
 
   <main class="st-main">
     <!-- Expressive Primary + Tonal Action Strip -->
@@ -12,7 +12,7 @@
         <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
           add
         </span>
-        <span>Add Device</span>
+        <span>Add Phone</span>
       </button>
       <button
         type="button"
@@ -27,7 +27,7 @@
       <button
         type="button"
         class="st-icon-circle import-btn"
-        aria-label="Import device profile"
+        aria-label="Import phone profile"
         @click="triggerImport"
       >
         <span class="material-symbols-outlined" style="font-size: 21px" aria-hidden="true">
@@ -50,17 +50,17 @@
           devices
         </span>
       </div>
-      <h2 class="t-title-md empty-title">No Device Profiles Yet</h2>
+      <h2 class="t-title-md empty-title">No Phone Profiles Yet</h2>
       <p class="t-body-sm">
-        Add any flagship or Play-certified device to use as your Main Profile or assign to specific
-        apps.
+        Pick any popular flagship or certified phone to use as your Main Profile or assign to
+        specific apps.
       </p>
       <button
         type="button"
         class="st-pill-btn st-pill-btn--tonal"
         @click="openAddPicker('curated')"
       >
-        Browse Flagships
+        Browse Popular Phones
       </button>
     </div>
 
@@ -127,12 +127,12 @@
         <!-- Hardware Spec Chips -->
         <div class="spec-chips">
           <span v-if="tpl.android_version" class="spec-chip t-label-md">
-            Android {{ tpl.android_version }}{{ tpl.sdk_int ? ` • SDK ${tpl.sdk_int}` : '' }}
+            Android {{ tpl.android_version }}
           </span>
           <span v-if="tpl.soc_model" class="spec-chip t-label-md">
             {{ tpl.soc_model }}
           </span>
-          <span v-if="tpl.soc_platform" class="spec-chip t-label-md">
+          <span v-else-if="tpl.soc_platform" class="spec-chip t-label-md">
             {{ tpl.soc_platform }}
           </span>
           <span v-if="tpl.ram_gb || tpl.storage_gb" class="spec-chip t-label-md">
@@ -143,10 +143,10 @@
             }}
           </span>
           <span v-if="tpl.drm_security_level" class="spec-chip spec-chip--drm t-label-md">
-            DRM {{ tpl.drm_security_level }}
+            {{ tpl.drm_security_level === 'L1' ? 'Streaming HD' : 'Streaming SD' }}
           </span>
           <span v-if="personaSsaidCount(tpl) > 0" class="spec-chip spec-chip--drm t-label-md">
-            {{ personaSsaidCount(tpl) }} SSAID
+            {{ personaSsaidCount(tpl) }} Private ID{{ personaSsaidCount(tpl) === 1 ? '' : 's' }}
           </span>
         </div>
 
@@ -190,7 +190,7 @@
     <DevicePickerSheet
       v-model="pickerOpen"
       :initial-tab="pickerInitialTab"
-      title="Add Device Profile"
+      title="Add Phone Profile"
       @select="onDevicePicked"
     />
 
@@ -204,7 +204,7 @@
     <M3Sheet
       v-model="assignSheetOpen"
       :title="`Assign ${assignTargetDisplay}`"
-      subtitle="Select apps to spoof with this device"
+      subtitle="Choose which apps should see this phone"
       full-height
     >
       <div class="st-search-pill">

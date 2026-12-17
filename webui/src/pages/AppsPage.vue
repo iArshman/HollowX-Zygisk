@@ -1,5 +1,5 @@
 <template>
-  <TopAppBar title="Apps" subtitle="Per-app identity & shield overrides" />
+  <TopAppBar title="Apps" subtitle="Custom phone identity &amp; privacy per app" />
 
   <main class="st-main">
     <!-- Expressive Pill Search Bar -->
@@ -7,12 +7,7 @@
       <span class="material-symbols-outlined search-ico" style="font-size: 20px" aria-hidden="true">
         search
       </span>
-      <input
-        v-model="searchQuery"
-        type="search"
-        placeholder="Search apps or package names..."
-        autocomplete="off"
-      />
+      <input v-model="searchQuery" type="search" placeholder="Search apps..." autocomplete="off" />
       <button
         v-if="searchQuery"
         type="button"
@@ -126,8 +121,8 @@
           hourglass_top
         </span>
       </div>
-      <h2 class="t-title-md empty-title">Loading installed apps</h2>
-      <p class="t-body-sm">Scanning packages and resolving active profiles...</p>
+      <h2 class="t-title-md empty-title">Loading your apps</h2>
+      <p class="t-body-sm">Checking installed apps and active profiles...</p>
     </div>
 
     <!-- Empty State -->
@@ -138,13 +133,13 @@
         </span>
       </div>
       <h2 class="t-title-md empty-title">
-        {{ activeFilter === 'active' ? 'No custom app overrides yet' : 'No matching apps' }}
+        {{ activeFilter === 'active' ? 'No custom apps yet' : 'No matching apps' }}
       </h2>
       <p class="t-body-sm">
         {{
           activeFilter === 'active'
-            ? 'Switch to User Apps to give any app its own phone identity or unique Android ID.'
-            : 'Try a different app name, package ID, or filter.'
+            ? 'Browse your apps to give any app its own phone identity, privacy shields, or Private ID.'
+            : 'Try a different app name or filter.'
         }}
       </p>
       <button
@@ -217,7 +212,7 @@
               v-if="hasSsaidOverride(app.packageName)"
               class="mode-pill mode-pill--tertiary t-label-md"
             >
-              Unique ID
+              Private ID
             </span>
             <span
               v-if="appDrmTag(app.packageName)"
@@ -229,7 +224,7 @@
               v-if="hasBrowserShield(app.packageName)"
               class="mode-pill mode-pill--tertiary t-label-md"
             >
-              Browser Shield
+              Browser Privacy
             </span>
             <span
               v-if="appCarrierTag(app.packageName)"
@@ -244,7 +239,7 @@
             <span class="t-body-sm inherit-text truncate">{{
               inheritTextFor(app.packageName)
             }}</span>
-            <span class="t-label-md customize-link">Configure</span>
+            <span class="t-label-md customize-link">Customize</span>
           </div>
         </div>
       </div>
@@ -439,11 +434,15 @@ function hasBrowserShield(pkg: string): boolean {
 
 function appDrmTag(pkg: string): string {
   const direct = configStore.getAppConfig(pkg)
-  if (direct?.drm_security_level) return `DRM ${direct.drm_security_level}`
+  if (direct?.drm_security_level) {
+    return direct.drm_security_level === 'L1' ? 'Streaming HD' : 'Streaming SD'
+  }
   const tplName = configStore.getAppTemplate(pkg)
   if (tplName) {
     const tpl = configStore.getTemplate(tplName)
-    if (tpl?.drm_security_level) return `DRM ${tpl.drm_security_level}`
+    if (tpl?.drm_security_level) {
+      return tpl.drm_security_level === 'L1' ? 'Streaming HD' : 'Streaming SD'
+    }
   }
   return ''
 }
@@ -458,12 +457,12 @@ function appCarrierTag(pkg: string): string {
 
 function inheritTextFor(pkg: string): string {
   if (configStore.isPackageExcludedFromGlobal(pkg)) {
-    return 'Excluded from Global (Real hardware)'
+    return 'Using real phone (Excluded)'
   }
   if (configStore.isGlobalEnabled) {
     return `Using Main Profile (${globalLabel.value})`
   }
-  return 'Using Original Hardware'
+  return 'Using real phone'
 }
 
 function fallbackIconFor(app: InstalledApp): string {

@@ -1,5 +1,5 @@
 <template>
-  <TopAppBar title="Settings" subtitle="Appearance, stealth & recovery" hide-reboot />
+  <TopAppBar title="Settings" subtitle="Theme, stealth protection &amp; backup" hide-reboot />
 
   <main class="st-main">
     <!-- 1. Appearance Section -->
@@ -24,10 +24,10 @@
 
         <div class="m3-group-item set-block-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Color Palette</span>
-            <span class="t-body-sm set-sub">Applies semantic tones across Light &amp; Dark</span>
+            <span class="t-title-sm set-title">Accent Color</span>
+            <span class="t-body-sm set-sub">Choose your favorite highlight color</span>
           </div>
-          <div class="seed-row" role="radiogroup" aria-label="Color palette">
+          <div class="seed-row" role="radiogroup" aria-label="Accent color">
             <button
               v-for="seed in accentSeeds"
               :key="seed.id"
@@ -54,10 +54,10 @@
       </div>
     </section>
 
-    <!-- 2. Stealth & Anti-Detection -->
+    <!-- 2. System Stealth -->
     <section class="m3-section" aria-labelledby="sec-stealth">
       <div class="m3-section-header">
-        <span id="sec-stealth" class="t-label-sm m3-section-kicker">Stealth &amp; Hardening</span>
+        <span id="sec-stealth" class="t-label-sm m3-section-kicker">System Stealth</span>
       </div>
 
       <div class="set-callout t-body-sm">
@@ -65,22 +65,22 @@
           info
         </span>
         <span>
-          Applied via resetprop on boot and live-reverted when toggled OFF. Leave OFF if TrickyStore
-          or Play Integrity Fix already manages them.
+          Extra system-wide hiding applied on startup and automatically restored when turned off.
+          Leave off if another hiding module already handles these.
         </span>
       </div>
 
       <div class="m3-group">
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Verified Boot &amp; Locked State</span>
+            <span class="t-title-sm set-title">Hide Unlocked Bootloader</span>
             <span class="t-body-sm set-sub">
-              Reports green verified boot &amp; locked bootloader (vbmeta/flash) for banking apps.
+              Makes banking and security apps see a locked, verified phone.
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Verified Boot and Locked State"
+            aria-label="Hide Unlocked Bootloader"
             :model-value="Boolean(configStore.config.stealth_boot_state)"
             @update:model-value="onToggleStealth('stealth_boot_state', $event)"
           />
@@ -88,14 +88,14 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">SELinux Enforcing Props</span>
+            <span class="t-title-sm set-title">Normal Security Status</span>
             <span class="t-body-sm set-sub">
-              Masks abnormal bootmode flags &amp; reports enforcing SELinux state.
+              Hides modified system security and startup flags from strict apps.
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="SELinux Enforcing Props"
+            aria-label="Normal Security Status"
             :model-value="Boolean(configStore.config.stealth_selinux)"
             @update:model-value="onToggleStealth('stealth_selinux', $event)"
           />
@@ -103,14 +103,14 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Hide ADB &amp; USB Debug Props</span>
+            <span class="t-title-sm set-title">Hide USB Debugging</span>
             <span class="t-body-sm set-sub">
-              Reports MTP-only state so apps ignore developer options. Turn OFF for PC ADB/scrcpy.
+              Hides PC debugging status from apps. Turn off when connecting to a computer.
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Hide ADB and USB Debug Props"
+            aria-label="Hide USB Debugging"
             :model-value="Boolean(configStore.config.stealth_adb_usb)"
             @update:model-value="onToggleStealth('stealth_adb_usb', $event)"
           />
@@ -118,14 +118,14 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Anti-Emulator &amp; ROM Trace Cleanup</span>
+            <span class="t-title-sm set-title">Hide Custom ROM &amp; Emulator Traces</span>
             <span class="t-body-sm set-sub">
-              Forces ro.debuggable=0, user/release-keys &amp; strips QEMU/Lineage/custom ROM props.
+              Removes custom ROM and emulator clues so your phone looks like stock software.
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Anti-Emulator and Debuggable"
+            aria-label="Hide Custom ROM and Emulator Traces"
             :model-value="Boolean(configStore.config.stealth_anti_emulator)"
             @update:model-value="onToggleStealth('stealth_anti_emulator', $event)"
           />
@@ -142,14 +142,14 @@
       <div class="m3-group">
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Boot-Guard Auto-Recovery</span>
+            <span class="t-title-sm set-title">Auto-Recovery Protection</span>
             <span class="t-body-sm set-sub">
-              Auto-pauses SSAID, Stealth Props &amp; Zygisk after 2 failed boots
+              Automatically pauses HollowX if your phone fails to start twice
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Boot-Guard Auto-Recovery"
+            aria-label="Auto-Recovery Protection"
             :model-value="ssaidStore.bootGuardEnabled"
             @update:model-value="onToggleBootGuard"
           />
@@ -161,8 +161,8 @@
           @click="navStore.requestHealthSheet()"
         >
           <div class="set-copy">
-            <span class="t-title-sm set-title">Prop Safety Auditor &amp; Logs</span>
-            <span class="t-body-sm set-sub">Inspect active hooks, warnings &amp; Zygisk logs</span>
+            <span class="t-title-sm set-title">Protection Status &amp; Activity Logs</span>
+            <span class="t-body-sm set-sub">Check profile notices and recent activity</span>
           </div>
           <span
             class="material-symbols-outlined set-chev"
@@ -175,9 +175,9 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Restore Original Android IDs</span>
+            <span class="t-title-sm set-title">Restore Original App IDs</span>
             <span class="t-body-sm set-sub">
-              Revert all per-app SSAID overrides to hardware defaults
+              Reset all Private App IDs back to your phone defaults
             </span>
           </div>
           <button
@@ -192,8 +192,8 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Reset Config to Default</span>
-            <span class="t-body-sm set-sub">Clear all apps &amp; reset config.toml cleanly</span>
+            <span class="t-title-sm set-title">Reset All Settings</span>
+            <span class="t-body-sm set-sub">Clear saved profiles and app customizations</span>
           </div>
           <button
             type="button"
@@ -206,67 +206,18 @@
       </div>
     </section>
 
-    <!-- 4. Engine & Backup Tools -->
-    <section class="m3-section" aria-labelledby="sec-engine">
+    <!-- 4. Backup & Import -->
+    <section class="m3-section" aria-labelledby="sec-backup">
       <div class="m3-section-header">
-        <span id="sec-engine" class="t-label-sm m3-section-kicker">Engine &amp; Backup</span>
+        <span id="sec-backup" class="t-label-sm m3-section-kicker">Backup &amp; Import</span>
       </div>
 
       <div class="m3-group">
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Default Force Denylist Unmount</span>
+            <span class="t-title-sm set-title">Backup &amp; Restore</span>
             <span class="t-body-sm set-sub">
-              Apply mount-namespace stealth to all configured apps
-            </span>
-          </div>
-          <M3Switch
-            size="md"
-            aria-label="Default Force Denylist Unmount"
-            :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
-            @update:model-value="onToggleDefaultUnmount"
-          />
-        </div>
-
-        <div class="m3-group-item set-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Debug Logging</span>
-            <span class="t-body-sm set-sub"
-              >Write verbose hook trace to /data/adb/hollowx/logs</span
-            >
-          </div>
-          <M3Switch
-            size="md"
-            aria-label="Debug Logging"
-            :model-value="Boolean(configStore.config.debug)"
-            @update:model-value="onToggleDebug"
-          />
-        </div>
-
-        <div class="m3-group-item set-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Convert build.prop / ROM ZIP</span>
-            <span class="t-body-sm set-sub">
-              Extract a complete device profile from firmware files
-            </span>
-          </div>
-          <button type="button" class="st-pill-btn st-pill-btn--tonal" @click="triggerConvertFile">
-            Import
-          </button>
-          <input
-            ref="convertInput"
-            type="file"
-            accept=".prop,.txt,.zip"
-            class="sr-hidden"
-            @change="onConvertFile"
-          />
-        </div>
-
-        <div class="m3-group-item set-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Backup &amp; Restore Config</span>
-            <span class="t-body-sm set-sub">
-              Save or restore profiles, per-app shields, and SSAID targets
+              Save or restore your profiles, app settings, and Private IDs
             </span>
           </div>
           <div class="backup-actions">
@@ -293,6 +244,74 @@
             />
           </div>
         </div>
+
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Import from Firmware File</span>
+            <span class="t-body-sm set-sub">
+              Create a phone profile from a build.prop or ROM ZIP file
+            </span>
+          </div>
+          <button type="button" class="st-pill-btn st-pill-btn--tonal" @click="triggerConvertFile">
+            Import
+          </button>
+          <input
+            ref="convertInput"
+            type="file"
+            accept=".prop,.txt,.zip"
+            class="sr-hidden"
+            @change="onConvertFile"
+          />
+        </div>
+
+        <!-- Collapsible Advanced Options -->
+        <button
+          type="button"
+          class="m3-group-item set-action-row"
+          @click="showAdvanced = !showAdvanced"
+        >
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Advanced Options</span>
+            <span class="t-body-sm set-sub">Extra root isolation and diagnostic logging</span>
+          </div>
+          <span
+            class="material-symbols-outlined set-chev"
+            style="font-size: 20px"
+            aria-hidden="true"
+          >
+            {{ showAdvanced ? 'expand_less' : 'expand_more' }}
+          </span>
+        </button>
+
+        <template v-if="showAdvanced">
+          <div class="m3-group-item set-row">
+            <div class="set-copy">
+              <span class="t-title-sm set-title">Extra Root Isolation by Default</span>
+              <span class="t-body-sm set-sub">
+                Apply stronger hiding automatically for all customized apps
+              </span>
+            </div>
+            <M3Switch
+              size="md"
+              aria-label="Extra Root Isolation by Default"
+              :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
+              @update:model-value="onToggleDefaultUnmount"
+            />
+          </div>
+
+          <div class="m3-group-item set-row">
+            <div class="set-copy">
+              <span class="t-title-sm set-title">Diagnostic Logging</span>
+              <span class="t-body-sm set-sub">Save detailed troubleshooting logs for support</span>
+            </div>
+            <M3Switch
+              size="md"
+              aria-label="Diagnostic Logging"
+              :model-value="Boolean(configStore.config.debug)"
+              @update:model-value="onToggleDebug"
+            />
+          </div>
+        </template>
       </div>
     </section>
 
@@ -311,25 +330,28 @@
         <div class="set-copy">
           <h2 class="t-headline-md set-heading">HollowX</h2>
           <p class="t-body-sm set-sub">
-            {{ configStore.moduleVersion || 'v2.0.3' }} • Per-Process COW Zygisk Engine
+            {{ configStore.moduleVersion || 'v2.0.3' }} • Device Identity &amp; Privacy
           </p>
         </div>
       </div>
       <div class="about-pills">
-        <span class="about-pill t-mono-sm">54,827 Devices</span>
+        <span class="about-pill t-mono-sm">54,827 Phones</span>
         <span class="about-pill t-mono-sm">1,670 Carriers</span>
-        <span class="about-pill t-mono-sm">Widevine DRM</span>
-        <span class="about-pill t-mono-sm">BinderProxy</span>
-        <span class="about-pill t-mono-sm">VFS &amp; PLT Hooks</span>
+        <span class="about-pill t-mono-sm">Browser Privacy</span>
+        <span class="about-pill t-mono-sm">Streaming HD</span>
+        <span class="about-pill t-mono-sm">Auto-Recovery</span>
         <span class="about-pill t-mono-sm">Global + Per-App</span>
       </div>
     </article>
 
-    <M3Sheet v-model="resetConfirmOpen" title="Reset Configuration" subtitle="Clean factory state">
+    <M3Sheet
+      v-model="resetConfirmOpen"
+      title="Reset All Settings"
+      subtitle="Return to clean defaults"
+    >
       <p class="t-body-md reset-copy">
-        This clears all per-app overrides, saved profiles, and resets
-        /data/adb/hollowx/config/config.toml to the clean default Pixel 9 Pro XL preset (Global
-        off).
+        This clears all app customizations and saved profiles, returning HollowX to its clean
+        default state (Main Profile off).
       </p>
       <template #footer>
         <button
@@ -379,6 +401,7 @@ const navStore = useNavigationStore()
 const restoringSsaid = ref(false)
 const resetConfirmOpen = ref(false)
 const resettingConfig = ref(false)
+const showAdvanced = ref(false)
 const convertInput = ref<{ click: () => void; value: string } | null>(null)
 const backupInput = ref<{ click: () => void; value: string } | null>(null)
 
@@ -400,18 +423,18 @@ async function onToggleStealth(
 ) {
   try {
     await configStore.setStealthFlag(flag, next)
-    showToast(next ? 'Stealth hardening applied' : 'Stealth disabled — original props restored')
+    showToast(next ? 'Stealth protection turned on' : 'Turned off — original state restored')
   } catch {
-    showToast('Failed to update stealth setting', 'error')
+    showToast('Could not update stealth setting', 'error')
   }
 }
 
 async function onToggleBootGuard(next: boolean) {
   try {
     await ssaidStore.setBootGuard(next)
-    showToast(next ? 'Boot-Guard enabled' : 'Boot-Guard disabled')
+    showToast(next ? 'Auto-Recovery enabled' : 'Auto-Recovery disabled')
   } catch {
-    showToast('Failed to update Boot-Guard', 'error')
+    showToast('Could not update Auto-Recovery', 'error')
   }
 }
 
@@ -419,9 +442,9 @@ async function onRestoreSsaid() {
   restoringSsaid.value = true
   try {
     await ssaidStore.restoreAll()
-    showToast('All original Android IDs restored (reboot to apply)', 'success')
+    showToast('Original App IDs restored — restart phone to apply', 'success')
   } catch {
-    showToast('Failed to restore Android IDs', 'error')
+    showToast('Could not restore App IDs', 'error')
   } finally {
     restoringSsaid.value = false
   }
@@ -432,9 +455,9 @@ async function confirmResetConfig() {
   try {
     await configStore.resetToDefaultConfig()
     resetConfirmOpen.value = false
-    showToast('Configuration reset to clean defaults', 'success')
+    showToast('All settings reset to clean defaults', 'success')
   } catch {
-    showToast('Failed to reset config', 'error')
+    showToast('Could not reset settings', 'error')
   } finally {
     resettingConfig.value = false
   }
@@ -443,18 +466,18 @@ async function confirmResetConfig() {
 async function onToggleDefaultUnmount(next: boolean) {
   try {
     await configStore.setDefaultForceDenylistUnmount(next)
-    showToast(next ? 'Default denylist unmount enabled' : 'Default denylist unmount disabled')
+    showToast(next ? 'Extra root isolation enabled' : 'Extra root isolation disabled')
   } catch {
-    showToast('Failed to update setting', 'error')
+    showToast('Could not update setting', 'error')
   }
 }
 
 async function onToggleDebug(next: boolean) {
   try {
     await configStore.setDebug(next)
-    showToast(next ? 'Debug logging enabled' : 'Debug logging disabled')
+    showToast(next ? 'Diagnostic logging enabled' : 'Diagnostic logging disabled')
   } catch {
-    showToast('Failed to update debug logging', 'error')
+    showToast('Could not update diagnostic logging', 'error')
   }
 }
 

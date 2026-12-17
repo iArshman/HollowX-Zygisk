@@ -1,13 +1,13 @@
 <template>
   <M3Sheet
     :model-value="modelValue"
-    title="Carrier, SIM & Region"
-    subtitle="1,670 global telecom operators with timezone & locale"
+    title="Carrier &amp; Region"
+    subtitle="Match mobile network, country, language &amp; timezone"
     full-height
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <section class="cp-section">
-      <div class="t-label-md cp-label">QUICK REGIONS</div>
+      <div class="t-label-md cp-label">POPULAR REGIONS</div>
       <div class="cp-region-grid">
         <button
           v-for="reg in REGION_QUICK_PRESETS"
@@ -18,20 +18,20 @@
         >
           <span class="t-title-sm cp-region-title truncate">{{ reg.label }}</span>
           <span class="t-mono-sm cp-region-sub truncate"
-            >{{ reg.carrierName }} • {{ reg.plmn }}</span
+            >{{ reg.carrierName }} • {{ reg.country.toUpperCase() }}</span
           >
         </button>
       </div>
     </section>
 
     <section class="cp-section">
-      <div class="t-label-md cp-label">ALL GLOBAL CARRIERS (1,670)</div>
+      <div class="t-label-md cp-label">ALL CARRIERS (1,670)</div>
       <div class="st-search-pill">
         <span class="material-symbols-outlined search-ico" style="font-size: 20px">search</span>
         <input
           v-model="searchQuery"
           type="search"
-          placeholder="Search Verizon, Jio, Jazz, NTT, MCC/MNC..."
+          placeholder="Search Verizon, Jio, Jazz, Vodafone, country..."
           autocomplete="off"
         />
       </div>
@@ -49,7 +49,7 @@
           <div class="cp-op-info">
             <div class="t-title-sm cp-op-name truncate">{{ op.name }}</div>
             <div class="t-mono-sm cp-op-meta truncate">
-              {{ op.country.toUpperCase() }} • PLMN {{ op.plmn }} •
+              {{ op.country.toUpperCase() }} •
               {{ COUNTRY_LOCALE_TZ[op.country.toLowerCase()]?.locale || 'en-US' }}
             </div>
           </div>
