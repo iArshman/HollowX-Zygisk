@@ -33,6 +33,10 @@ export interface DeviceInfo {
   hide_vpn?: boolean
   hide_adb?: boolean
   spoof_installer?: string
+  browser_spoof?: boolean
+  gpu_vendor?: string
+  gpu_renderer?: string
+  android_id?: string
   custom_props?: CustomProps
   force_denylist_unmount?: boolean
   companion_resetprop?: boolean

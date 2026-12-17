@@ -1,3 +1,4 @@
+#![cfg_attr(not(target_arch = "aarch64"), allow(dead_code, unused_imports))]
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2025-2026 Seyud
 // Device Faker: https://github.com/Seyud/device_faker
@@ -6,6 +7,7 @@
 //!
 //! 任一环节失败都返回 `Err`，由调用方降级回原地 COW（并打 WARN 说明原因）。
 
+#[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
 use std::collections::HashSet;
 
 use anyhow::{Context, bail};
@@ -176,6 +178,12 @@ impl PropBackend {
     }
 
     /// 运行期解析 bionic 属性后端。失败时返回 `Err`，调用方应降级。
+    #[cfg(not(target_arch = "aarch64"))]
+    pub fn resolve() -> anyhow::Result<Self> {
+        bail!("prop backend relocation is only supported on aarch64")
+    }
+
+    #[cfg(target_arch = "aarch64")]
     pub fn resolve() -> anyhow::Result<Self> {
         // maps 文本留在栈上，`maps` 里的所有字段都借用它。
         let maps_text = std::fs::read_to_string(procmaps::SELF_MAPS).unwrap_or_default();

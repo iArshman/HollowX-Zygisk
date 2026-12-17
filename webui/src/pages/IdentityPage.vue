@@ -305,9 +305,11 @@ const filteredAssignApps = computed(() => {
 function isActiveGlobalPersona(name: string): boolean {
   if (!configStore.isGlobalEnabled) return false
   const g = configStore.globalConfig
-  if (g?.template && g.template === name) return true
+  if (g?.template) return g.template === name
   const tpl = configStore.getTemplate(name)
-  return Boolean(tpl?.model && g?.model === tpl.model && !g?.template)
+  return Boolean(
+    tpl?.model && g?.model === tpl.model && tpl?.fingerprint && g?.fingerprint === tpl.fingerprint
+  )
 }
 
 function templateAppCount(tpl: Template): number {

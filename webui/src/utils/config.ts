@@ -81,6 +81,9 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
     'locale',
     'timezone',
     'spoof_installer',
+    'gpu_vendor',
+    'gpu_renderer',
+    'android_id',
   ] as const
 
   for (const key of strKeys) {
@@ -115,6 +118,10 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
   const hideAdb = asOptionalBoolean(source.hide_adb)
   if (hideAdb !== undefined) {
     normalized.hide_adb = hideAdb
+  }
+  const browserSpoof = asOptionalBoolean(source.browser_spoof)
+  if (browserSpoof !== undefined) {
+    normalized.browser_spoof = browserSpoof
   }
 
   return normalized

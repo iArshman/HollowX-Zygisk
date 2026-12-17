@@ -128,6 +128,16 @@
         <label class="t-label-md gp-label">Build Fingerprint</label>
         <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
       </div>
+      <div class="gp-grid">
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Density (DPI)</label>
+          <input v-model="dpiInput" type="number" class="st-input tabular" placeholder="480" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">First API Level</label>
+          <input v-model="firstApiInput" type="number" class="st-input tabular" placeholder="34" />
+        </div>
+      </div>
       <div class="gp-field">
         <label class="t-label-md gp-label">Vendor Fingerprint</label>
         <textarea
@@ -183,6 +193,57 @@
           <p class="t-body-sm gp-sub">Report com.android.vending to apps</p>
         </div>
         <M3Switch v-model="spoofInstallerPlay" size="md" />
+      </div>
+      <div class="gp-row">
+        <div class="gp-copy">
+          <h4 class="t-title-sm gp-title">Full Browser &amp; WebView Shield</h4>
+          <p class="t-body-sm gp-sub">Spoof WebGL/Vulkan GPU, uname(), /proc &amp; HTTP UA</p>
+        </div>
+        <M3Switch v-model="form.browser_spoof" size="md" />
+      </div>
+      <div v-if="form.browser_spoof" class="gp-grid">
+        <div class="gp-field">
+          <label class="t-label-md gp-label">GPU Vendor</label>
+          <input
+            v-model="form.gpu_vendor"
+            type="text"
+            class="st-input"
+            placeholder="Auto (SoC-matched)"
+          />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">GPU Renderer</label>
+          <input
+            v-model="form.gpu_renderer"
+            type="text"
+            class="st-input"
+            placeholder="Auto (Adreno / Mali)"
+          />
+        </div>
+      </div>
+      <div class="gp-field">
+        <label class="t-label-md gp-label">Live Android ID (No-Reboot)</label>
+        <input
+          v-model="form.android_id"
+          type="text"
+          maxlength="16"
+          class="st-input t-mono-md"
+          placeholder="Optional 16-hex instant SSAID"
+        />
+      </div>
+      <div class="gp-row">
+        <div class="gp-copy">
+          <h4 class="t-title-sm gp-title">Force Denylist Unmount</h4>
+          <p class="t-body-sm gp-sub">Extra mount-namespace hiding globally</p>
+        </div>
+        <M3Switch v-model="form.force_denylist_unmount" size="md" />
+      </div>
+      <div class="gp-row">
+        <div class="gp-copy">
+          <h4 class="t-title-sm gp-title">Companion Resetprop Fallback</h4>
+          <p class="t-body-sm gp-sub">Global fallback for strict property checks</p>
+        </div>
+        <M3Switch v-model="form.companion_resetprop" size="md" />
       </div>
     </article>
 
@@ -283,6 +344,8 @@ const saving = ref(false)
 const devicePickerOpen = ref(false)
 const carrierPickerOpen = ref(false)
 const drmLevel = ref('')
+const dpiInput = ref('')
+const firstApiInput = ref('')
 
 const form = reactive({
   brand: '',
@@ -305,6 +368,12 @@ const form = reactive({
   timezone: '',
   hide_vpn: false,
   hide_adb: false,
+  browser_spoof: false,
+  gpu_vendor: '',
+  gpu_renderer: '',
+  android_id: '',
+  force_denylist_unmount: false,
+  companion_resetprop: false,
 })
 const spoofInstallerPlay = ref(false)
 
@@ -357,8 +426,16 @@ function hydrate() {
   carrier.locale = c.locale
   form.locale = merged.locale || c.locale || ''
   form.timezone = merged.timezone || c.timezone || ''
+  dpiInput.value = merged.dpi ? String(merged.dpi) : ''
+  firstApiInput.value = merged.first_api_level ? String(merged.first_api_level) : ''
   form.hide_vpn = Boolean(merged.hide_vpn)
   form.hide_adb = Boolean(merged.hide_adb)
+  form.browser_spoof = Boolean(merged.browser_spoof)
+  form.gpu_vendor = merged.gpu_vendor || ''
+  form.gpu_renderer = merged.gpu_renderer || ''
+  form.android_id = merged.android_id || ''
+  form.force_denylist_unmount = Boolean(merged.force_denylist_unmount)
+  form.companion_resetprop = Boolean(merged.companion_resetprop)
   spoofInstallerPlay.value = merged.spoof_installer === 'com.android.vending'
   rawProps.value = extractNonCarrierPropsText(merged.custom_props)
 }
@@ -395,6 +472,12 @@ async function onPickDevice(result: DevicePickResult) {
   form.display_id = t.display_id || ''
   form.incremental = t.incremental || ''
   form.marketname = t.marketname || ''
+  if (t.dpi) dpiInput.value = String(t.dpi)
+  if (t.first_api_level) firstApiInput.value = String(t.first_api_level)
+  if (t.browser_spoof !== undefined) form.browser_spoof = Boolean(t.browser_spoof)
+  if (t.gpu_vendor) form.gpu_vendor = t.gpu_vendor
+  if (t.gpu_renderer) form.gpu_renderer = t.gpu_renderer
+  if (t.android_id) form.android_id = t.android_id
   enabled.value = true
   showToast(`Selected ${result.name}`)
 }
@@ -456,8 +539,20 @@ async function onSave() {
       ...(form.marketname.trim() ? { marketname: form.marketname.trim() } : {}),
       ...(form.locale.trim() ? { locale: form.locale.trim() } : {}),
       ...(form.timezone.trim() ? { timezone: form.timezone.trim() } : {}),
+      ...(Number(dpiInput.value) >= 120 && Number(dpiInput.value) <= 640
+        ? { dpi: Math.round(Number(dpiInput.value)) }
+        : {}),
+      ...(Number(firstApiInput.value) > 0
+        ? { first_api_level: Math.round(Number(firstApiInput.value)) }
+        : {}),
       ...(form.hide_vpn ? { hide_vpn: true } : {}),
       ...(form.hide_adb ? { hide_adb: true } : {}),
+      ...(form.browser_spoof ? { browser_spoof: true } : {}),
+      ...(form.gpu_vendor.trim() ? { gpu_vendor: form.gpu_vendor.trim() } : {}),
+      ...(form.gpu_renderer.trim() ? { gpu_renderer: form.gpu_renderer.trim() } : {}),
+      ...(form.android_id.trim() ? { android_id: form.android_id.trim().toLowerCase() } : {}),
+      ...(form.force_denylist_unmount ? { force_denylist_unmount: true } : {}),
+      ...(form.companion_resetprop ? { companion_resetprop: true } : {}),
       ...(spoofInstallerPlay.value ? { spoof_installer: 'com.android.vending' } : {}),
       ...(customProps ? { custom_props: customProps } : {}),
     }

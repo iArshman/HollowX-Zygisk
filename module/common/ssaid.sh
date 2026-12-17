@@ -65,6 +65,19 @@ ssaid_path() {
     printf '/data/system/users/%s/settings_ssaid.xml' "$U"
 }
 
+list_user_ids() {
+    local D U FOUND=0
+    for D in /data/system/users/[0-9]*; do
+        [ -d "$D" ] || continue
+        U="${D##*/}"
+        valid_user "$U" || continue
+        [ -f "$(ssaid_path "$U")" ] || continue
+        printf '%s\n' "$U"
+        FOUND=1
+    done
+    [ "$FOUND" -eq 1 ] || echo "0"
+}
+
 is_abx_file() {
     local F="$1" MAGIC
     [ -f "$F" ] || return 1
@@ -105,16 +118,16 @@ backup_once() {
 
 xml_value_for_pkg() {
     local XML="$1" PKG="$2" LINE
-    LINE=$(grep -m1 "package=\"${PKG}\"" "$XML" 2>/dev/null) || return 1
+    LINE=$(grep -m1 -F "package=\"${PKG}\"" "$XML" 2>/dev/null) || return 1
     [ -n "$LINE" ] || return 1
-    printf '%s' "$LINE" | sed -n 's/.* value="\([^"]*\)".*/\1/p'
+    printf '%s' "$LINE" | sed -n 's/.*[[:space:]]value="\([^"]*\)".*/\1/p'
 }
 
 xml_set_pkg_value() {
     local XML="$1" PKG="$2" VAL="$3" ESC TMP
     TMP="${XML}.s.$$"
     ESC=$(printf '%s' "$PKG" | sed 's/\./\\./g')
-    if sed "/package=\"${ESC}\"/ s/ value=\"[^\"]*\"/ value=\"${VAL}\"/" "$XML" > "$TMP" 2>/dev/null; then
+    if sed "/package=\"${ESC}\"/ s/\([[:space:]]\)value=\"[^\"]*\"/\1value=\"${VAL}\"/" "$XML" > "$TMP" 2>/dev/null && [ -s "$TMP" ]; then
         mv -f "$TMP" "$XML" 2>/dev/null
         return 0
     fi
@@ -203,18 +216,32 @@ restore_packages() {
 
 revert_applied() {
     [ -f "$APPLIED_STATE" ] || return 0
-    local AUSER="0" PKGS="" LINE PKG
+    local CUR_USER="0" PKGS="" LINE PKG U
     while IFS= read -r LINE || [ -n "$LINE" ]; do
         case "$LINE" in
-            USER=*) AUSER="${LINE#USER=}" ;;
+            USER=*)
+                if [ -n "$PKGS" ]; then
+                    restore_packages "$CUR_USER" $PKGS || return 1
+                    PKGS=""
+                fi
+                CUR_USER="${LINE#USER=}"
+                ;;
             PKG=*)
                 PKG="${LINE#PKG=}"
                 valid_pkg "$PKG" && PKGS="${PKGS} ${PKG}"
                 ;;
+            ENTRY=*)
+                U="${LINE#ENTRY=}"
+                PKG="${U#*:}"
+                U="${U%%:*}"
+                if valid_user "$U" && valid_pkg "$PKG"; then
+                    restore_packages "$U" "$PKG" || return 1
+                fi
+                ;;
         esac
     done < "$APPLIED_STATE"
     if [ -n "$PKGS" ]; then
-        restore_packages "$AUSER" $PKGS || return 1
+        restore_packages "$CUR_USER" $PKGS || return 1
     fi
     rm -f "$APPLIED_STATE" 2>/dev/null
     return 0
@@ -257,7 +284,7 @@ apply_targets() {
 
     if [ "$AI_APPLIED_COUNT" -eq 0 ]; then
         rm -f "$PLAIN"
-        ssaid_log "No matching packages found in settings_ssaid.xml (skipped: ${AI_SKIPPED_PKGS:-none})"
+        ssaid_log "No matching packages found in settings_ssaid.xml for user ${AUSER} (skipped: ${AI_SKIPPED_PKGS:-none})"
         return 0
     fi
 
@@ -283,9 +310,9 @@ apply_targets() {
         for PKG in $APPLIED_LIST; do
             echo "PKG=${PKG}"
         done
-    } > "$APPLIED_STATE" 2>/dev/null
+    } >> "$APPLIED_STATE" 2>/dev/null
     chmod 600 "$APPLIED_STATE" 2>/dev/null
-    ssaid_log "Applied custom SSAID to ${AI_APPLIED_COUNT} package(s)${AI_SKIPPED_PKGS:+; pending first launch: ${AI_SKIPPED_PKGS}}"
+    ssaid_log "Applied custom SSAID to ${AI_APPLIED_COUNT} package(s) for user ${AUSER}${AI_SKIPPED_PKGS:+; pending first launch: ${AI_SKIPPED_PKGS}}"
     return 0
 }
 
@@ -399,7 +426,10 @@ case "$1" in
             exit 0
         fi
         if ssaid_is_enabled; then
-            apply_targets 0
+            : > "$APPLIED_STATE" 2>/dev/null
+            for U in $(list_user_ids); do
+                apply_targets "$U"
+            done
         fi
         ;;
     *)

@@ -1,15 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (c) 2026 Muhammad Arshman <itxarshman@gmail.com>
-// HollowX: https://github.com/iArshman/HollowX-Zygisk
-
-//! Pure-Zygisk `android/os/BinderProxy.transactNative` interceptor.
-//!
-//! Uses Zygisk's built-in `hook_jni_native_methods` (zero Xposed / ART hooks) to intercept
-//! Binder IPC replies for:
-//! - Carrier / SIM identity (`ITelephony` string getters)
-//! - VPN transport hiding (`IConnectivityManager.getNetworkCapabilities`)
-//! - Play Store installer spoofing (`IPackageManager.getInstallerPackageName`)
-//! - ADB / Developer Options hiding (`IContentProvider.call` -> `Settings.Global`)
+// HollowX Clean-Room Pure-Zygisk BinderProxy Interceptor
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -21,14 +11,14 @@ use std::sync::{Mutex, OnceLock};
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteArray, JObject, JString, JValue};
 use jni::sys::{JNIEnv, JNINativeMethod, jboolean, jint, jobject};
-use jni::{Env, EnvUnowned, jni_sig, jni_str};
+use jni::{Env, EnvUnowned, JNIStr, jni_sig, jni_str};
 use log::{debug, info};
 use zygisk_api::api::{V4, ZygiskApi};
 
 use crate::config::MergedAppConfig;
 
 const TRANSACTION_INTERFACE: i32 = 1_598_968_902; // IBinder.INTERFACE_TRANSACTION
-const TRANSACTION_PING: i32 = 1_598_311_760; // IBinder.PING_TRANSACTION
+const TRANSACTION_PING: i32 = 1_599_098_439; // IBinder.PING_TRANSACTION
 const TRANSACTION_DUMP: i32 = 1_598_246_212; // IBinder.DUMP_TRANSACTION
 const FLAG_ONEWAY: i32 = 1;
 const DEFAULT_CALL_TRANSACTION: i32 = 21; // IContentProvider.CALL_TRANSACTION fallback
@@ -36,11 +26,17 @@ const DEFAULT_CALL_TRANSACTION: i32 = 21; // IContentProvider.CALL_TRANSACTION f
 const TRANSPORT_WIFI: i64 = 1;
 const TRANSPORT_VPN: i32 = 4;
 const NET_CAPABILITY_NOT_VPN: i32 = 15;
+const TYPE_WIFI: i32 = 1;
+const TYPE_VPN: i32 = 17;
+const SIM_STATE_READY: i32 = 5;
 
 #[derive(Clone, Debug)]
 struct BinderConfig {
     hide_vpn: bool,
     hide_adb: bool,
+    browser_spoof: bool,
+    android_id: Option<String>,
+    device_name: Option<String>,
     spoof_installer: Option<String>,
     carrier_alpha: Option<String>,
     carrier_plmn: Option<String>,
@@ -53,7 +49,16 @@ enum ServiceKind {
     Connectivity,
     PackageManager,
     Telephony,
+    Sub,
     Other,
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+enum ContentCallKind {
+    None,
+    ZeroSetting,
+    AndroidId,
+    DeviceName,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -61,13 +66,20 @@ enum MethodAction {
     None,
     ContentCall,
     GetNetworkCapabilities,
+    GetAllNetworkCapabilities,
+    GetActiveNetworkInfo,
+    GetAllNetworkInfo,
     GetInstallerPackageName,
+    GetInstallSourceInfo,
     GetSimCountryIso,
     GetNetworkCountryIso,
     GetSimOperatorNumeric,
     GetNetworkOperator,
     GetSimOperatorName,
     GetNetworkOperatorName,
+    GetSimState,
+    GetActiveSubscriptionInfo,
+    GetActiveSubscriptionInfoList,
 }
 
 static BINDER_CFG: OnceLock<BinderConfig> = OnceLock::new();
@@ -149,7 +161,7 @@ unsafe extern "C" fn hooked_transact_native(
     };
 
     let mut action = MethodAction::None;
-    let mut is_target_adb_call = false;
+    let mut content_call_kind = ContentCallKind::None;
 
     let mut unowned = unsafe { EnvUnowned::from_raw(raw_env) };
     unowned
@@ -165,8 +177,8 @@ unsafe extern "C" fn hooked_transact_native(
             }
             if act == MethodAction::ContentCall {
                 let data_obj = ManuallyDrop::new(unsafe { JObject::from_raw(jenv, data) });
-                is_target_adb_call = is_adb_settings_call(jenv, &data_obj);
-                if !is_target_adb_call {
+                content_call_kind = classify_settings_call(jenv, &data_obj, cfg);
+                if content_call_kind == ContentCallKind::None {
                     return Ok(());
                 }
             }
@@ -185,15 +197,42 @@ unsafe extern "C" fn hooked_transact_native(
         .with_env(|jenv| -> Result<(), jni::errors::Error> {
             let reply_obj = ManuallyDrop::new(unsafe { JObject::from_raw(jenv, reply) });
             match action {
-                MethodAction::ContentCall if is_target_adb_call => {
-                    patch_adb_settings_reply(jenv, &reply_obj);
-                }
+                MethodAction::ContentCall => match content_call_kind {
+                    ContentCallKind::ZeroSetting => {
+                        patch_settings_bundle_reply(jenv, &reply_obj, "0");
+                    }
+                    ContentCallKind::AndroidId => {
+                        if let Some(ref aid) = cfg.android_id {
+                            patch_settings_bundle_reply(jenv, &reply_obj, aid);
+                        }
+                    }
+                    ContentCallKind::DeviceName => {
+                        if let Some(ref name) = cfg.device_name {
+                            patch_settings_bundle_reply(jenv, &reply_obj, name);
+                        }
+                    }
+                    ContentCallKind::None => {}
+                },
                 MethodAction::GetNetworkCapabilities => {
                     patch_network_capabilities_reply(jenv, &reply_obj);
+                }
+                MethodAction::GetAllNetworkCapabilities => {
+                    patch_all_network_capabilities_reply(jenv, &reply_obj);
+                }
+                MethodAction::GetActiveNetworkInfo => {
+                    patch_network_info_reply(jenv, &reply_obj);
+                }
+                MethodAction::GetAllNetworkInfo => {
+                    patch_all_network_info_reply(jenv, &reply_obj);
                 }
                 MethodAction::GetInstallerPackageName => {
                     if let Some(ref installer) = cfg.spoof_installer {
                         rewrite_string_reply(jenv, &reply_obj, installer);
+                    }
+                }
+                MethodAction::GetInstallSourceInfo => {
+                    if let Some(ref installer) = cfg.spoof_installer {
+                        patch_install_source_info_reply(jenv, &reply_obj, installer);
                     }
                 }
                 MethodAction::GetSimCountryIso | MethodAction::GetNetworkCountryIso => {
@@ -211,7 +250,16 @@ unsafe extern "C" fn hooked_transact_native(
                         rewrite_string_reply(jenv, &reply_obj, alpha);
                     }
                 }
-                _ => {}
+                MethodAction::GetSimState => {
+                    rewrite_int_reply(jenv, &reply_obj, SIM_STATE_READY);
+                }
+                MethodAction::GetActiveSubscriptionInfo => {
+                    patch_subscription_info_reply(jenv, &reply_obj, cfg);
+                }
+                MethodAction::GetActiveSubscriptionInfoList => {
+                    patch_subscription_list_reply(jenv, &reply_obj, cfg);
+                }
+                MethodAction::None => {}
             }
             Ok(())
         })
@@ -275,6 +323,7 @@ fn classify_proxy(jenv: &mut Env, proxy: &JObject) -> ServiceKind {
         "android.net.IConnectivityManager" => ServiceKind::Connectivity,
         "android.content.pm.IPackageManager" => ServiceKind::PackageManager,
         "com.android.internal.telephony.ITelephony" => ServiceKind::Telephony,
+        "com.android.internal.telephony.ISub" => ServiceKind::Sub,
         _ => ServiceKind::Other,
     };
 
@@ -302,6 +351,69 @@ fn resolve_call_tx_code(jenv: &mut Env) -> i32 {
     })
 }
 
+fn fallback_tx_name(
+    jenv: &mut Env,
+    stub_cls: &jni::objects::JClass,
+    service: ServiceKind,
+    code: i32,
+) -> Option<&'static str> {
+    let candidates: &[(&JNIStr, &'static str)] = match service {
+        ServiceKind::Connectivity => &[
+            (jni_str!("TRANSACTION_getNetworkCapabilities"), "getNetworkCapabilities"),
+            (jni_str!("TRANSACTION_getAllNetworkCapabilities"), "getAllNetworkCapabilities"),
+            (jni_str!("TRANSACTION_getActiveNetworkInfo"), "getActiveNetworkInfo"),
+            (jni_str!("TRANSACTION_getNetworkInfo"), "getNetworkInfo"),
+            (jni_str!("TRANSACTION_getNetworkInfoForType"), "getNetworkInfoForType"),
+            (jni_str!("TRANSACTION_getAllNetworkInfo"), "getAllNetworkInfo"),
+        ],
+        ServiceKind::PackageManager => &[
+            (jni_str!("TRANSACTION_getInstallerPackageName"), "getInstallerPackageName"),
+            (jni_str!("TRANSACTION_getInstallSourceInfo"), "getInstallSourceInfo"),
+        ],
+        ServiceKind::Telephony => &[
+            (jni_str!("TRANSACTION_getSimCountryIso"), "getSimCountryIso"),
+            (jni_str!("TRANSACTION_getSimCountryIsoForPhone"), "getSimCountryIsoForPhone"),
+            (jni_str!("TRANSACTION_getSimCountryIsoForSubscriber"), "getSimCountryIsoForSubscriber"),
+            (jni_str!("TRANSACTION_getNetworkCountryIso"), "getNetworkCountryIso"),
+            (jni_str!("TRANSACTION_getNetworkCountryIsoForPhone"), "getNetworkCountryIsoForPhone"),
+            (jni_str!("TRANSACTION_getNetworkCountryIsoForSubscription"), "getNetworkCountryIsoForSubscription"),
+            (jni_str!("TRANSACTION_getSimOperatorNumeric"), "getSimOperatorNumeric"),
+            (jni_str!("TRANSACTION_getSimOperatorNumericForPhone"), "getSimOperatorNumericForPhone"),
+            (jni_str!("TRANSACTION_getSimOperatorNumericForSubscription"), "getSimOperatorNumericForSubscription"),
+            (jni_str!("TRANSACTION_getNetworkOperator"), "getNetworkOperator"),
+            (jni_str!("TRANSACTION_getNetworkOperatorForPhone"), "getNetworkOperatorForPhone"),
+            (jni_str!("TRANSACTION_getNetworkOperatorForSubscription"), "getNetworkOperatorForSubscription"),
+            (jni_str!("TRANSACTION_getSimOperatorName"), "getSimOperatorName"),
+            (jni_str!("TRANSACTION_getSimOperatorNameForPhone"), "getSimOperatorNameForPhone"),
+            (jni_str!("TRANSACTION_getSimOperatorNameForSubscription"), "getSimOperatorNameForSubscription"),
+            (jni_str!("TRANSACTION_getNetworkOperatorName"), "getNetworkOperatorName"),
+            (jni_str!("TRANSACTION_getNetworkOperatorNameForPhone"), "getNetworkOperatorNameForPhone"),
+            (jni_str!("TRANSACTION_getNetworkOperatorNameForSubscription"), "getNetworkOperatorNameForSubscription"),
+            (jni_str!("TRANSACTION_getSimState"), "getSimState"),
+            (jni_str!("TRANSACTION_getSimStateForSlotIndex"), "getSimStateForSlotIndex"),
+        ],
+        ServiceKind::Sub => &[
+            (jni_str!("TRANSACTION_getActiveSubscriptionInfoList"), "getActiveSubscriptionInfoList"),
+            (jni_str!("TRANSACTION_getAllSubscriptionInfoList"), "getAllSubscriptionInfoList"),
+            (jni_str!("TRANSACTION_getActiveSubscriptionInfo"), "getActiveSubscriptionInfo"),
+            (jni_str!("TRANSACTION_getActiveSubscriptionInfoForSimSlotIndex"), "getActiveSubscriptionInfoForSimSlotIndex"),
+        ],
+        _ => &[],
+    };
+
+    for (field, name) in candidates {
+        if let Ok(val) = jenv
+            .get_static_field(stub_cls, *field, jni_sig!("I"))
+            .and_then(|v| v.i())
+            && val == code
+        {
+            return Some(*name);
+        }
+        let _ = jenv.exception_clear();
+    }
+    None
+}
+
 fn resolve_action(
     jenv: &mut Env,
     service: ServiceKind,
@@ -309,7 +421,10 @@ fn resolve_action(
     cfg: &BinderConfig,
 ) -> MethodAction {
     if service == ServiceKind::ContentProvider {
-        if !cfg.hide_adb {
+        if !cfg.hide_adb
+            && cfg.android_id.is_none()
+            && !(cfg.browser_spoof && cfg.device_name.is_some())
+        {
             return MethodAction::None;
         }
         return if code == resolve_call_tx_code(jenv) {
@@ -318,6 +433,9 @@ fn resolve_action(
             MethodAction::None
         };
     }
+
+    let has_carrier =
+        cfg.carrier_alpha.is_some() || cfg.carrier_plmn.is_some() || cfg.carrier_iso.is_some();
 
     let service_key = match service {
         ServiceKind::Connectivity => {
@@ -333,10 +451,16 @@ fn resolve_action(
             2u8
         }
         ServiceKind::Telephony => {
-            if cfg.carrier_alpha.is_none() && cfg.carrier_plmn.is_none() && cfg.carrier_iso.is_none() {
+            if !has_carrier {
                 return MethodAction::None;
             }
             3u8
+        }
+        ServiceKind::Sub => {
+            if !has_carrier {
+                return MethodAction::None;
+            }
+            4u8
         }
         _ => return MethodAction::None,
     };
@@ -352,6 +476,7 @@ fn resolve_action(
         ServiceKind::Connectivity => jni_str!("android/net/IConnectivityManager$Stub"),
         ServiceKind::PackageManager => jni_str!("android/content/pm/IPackageManager$Stub"),
         ServiceKind::Telephony => jni_str!("com/android/internal/telephony/ITelephony$Stub"),
+        ServiceKind::Sub => jni_str!("com/android/internal/telephony/ISub$Stub"),
         _ => return MethodAction::None,
     };
 
@@ -372,14 +497,30 @@ fn resolve_action(
         } else {
             let _ = jenv.exception_clear();
         }
+        if method_name.is_empty()
+            && let Some(fb) = fallback_tx_name(jenv, &stub_cls, service, code)
+        {
+            method_name = fb.to_string();
+        }
     } else {
         let _ = jenv.exception_clear();
     }
 
     let action = match (service, method_name.as_str()) {
         (ServiceKind::Connectivity, "getNetworkCapabilities") => MethodAction::GetNetworkCapabilities,
+        (ServiceKind::Connectivity, "getAllNetworkCapabilities") => {
+            MethodAction::GetAllNetworkCapabilities
+        }
+        (
+            ServiceKind::Connectivity,
+            "getActiveNetworkInfo" | "getNetworkInfo" | "getNetworkInfoForType",
+        ) => MethodAction::GetActiveNetworkInfo,
+        (ServiceKind::Connectivity, "getAllNetworkInfo") => MethodAction::GetAllNetworkInfo,
         (ServiceKind::PackageManager, "getInstallerPackageName") => {
             MethodAction::GetInstallerPackageName
+        }
+        (ServiceKind::PackageManager, "getInstallSourceInfo") => {
+            MethodAction::GetInstallSourceInfo
         }
         (
             ServiceKind::Telephony,
@@ -413,6 +554,17 @@ fn resolve_action(
             | "getNetworkOperatorNameForPhone"
             | "getNetworkOperatorNameForSubscription",
         ) => MethodAction::GetNetworkOperatorName,
+        (ServiceKind::Telephony, "getSimState" | "getSimStateForSlotIndex") => {
+            MethodAction::GetSimState
+        }
+        (
+            ServiceKind::Sub,
+            "getActiveSubscriptionInfo" | "getActiveSubscriptionInfoForSimSlotIndex",
+        ) => MethodAction::GetActiveSubscriptionInfo,
+        (
+            ServiceKind::Sub,
+            "getActiveSubscriptionInfoList" | "getAllSubscriptionInfoList",
+        ) => MethodAction::GetActiveSubscriptionInfoList,
         _ => MethodAction::None,
     };
 
@@ -437,27 +589,51 @@ fn contains_utf16le(haystack: &[u8], ascii_needle: &str) -> bool {
         .any(|w| w == needle_bytes.as_slice())
 }
 
-fn is_adb_settings_call(jenv: &mut Env, data_obj: &JObject) -> bool {
+fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig) -> ContentCallKind {
     let Ok(arr_obj) = jenv
         .call_method(data_obj, jni_str!("marshall"), jni_sig!("()[B"), &[])
         .and_then(|v| v.l())
     else {
         let _ = jenv.exception_clear();
-        return false;
+        return ContentCallKind::None;
     };
     if arr_obj.is_null() {
-        return false;
+        return ContentCallKind::None;
     }
     let jba = unsafe { JByteArray::from_raw(jenv, arr_obj.into_raw()) };
     let Ok(bytes) = jenv.convert_byte_array(&jba) else {
         let _ = jenv.exception_clear();
-        return false;
+        return ContentCallKind::None;
     };
-    contains_utf16le(&bytes, "settings")
-        && contains_utf16le(&bytes, "GET_global")
-        && (contains_utf16le(&bytes, "adb_enabled")
-            || contains_utf16le(&bytes, "adb_wifi_enabled")
-            || contains_utf16le(&bytes, "development_settings_enabled"))
+    if !contains_utf16le(&bytes, "settings") {
+        return ContentCallKind::None;
+    }
+    if contains_utf16le(&bytes, "GET_global") {
+        if cfg.hide_adb
+            && (contains_utf16le(&bytes, "adb_enabled")
+                || contains_utf16le(&bytes, "adb_wifi_enabled")
+                || contains_utf16le(&bytes, "development_settings_enabled"))
+        {
+            return ContentCallKind::ZeroSetting;
+        }
+        if cfg.browser_spoof
+            && cfg.device_name.is_some()
+            && contains_utf16le(&bytes, "device_name")
+        {
+            return ContentCallKind::DeviceName;
+        }
+    } else if contains_utf16le(&bytes, "GET_secure") {
+        if cfg.hide_adb
+            && (contains_utf16le(&bytes, "adb_enabled")
+                || contains_utf16le(&bytes, "development_settings_enabled"))
+        {
+            return ContentCallKind::ZeroSetting;
+        }
+        if cfg.android_id.is_some() && contains_utf16le(&bytes, "android_id") {
+            return ContentCallKind::AndroidId;
+        }
+    }
+    ContentCallKind::None
 }
 
 fn reset_reply_cursor(jenv: &mut Env, reply: &JObject) {
@@ -465,7 +641,7 @@ fn reset_reply_cursor(jenv: &mut Env, reply: &JObject) {
     let _ = jenv.exception_clear();
 }
 
-fn patch_adb_settings_reply(jenv: &mut Env, reply: &JObject) {
+fn patch_settings_bundle_reply(jenv: &mut Env, reply: &JObject, new_val: &str) {
     reset_reply_cursor(jenv, reply);
     if jenv
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
@@ -499,7 +675,7 @@ fn patch_adb_settings_reply(jenv: &mut Env, reply: &JObject) {
         reset_reply_cursor(jenv, reply);
         return;
     };
-    let Ok(v) = jenv.new_string("0") else {
+    let Ok(v) = jenv.new_string(new_val) else {
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -528,6 +704,63 @@ fn patch_adb_settings_reply(jenv: &mut Env, reply: &JObject) {
     );
     let _ = jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
+}
+
+fn scrub_network_capabilities(jenv: &mut Env, caps_obj: &JObject) -> bool {
+    if caps_obj.is_null() {
+        return false;
+    }
+    let has_vpn = jenv
+        .call_method(
+            caps_obj,
+            jni_str!("hasTransport"),
+            jni_sig!("(I)Z"),
+            &[JValue::Int(TRANSPORT_VPN)],
+        )
+        .and_then(|v| v.z())
+        .unwrap_or(false);
+    if !has_vpn {
+        return false;
+    }
+
+    let Ok(mut transports) = jenv
+        .get_field(caps_obj, jni_str!("mTransportTypes"), jni_sig!("J"))
+        .and_then(|v| v.j())
+    else {
+        let _ = jenv.exception_clear();
+        return false;
+    };
+    transports &= !(1i64 << TRANSPORT_VPN);
+    if transports == 0 {
+        transports = 1i64 << TRANSPORT_WIFI;
+    }
+    if jenv
+        .set_field(
+            caps_obj,
+            jni_str!("mTransportTypes"),
+            jni_sig!("J"),
+            JValue::Long(transports),
+        )
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        return false;
+    }
+
+    if let Ok(caps_mask) = jenv
+        .get_field(caps_obj, jni_str!("mCapabilities"), jni_sig!("J"))
+        .and_then(|v| v.j())
+    {
+        let new_mask = caps_mask | (1i64 << NET_CAPABILITY_NOT_VPN);
+        let _ = jenv.set_field(
+            caps_obj,
+            jni_str!("mCapabilities"),
+            jni_sig!("J"),
+            JValue::Long(new_mask),
+        );
+    }
+    let _ = jenv.exception_clear();
+    true
 }
 
 fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
@@ -580,64 +813,11 @@ fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         reset_reply_cursor(jenv, reply);
         return;
     };
-    if caps_obj.is_null() {
-        reset_reply_cursor(jenv, reply);
-        return;
-    }
 
-    let has_vpn = jenv
-        .call_method(
-            &caps_obj,
-            jni_str!("hasTransport"),
-            jni_sig!("(I)Z"),
-            &[JValue::Int(TRANSPORT_VPN)],
-        )
-        .and_then(|v| v.z())
-        .unwrap_or(false);
-    if !has_vpn {
+    if !scrub_network_capabilities(jenv, &caps_obj) {
         reset_reply_cursor(jenv, reply);
         return;
     }
-
-    let Ok(mut transports) = jenv
-        .get_field(&caps_obj, jni_str!("mTransportTypes"), jni_sig!("J"))
-        .and_then(|v| v.j())
-    else {
-        let _ = jenv.exception_clear();
-        reset_reply_cursor(jenv, reply);
-        return;
-    };
-    transports &= !(1i64 << TRANSPORT_VPN);
-    if transports == 0 {
-        transports = 1i64 << TRANSPORT_WIFI;
-    }
-    if jenv
-        .set_field(
-            &caps_obj,
-            jni_str!("mTransportTypes"),
-            jni_sig!("J"),
-            JValue::Long(transports),
-        )
-        .is_err()
-    {
-        let _ = jenv.exception_clear();
-        reset_reply_cursor(jenv, reply);
-        return;
-    }
-
-    if let Ok(caps_mask) = jenv
-        .get_field(&caps_obj, jni_str!("mCapabilities"), jni_sig!("J"))
-        .and_then(|v| v.j())
-    {
-        let new_mask = caps_mask | (1i64 << NET_CAPABILITY_NOT_VPN);
-        let _ = jenv.set_field(
-            &caps_obj,
-            jni_str!("mCapabilities"),
-            jni_sig!("J"),
-            JValue::Long(new_mask),
-        );
-    }
-    let _ = jenv.exception_clear();
 
     let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
     reset_reply_cursor(jenv, reply);
@@ -648,6 +828,601 @@ fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn patch_all_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let Ok(nc_cls) = jenv.find_class(jni_str!("android/net/NetworkCapabilities")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&nc_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(arr_obj) = jenv
+        .call_method(
+            reply,
+            jni_str!("createTypedArray"),
+            jni_sig!("(Landroid/os/Parcelable$Creator;)[Ljava/lang/Object;"),
+            &[JValue::Object(&creator_obj)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if arr_obj.is_null() {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let Ok(refl_cls) = jenv.find_class(jni_str!("java/lang/reflect/Array")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let len = jenv
+        .call_static_method(
+            &refl_cls,
+            jni_str!("getLength"),
+            jni_sig!("(Ljava/lang/Object;)I"),
+            &[JValue::Object(&arr_obj)],
+        )
+        .and_then(|v| v.i())
+        .unwrap_or(0);
+
+    let mut changed = false;
+    for i in 0..len {
+        if let Ok(item) = jenv
+            .call_static_method(
+                &refl_cls,
+                jni_str!("get"),
+                jni_sig!("(Ljava/lang/Object;I)Ljava/lang/Object;"),
+                &[JValue::Object(&arr_obj), JValue::Int(i)],
+            )
+            .and_then(|v| v.l())
+            && scrub_network_capabilities(jenv, &item)
+        {
+            changed = true;
+        }
+        let _ = jenv.exception_clear();
+    }
+
+    if !changed {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeTypedArray"),
+        jni_sig!("([Landroid/os/Parcelable;I)V"),
+        &[JValue::Object(&arr_obj), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn scrub_network_info(jenv: &mut Env, info_obj: &JObject) -> bool {
+    if info_obj.is_null() {
+        return false;
+    }
+    let net_type = jenv
+        .call_method(info_obj, jni_str!("getType"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+        .unwrap_or(-1);
+    if net_type != TYPE_VPN {
+        let _ = jenv.exception_clear();
+        return false;
+    }
+    let _ = jenv.set_field(
+        info_obj,
+        jni_str!("mNetworkType"),
+        jni_sig!("I"),
+        JValue::Int(TYPE_WIFI),
+    );
+    let _ = jenv.exception_clear();
+    if let Ok(wifi_str) = jenv.new_string("WIFI") {
+        let _ = jenv.set_field(
+            info_obj,
+            jni_str!("mTypeName"),
+            jni_sig!("Ljava/lang/String;"),
+            JValue::Object(&wifi_str),
+        );
+    }
+    let _ = jenv.exception_clear();
+    true
+}
+
+fn patch_network_info_reply(jenv: &mut Env, reply: &JObject) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(present) = jenv
+        .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if present == 0 {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let Ok(ni_cls) = jenv.find_class(jni_str!("android/net/NetworkInfo")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&ni_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(info_obj) = jenv
+        .call_method(
+            &creator_obj,
+            jni_str!("createFromParcel"),
+            jni_sig!("(Landroid/os/Parcel;)Ljava/lang/Object;"),
+            &[JValue::Object(reply)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+
+    if !scrub_network_info(jenv, &info_obj) {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        &info_obj,
+        jni_str!("writeToParcel"),
+        jni_sig!("(Landroid/os/Parcel;I)V"),
+        &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn patch_all_network_info_reply(jenv: &mut Env, reply: &JObject) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(ni_cls) = jenv.find_class(jni_str!("android/net/NetworkInfo")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&ni_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(arr_obj) = jenv
+        .call_method(
+            reply,
+            jni_str!("createTypedArray"),
+            jni_sig!("(Landroid/os/Parcelable$Creator;)[Ljava/lang/Object;"),
+            &[JValue::Object(&creator_obj)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if arr_obj.is_null() {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let Ok(refl_cls) = jenv.find_class(jni_str!("java/lang/reflect/Array")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let len = jenv
+        .call_static_method(
+            &refl_cls,
+            jni_str!("getLength"),
+            jni_sig!("(Ljava/lang/Object;)I"),
+            &[JValue::Object(&arr_obj)],
+        )
+        .and_then(|v| v.i())
+        .unwrap_or(0);
+
+    let mut changed = false;
+    for i in 0..len {
+        if let Ok(item) = jenv
+            .call_static_method(
+                &refl_cls,
+                jni_str!("get"),
+                jni_sig!("(Ljava/lang/Object;I)Ljava/lang/Object;"),
+                &[JValue::Object(&arr_obj), JValue::Int(i)],
+            )
+            .and_then(|v| v.l())
+            && scrub_network_info(jenv, &item)
+        {
+            changed = true;
+        }
+        let _ = jenv.exception_clear();
+    }
+
+    if !changed {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeTypedArray"),
+        jni_sig!("([Landroid/os/Parcelable;I)V"),
+        &[JValue::Object(&arr_obj), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn patch_install_source_info_reply(jenv: &mut Env, reply: &JObject, installer: &str) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(present) = jenv
+        .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if present == 0 {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(cls) = jenv.find_class(jni_str!("android/content/pm/InstallSourceInfo")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(info_obj) = jenv
+        .call_method(
+            &creator_obj,
+            jni_str!("createFromParcel"),
+            jni_sig!("(Landroid/os/Parcel;)Ljava/lang/Object;"),
+            &[JValue::Object(reply)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if info_obj.is_null() {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    if let Ok(pkg_jstr) = jenv.new_string(installer) {
+        for field in [
+            jni_str!("mInitiatingPackageName"),
+            jni_str!("mInstallingPackageName"),
+            jni_str!("mOriginatingPackageName"),
+            jni_str!("mUpdateOwnerPackageName"),
+        ] {
+            let _ = jenv.set_field(
+                &info_obj,
+                field,
+                jni_sig!("Ljava/lang/String;"),
+                JValue::Object(&pkg_jstr),
+            );
+            let _ = jenv.exception_clear();
+        }
+    }
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        &info_obj,
+        jni_str!("writeToParcel"),
+        jni_sig!("(Landroid/os/Parcel;I)V"),
+        &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn split_plmn(plmn: &str) -> (Option<String>, Option<String>) {
+    let digits: String = plmn.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() >= 5 {
+        let mcc = digits[..3].to_string();
+        let mnc = digits[3..].to_string();
+        (Some(mcc), Some(mnc))
+    } else {
+        (None, None)
+    }
+}
+
+fn patch_subscription_info(jenv: &mut Env, sub_obj: &JObject, cfg: &BinderConfig) -> bool {
+    if sub_obj.is_null() {
+        return false;
+    }
+    if let Some(ref plmn) = cfg.carrier_plmn {
+        let (mcc_opt, mnc_opt) = split_plmn(plmn);
+        if let Some(mcc) = mcc_opt {
+            if let Ok(js) = jenv.new_string(&mcc) {
+                let _ = jenv.set_field(
+                    sub_obj,
+                    jni_str!("mMccString"),
+                    jni_sig!("Ljava/lang/String;"),
+                    JValue::Object(&js),
+                );
+                let _ = jenv.exception_clear();
+            }
+            if let Ok(mcc_int) = mcc.parse::<i32>() {
+                let _ = jenv.set_field(sub_obj, jni_str!("mMcc"), jni_sig!("I"), JValue::Int(mcc_int));
+                let _ = jenv.exception_clear();
+            }
+        }
+        if let Some(mnc) = mnc_opt {
+            if let Ok(js) = jenv.new_string(&mnc) {
+                let _ = jenv.set_field(
+                    sub_obj,
+                    jni_str!("mMncString"),
+                    jni_sig!("Ljava/lang/String;"),
+                    JValue::Object(&js),
+                );
+                let _ = jenv.exception_clear();
+            }
+            if let Ok(mnc_int) = mnc.parse::<i32>() {
+                let _ = jenv.set_field(sub_obj, jni_str!("mMnc"), jni_sig!("I"), JValue::Int(mnc_int));
+                let _ = jenv.exception_clear();
+            }
+        }
+    }
+    if let Some(ref iso) = cfg.carrier_iso
+        && let Ok(js) = jenv.new_string(iso)
+    {
+        let _ = jenv.set_field(
+            sub_obj,
+            jni_str!("mCountryIso"),
+            jni_sig!("Ljava/lang/String;"),
+            JValue::Object(&js),
+        );
+        let _ = jenv.exception_clear();
+    }
+    if let Some(ref alpha) = cfg.carrier_alpha
+        && let Ok(js) = jenv.new_string(alpha)
+    {
+        let _ = jenv.set_field(
+            sub_obj,
+            jni_str!("mCarrierName"),
+            jni_sig!("Ljava/lang/CharSequence;"),
+            JValue::Object(&js),
+        );
+        let _ = jenv.exception_clear();
+        let _ = jenv.set_field(
+            sub_obj,
+            jni_str!("mDisplayName"),
+            jni_sig!("Ljava/lang/CharSequence;"),
+            JValue::Object(&js),
+        );
+        let _ = jenv.exception_clear();
+    }
+    true
+}
+
+fn patch_subscription_info_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderConfig) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(present) = jenv
+        .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if present == 0 {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(sub_cls) = jenv.find_class(jni_str!("android/telephony/SubscriptionInfo")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&sub_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(sub_obj) = jenv
+        .call_method(
+            &creator_obj,
+            jni_str!("createFromParcel"),
+            jni_sig!("(Landroid/os/Parcel;)Ljava/lang/Object;"),
+            &[JValue::Object(reply)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+
+    if !patch_subscription_info(jenv, &sub_obj, cfg) {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        &sub_obj,
+        jni_str!("writeToParcel"),
+        jni_sig!("(Landroid/os/Parcel;I)V"),
+        &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn patch_subscription_list_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderConfig) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(sub_cls) = jenv.find_class(jni_str!("android/telephony/SubscriptionInfo")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&sub_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(list_obj) = jenv
+        .call_method(
+            reply,
+            jni_str!("createTypedArrayList"),
+            jni_sig!("(Landroid/os/Parcelable$Creator;)Ljava/util/ArrayList;"),
+            &[JValue::Object(&creator_obj)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if list_obj.is_null() {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let size = jenv
+        .call_method(&list_obj, jni_str!("size"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+        .unwrap_or(0);
+    if size <= 0 {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let mut changed = false;
+    for i in 0..size {
+        if let Ok(item) = jenv
+            .call_method(&list_obj, jni_str!("get"), jni_sig!("(I)Ljava/lang/Object;"), &[JValue::Int(i)])
+            .and_then(|v| v.l())
+            && patch_subscription_info(jenv, &item, cfg)
+        {
+            changed = true;
+        }
+        let _ = jenv.exception_clear();
+    }
+
+    if !changed {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeTypedList"),
+        jni_sig!("(Ljava/util/List;)V"),
+        &[JValue::Object(&list_obj)],
     );
     let _ = jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
@@ -681,8 +1456,27 @@ fn rewrite_string_reply(jenv: &mut Env, reply: &JObject, value: &str) {
     debug!("BinderProxy spoofed String reply -> '{value}'");
 }
 
+fn rewrite_int_reply(jenv: &mut Env, reply: &JObject, value: i32) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(value)]);
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
 /// Installs the pure-Zygisk `BinderProxy.transactNative` hook if the app uses
-/// VPN hiding, ADB hiding, Play Store installer spoofing, or carrier spoofing.
+/// VPN hiding, ADB hiding, Browser Shield, Play Store installer spoofing,
+/// live Android ID, or carrier spoofing.
 pub fn install_binder_hook(
     api: &mut ZygiskApi<V4>,
     env: &EnvUnowned,
@@ -696,6 +1490,9 @@ pub fn install_binder_hook(
     let cfg = BinderConfig {
         hide_vpn: merged.hide_vpn,
         hide_adb: merged.hide_adb,
+        browser_spoof: merged.browser_spoof,
+        android_id: merged.effective_android_id(),
+        device_name: merged.effective_device_name().map(str::to_string),
         spoof_installer: crate::config::field_str(&merged.spoof_installer).map(str::to_string),
         carrier_alpha: alpha.map(str::to_string),
         carrier_plmn: plmn.map(str::to_string),
@@ -723,9 +1520,11 @@ pub fn install_binder_hook(
 
     ORIG_TRANSACT_NATIVE.store(methods[0].fnPtr, Ordering::Release);
     info!(
-        "Installed pure-Zygisk BinderProxy hook (hide_vpn={}, hide_adb={}, installer={}, carrier={})",
+        "Installed pure-Zygisk BinderProxy hook (hide_vpn={}, hide_adb={}, browser={}, aid={}, installer={}, carrier={})",
         cfg.hide_vpn,
         cfg.hide_adb,
+        cfg.browser_spoof,
+        cfg.android_id.as_deref().unwrap_or("-"),
         cfg.spoof_installer.as_deref().unwrap_or("-"),
         cfg.carrier_plmn.as_deref().unwrap_or("-")
     );

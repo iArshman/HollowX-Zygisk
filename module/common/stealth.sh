@@ -24,7 +24,7 @@ set_prop() {
 read_bool() {
     [ -f "$CONFIG_FILE" ] || { echo "false"; return 0; }
     local line
-    line=$(grep -E "^[[:space:]]*$1[[:space:]]*=" "$CONFIG_FILE" 2>/dev/null | head -n 1)
+    line=$(sed '/^[[:space:]]*\[/q' "$CONFIG_FILE" 2>/dev/null | grep -E "^[[:space:]]*$1[[:space:]]*=" | head -n 1)
     case "$line" in
         *true*) echo "true" ;;
         *) echo "false" ;;
@@ -70,6 +70,8 @@ apply_anti_emulator() {
     set_prop ro.debuggable 0
     set_prop ro.kernel.qemu 0
     set_prop ro.boot.qemu 0
+    set_prop ro.kernel.android.qemud 0
+    set_prop ro.hardware.virtual_device 0
 }
 
 case "$1" in

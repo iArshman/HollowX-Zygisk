@@ -6,26 +6,29 @@
 #[cfg(target_os = "android")]
 mod atexit;
 mod binder_hook;
+mod browser;
 mod companion;
 mod config;
 mod cow_props;
 mod drm;
 mod fake;
-mod locale;
 #[cfg(target_os = "android")]
 mod fg_observer;
 #[cfg(target_os = "android")]
 mod file_logger;
+mod locale;
+mod native_hook;
 mod procmaps;
 mod prop_backend;
 mod spec;
+mod stealth;
 mod sys;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use companion::{handle_companion_request, spoof_system_props_via_companion};
-use config::Config;
+use config::{Config, field_str};
 use fake::fake_build_fields;
 use jni::{EnvUnowned, errors::ThrowRuntimeExAndDefault};
 use log::{LevelFilter, error, info, warn};
@@ -38,14 +41,6 @@ use zygisk_api::{
 pub(crate) const CONFIG_PATH: &str = "/data/adb/hollowx/config/config.toml";
 static KEEP_RESIDENT: AtomicBool = AtomicBool::new(false);
 
-/// 版本 banner 用的构建标识，格式为
-/// `v<版本> (<git hash>, built <YYYY-MM-DD HH:MM:SS ±HH:MM>) <上游仓库>`，例如
-/// `v2.0.0 (<hash>, built <timestamp>) <https://github.com/iArshman/HollowX-Zygisk>`.
-///
-/// - `DF_GIT_HASH` / `DF_BUILD_EPOCH` 由 `build.rs` 在编译期注入（工作区脏会带 `-dirty`）；
-/// - 时间按**设备本地时区**渲染并附 UTC 偏移——真机上排查「时钟/时区」相关问题时，
-///   能一眼看出这份日志是哪个构建、在什么本地时间编出来的；
-/// - 用 `localtime_r` 而不是引 `chrono`：这里只需要一个时间点，不值得为它加依赖。
 pub(crate) fn build_ident() -> String {
     let version = env!("CARGO_PKG_VERSION");
     let hash = option_env!("DF_GIT_HASH").unwrap_or("unknown");
@@ -56,10 +51,6 @@ pub(crate) fn build_ident() -> String {
     format!("v{version} ({hash}, built {built}) <https://github.com/iArshman/HollowX-Zygisk>")
 }
 
-/// epoch 秒 → 设备本地时间字符串（`YYYY-MM-DD HH:MM:SS ±HH:MM`），失败返回 `None`。
-///
-/// 只在 android/linux 目标上可用（`localtime_r` 是 bionic/libc 符号，见 [`sys`]）；
-/// 其它目标（本地 `cargo check` 主机侧）不做本地时间格式化。
 #[cfg(any(target_os = "android", target_os = "linux"))]
 fn format_epoch_local(epoch: &str) -> Option<String> {
     let secs = epoch.trim().parse::<i64>().ok()?;
@@ -80,8 +71,6 @@ impl ZygiskModule for MyModule {
     fn on_load(&self, mut api: ZygiskApi<V4>, _env: EnvUnowned) {
         #[cfg(target_os = "android")]
         file_logger::init_buffer_only();
-        // 尽早拉起 companion：它负责把用户配置预渲染成 per-package spec，
-        // 这样第一批 app 启动时 spec 已经就绪。
         let _ = companion::send_companion_command(&mut api, &companion::CompanionRequest::Ping);
     }
 
@@ -103,7 +92,10 @@ impl ZygiskModule for MyModule {
         _args: &<V4 as ZygiskRaw>::AppSpecializeArgs,
     ) {
         locale::reapply_in_post_specialize(&mut env);
-        if !KEEP_RESIDENT.load(Ordering::Acquire) {
+        browser::reapply_in_post_specialize(&mut env);
+        if KEEP_RESIDENT.load(Ordering::Acquire) {
+            stealth::hide_resident_module();
+        } else {
             api.set_option(ZygiskOption::DlCloseModuleLibrary);
         }
     }
@@ -127,11 +119,7 @@ impl MyModule {
     ) -> anyhow::Result<()> {
         let result = self.do_handle_app_specialize(api, env, args);
 
-        // 在 pre_app_specialize 退出前统一 flush，确保 on_load + specialize 期间
-        // 产生的所有日志都能发给 companion 落盘。
         if let Err(e) = flush_log_buffer_to_companion(api) {
-            // 这里不能用 error!，否则会产生新的日志又无法 flush。
-            // 静默失败，日志将丢失。
             let _ = e;
         }
 
@@ -144,12 +132,9 @@ impl MyModule {
         env: &mut EnvUnowned,
         args: &mut <V4 as ZygiskRaw>::AppSpecializeArgs,
     ) -> anyhow::Result<()> {
-        let package_name = Self::extract_package_name(env, args)?;
+        let (package_name, is_isolated) = Self::extract_process_identity(env, args)?;
         let user_id = Self::extract_android_user_id(args);
         let package_with_user = format!("{package_name}@{user_id}");
-
-        // companion 侧现在自己管理会话状态和恢复逻辑；
-        // Zygisk 模块侧不再需要跨应用恢复（ACTIVE_RESET_SESSION 已移除）。
 
         let config = match load_config_for(api, &package_with_user, &package_name) {
             Ok(Some(cfg)) => cfg,
@@ -168,23 +153,18 @@ impl MyModule {
 
         if config.debug {
             info!(
-                "Config loaded with {} apps and {} templates",
+                "Config loaded with {} apps and {} templates (pkg={package_name}, isolated={is_isolated})",
                 config.apps.len(),
                 config.templates.len()
             );
         }
 
-        // 同一包名被多个模板声明时，只有书写顺序最先的那个生效，其余被静默丢弃。
-        // 这是最常见的「配了 A 机型却生效了 B 机型」成因，必须留痕。
-        // 注意：非 debug 下日志级别为 Off，此告警只在 debug = true 时落盘；
-        // 用户侧的主要提示在 WebUI（保存/列表处）。
         if config.debug {
             for key in [package_with_user.as_str(), package_name.as_str()] {
                 let claimants = config.conflicting_templates_for_package(key);
                 if claimants.len() > 1 {
                     warn!(
-                        "Package {key} is claimed by {} templates [{}]; only '{}' takes effect, \
-                         the rest are silently ignored. Assign a package to at most one template.",
+                        "Package {key} is claimed by {} templates [{}]; only '{}' takes effect,                          the rest are silently ignored. Assign a package to at most one template.",
                         claimants.len(),
                         claimants.join(", "),
                         claimants[0]
@@ -213,31 +193,41 @@ impl MyModule {
             }
         }
 
-        // ── 统一执行流（按需调度）──────────────────────────────────────────
-        // ① JNI 字段覆写（始终执行）
+        // ① JNI + Browser + Locale + TimeZone + DRM + BinderProxy + Native Hooks
         fake_build_fields(env, &merged)?;
         locale::apply_locale_and_timezone(env, &merged);
+        browser::apply_browser_spoof(env, &merged);
+
         if let Some(level) = merged.drm_security_level.as_deref()
             && !level.trim().is_empty()
-            && drm::install_drm_hook(api, env, level.trim())
         {
-            KEEP_RESIDENT.store(true, Ordering::Release);
+            let drm_seed = merged
+                .effective_android_id()
+                .or_else(|| field_str(&merged.serialno).map(str::to_string))
+                .unwrap_or_else(|| package_name.clone());
+            if drm::install_drm_hook(api, env, level.trim(), &drm_seed) {
+                KEEP_RESIDENT.store(true, Ordering::Release);
+            }
         }
+
         if binder_hook::install_binder_hook(api, env, &merged) {
             KEEP_RESIDENT.store(true, Ordering::Release);
         }
+
+        if native_hook::install_native_hooks(api, env, &merged) {
+            KEEP_RESIDENT.store(true, Ordering::Release);
+        }
+
         if config.debug {
             info!("Build fields faked successfully");
         }
 
-        // ①-bis 清除 /proc/self/maps 中匹配模式的属性映射（anti-detection）
+        // ①-bis Unmap matched /proc/self/maps prop regions (anti-detection)
         if !merged.hide_maps.is_empty() {
             cow_props::unmap_prop_areas(&merged.hide_maps);
         }
 
-        // ② 属性伪装：进程内 COW（per-process，覆盖 native 读取，零模块驻留）。
-        //    companion_resetprop = true 时并不跳过 COW，而是 hybrid——COW 之后再让
-        //    companion 做全局 resetprop（getprop 与进程内读取一致），见分支内说明。
+        // ② Per-process COW property spoofing (+ companion resetprop only for main process)
         let (prop_map, explicit_props) = Config::build_merged_property_map_with_explicit(&merged);
         if config.debug {
             info!(
@@ -247,19 +237,7 @@ impl MyModule {
             );
         }
 
-        if merged.companion_resetprop {
-            // 全属性走 companion resetprop（getprop 和进程内读取一致）。
-            //
-            // 同时在进程内做一遍 COW（hybrid）：
-            //   1. 消除 D1 冷启动窗口 —— 全局 properties 要等 `FG == 包名` 事件才 apply，
-            //      在这之前 app 早期读取会看到真值；进程内 patch 发生在
-            //      `pre_app_specialize`，早于任何 app 代码。
-            //   2. 修复「app 域不可读的属性区」（如 HyperOS 的 vendor_default_prop）：
-            //      companion 写得进文件但 app 读不到，只有进程内私有副本可见。
-            //   3. COW 克隆会把被克隆节点的 `context_` 改写成 app 可读 context
-            //      （见 `PropBackend::repoint_area_and_relabel`），否则 bionic 在
-            //      specialize 后的 SELinux 复查会 munmap 掉克隆（真机实测）。
-            // 全局与进程内写的是同一批值，getprop 与进程内读取仍然一致。
+        if merged.companion_resetprop && !is_isolated {
             let _ = cow_props::apply_cow_spoof(&prop_map, &explicit_props);
 
             let delete_props = Config::build_delete_props_list(&merged);
@@ -283,10 +261,6 @@ impl MyModule {
                 }
             }
         } else {
-            // 严格 COW：COW 无法处理的属性不再降级为全局 resetprop——
-            // 自动 fallback 会修改全局属性（getprop/其他 app 可见），破坏
-            // COW 模式的 per-process 隔离承诺。需要全局生效（getprop 子进程
-            // 可见、__DELETE__ 删除属性）时显式开启 companion_resetprop。
             let unfound_props = match cow_props::apply_cow_spoof(&prop_map, &explicit_props) {
                 Ok(unfound) => unfound,
                 Err(e) => {
@@ -295,56 +269,49 @@ impl MyModule {
                 }
             };
 
-            for (key, value) in &unfound_props {
-                warn!(
-                    "Strict COW cannot apply '{key}' ({} bytes) for {package_name}; \
-                     enable companion_resetprop for global fallback",
-                    value.len()
-                );
-            }
+            if !is_isolated {
+                for (key, value) in &unfound_props {
+                    warn!(
+                        "Strict COW cannot apply '{key}' ({} bytes) for {package_name};                          enable companion_resetprop for global fallback",
+                        value.len()
+                    );
+                }
 
-            let delete_props = Config::build_delete_props_list(&merged);
-            for key in &delete_props {
-                warn!(
-                    "Strict COW cannot delete '{key}' for {package_name}; \
-                     enable companion_resetprop to use __DELETE__"
-                );
-            }
+                let delete_props = Config::build_delete_props_list(&merged);
+                for key in &delete_props {
+                    warn!(
+                        "Strict COW cannot delete '{key}' for {package_name};                          enable companion_resetprop to use __DELETE__"
+                    );
+                }
 
-            // dpi 与属性伪装无关（companion 经 wm density 修改全局 settings），
-            // 配置了仍走 companion。
-            if merged.dpi.is_some() {
-                let empty: HashMap<String, String> = HashMap::new();
-                let no_explicit: HashSet<String> = HashSet::new();
-                if let Err(e) = spoof_system_props_via_companion(
-                    api,
-                    &empty,
-                    &no_explicit,
-                    &[],
-                    &package_name,
-                    merged.dpi,
-                    config.debug,
-                ) {
-                    error!("Companion dpi failed: {e:?}");
-                } else if config.debug {
-                    info!("Companion dpi applied for {package_name}");
+                if merged.dpi.is_some() {
+                    let empty: HashMap<String, String> = HashMap::new();
+                    let no_explicit: HashSet<String> = HashSet::new();
+                    if let Err(e) = spoof_system_props_via_companion(
+                        api,
+                        &empty,
+                        &no_explicit,
+                        &[],
+                        &package_name,
+                        merged.dpi,
+                        config.debug,
+                    ) {
+                        error!("Companion dpi failed: {e:?}");
+                    } else if config.debug {
+                        info!("Companion dpi applied for {package_name}");
+                    }
                 }
             }
         }
 
-        // ②-bis 不可读 context 的进程内合成（S4）
-        //   有些属性区对 app 域不可读（如 HyperOS 的 vendor_default_prop）：companion
-        //   全局 resetprop 写得进文件但 app 读不到，严格 COW 也会因「路由区未映射」
-        //   跳过。这里对 custom_props 里**显式**写出的这类 key，在进程内合成匿名
-        //   属性区并挂到对应 context 节点，使 SystemProperties.get 在本进程可见。
-        //   两种模式都执行：它只补「本进程永远读不到」的缺口，不改任何真实映射。
+        // ②-bis Unreadable-context property synthesis
         if let Err(e) =
             cow_props::apply_unreadable_ctx_synth(&prop_map, &explicit_props, &merged.hide_maps)
         {
             warn!("Unreadable-context property synth failed: {e:#}");
         }
 
-        // ③ DlClose（DRM hook 驻留时保留库，其余进程始终卸载）
+        // ③ DlClose only if no hooks remain resident
         if !KEEP_RESIDENT.load(Ordering::Acquire) {
             api.set_option(ZygiskOption::DlCloseModuleLibrary);
         }
@@ -352,8 +319,6 @@ impl MyModule {
     }
 
     fn extract_android_user_id(args: &<V4 as ZygiskRaw>::AppSpecializeArgs) -> u32 {
-        // Android 的 app UID = userId * 100000 + appId
-        // 这里的 userId 对应 /data/user/<userId>/... 里的数字
         const AID_USER_OFFSET: u32 = 100_000;
         let uid = *args.uid;
         if uid <= 0 {
@@ -362,13 +327,22 @@ impl MyModule {
         (uid as u32) / AID_USER_OFFSET
     }
 
-    fn extract_package_name(
+    fn extract_process_identity(
         env: &mut EnvUnowned,
         args: &<V4 as ZygiskRaw>::AppSpecializeArgs,
-    ) -> anyhow::Result<String> {
-        let result: String = env
+    ) -> anyhow::Result<(String, bool)> {
+        let mut is_isolated = false;
+        let pkg: String = env
             .with_env(|_jenv| -> Result<String, jni::errors::Error> {
                 let app_data_dir = args.app_data_dir.to_string();
+                let nice_name = args.nice_name.to_string();
+
+                if app_data_dir.is_empty()
+                    || nice_name.contains(":sandboxed_process")
+                    || nice_name.contains(":privileged_process")
+                {
+                    is_isolated = true;
+                }
 
                 if let Some(package) = app_data_dir.rsplit('/').next()
                     && !package.is_empty()
@@ -376,21 +350,17 @@ impl MyModule {
                     return Ok(package.to_string());
                 }
 
-                let nice_name = args.nice_name.to_string();
-
-                let mut nice_name: String = nice_name;
-                if let Some(idx) = nice_name.find(':') {
-                    nice_name.truncate(idx);
+                let mut proc_pkg = nice_name;
+                if let Some(idx) = proc_pkg.find(':') {
+                    proc_pkg.truncate(idx);
                 }
-
-                Ok(nice_name)
+                Ok(proc_pkg)
             })
             .resolve::<ThrowRuntimeExAndDefault>();
-        Ok(result)
+        Ok((pkg, is_isolated))
     }
 }
 
-/// 从 companion 取某个包的预渲染 spec（内存，不落盘），按 `pkg@uid` → 裸包名顺序尝试。
 fn load_config_for(
     api: &mut ZygiskApi<V4>,
     package_with_user: &str,
@@ -413,7 +383,6 @@ fn configure_log_level(debug_enabled: bool) {
     let level = if debug_enabled {
         LevelFilter::Info
     } else {
-        // 非 debug 不打印任何日志（Error 也不落盘）。
         LevelFilter::Off
     };
     log::set_max_level(level);
@@ -437,8 +406,5 @@ fn flush_log_buffer_to_companion(api: &mut ZygiskApi<V4>) -> anyhow::Result<()> 
     Ok(())
 }
 
-// Note: The register_module macro should handle the EnvUnowned properly
-// The unwrap_unchecked issue is a macro expansion problem in jni 0.22
-// We'll let the macro handle this internally
 zygisk_api::register_module!(MyModule);
 zygisk_api::register_companion!(handle_companion_request);

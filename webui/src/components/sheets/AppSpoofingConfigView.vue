@@ -312,6 +312,64 @@
             </div>
             <M3Switch v-model="spoofInstallerPlay" size="md" />
           </div>
+
+          <div class="toggle-row adv-switch-row">
+            <div class="toggle-copy">
+              <span class="t-title-sm copy-title">Full Browser &amp; WebView Shield</span>
+              <span class="t-body-sm copy-sub"
+                >Spoof WebGL/Vulkan GPU, uname(), /proc/cpuinfo, /proc/net &amp; HTTP UA (plus
+                VPN/ADB)</span
+              >
+            </div>
+            <M3Switch
+              :model-value="form.browser_spoof"
+              size="md"
+              @update:model-value="onToggleBrowserSpoof"
+            />
+          </div>
+
+          <div v-if="form.browser_spoof" class="fields-grid">
+            <div class="field-group">
+              <label for="cfg-gpu-vendor" class="t-label-md field-label">GPU Vendor</label>
+              <input
+                id="cfg-gpu-vendor"
+                v-model="form.gpu_vendor"
+                type="text"
+                placeholder="Auto (SoC-matched)"
+                class="st-input"
+              />
+            </div>
+            <div class="field-group">
+              <label for="cfg-gpu-renderer" class="t-label-md field-label">GPU Renderer</label>
+              <input
+                id="cfg-gpu-renderer"
+                v-model="form.gpu_renderer"
+                type="text"
+                placeholder="Auto (e.g. Adreno 830)"
+                class="st-input"
+              />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="t-label-md field-label">Live Android ID (No-Reboot Binder Hook)</label>
+            <div class="serial-inline">
+              <input
+                v-model="form.android_id"
+                type="text"
+                maxlength="16"
+                placeholder="Optional 16-hex instant SSAID"
+                class="st-input t-mono-md"
+              />
+              <button
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
+                @click="form.android_id = generateRandomSsaid()"
+              >
+                New
+              </button>
+            </div>
+          </div>
         </article>
 
         <!-- 5. Device & Build Properties Card (Full Mode) -->
@@ -619,6 +677,10 @@ const form = reactive({
   timezone: '',
   hide_vpn: false,
   hide_adb: false,
+  browser_spoof: false,
+  gpu_vendor: '',
+  gpu_renderer: '',
+  android_id: '',
   force_denylist_unmount: false,
   companion_resetprop: false,
 })
@@ -680,7 +742,21 @@ function splitBoardHardware(raw: string): { hardware?: string; board?: string } 
   return { board: clean, hardware: clean }
 }
 
-function applyDeviceInfoToForm(info?: DeviceInfo | null) {
+function applyDeviceInfoToForm(info?: DeviceInfo | null, preserveUserChoices = false) {
+  const prevHideVpn = form.hide_vpn
+  const prevHideAdb = form.hide_adb
+  const prevBrowserSpoof = form.browser_spoof
+  const prevGpuVendor = form.gpu_vendor
+  const prevGpuRenderer = form.gpu_renderer
+  const prevAndroidId = form.android_id
+  const prevInstaller = spoofInstallerPlay.value
+  const prevUnmount = form.force_denylist_unmount
+  const prevCompanion = form.companion_resetprop
+  const prevLocale = form.locale
+  const prevTimezone = form.timezone
+  const prevCarrier = { ...carrier }
+  const prevRawProps = rawCustomProps.value
+
   form.brand = info?.brand || ''
   form.manufacturer = info?.manufacturer || ''
   form.model = info?.model || ''
@@ -699,14 +775,50 @@ function applyDeviceInfoToForm(info?: DeviceInfo | null) {
   form.display_id = info?.display_id || ''
   form.incremental = info?.incremental || ''
   form.marketname = info?.marketname || ''
-  form.force_denylist_unmount = Boolean(info?.force_denylist_unmount)
-  form.companion_resetprop = Boolean(info?.companion_resetprop)
-  form.hide_vpn = Boolean(info?.hide_vpn)
-  form.hide_adb = Boolean(info?.hide_adb)
-  spoofInstallerPlay.value = info?.spoof_installer === 'com.android.vending'
+
+  form.force_denylist_unmount =
+    info?.force_denylist_unmount !== undefined
+      ? Boolean(info.force_denylist_unmount)
+      : preserveUserChoices
+        ? prevUnmount
+        : false
+  form.companion_resetprop =
+    info?.companion_resetprop !== undefined
+      ? Boolean(info.companion_resetprop)
+      : preserveUserChoices
+        ? prevCompanion
+        : false
+  form.hide_vpn =
+    info?.hide_vpn !== undefined
+      ? Boolean(info.hide_vpn)
+      : preserveUserChoices
+        ? prevHideVpn
+        : false
+  form.hide_adb =
+    info?.hide_adb !== undefined
+      ? Boolean(info.hide_adb)
+      : preserveUserChoices
+        ? prevHideAdb
+        : false
+  form.browser_spoof =
+    info?.browser_spoof !== undefined
+      ? Boolean(info.browser_spoof)
+      : preserveUserChoices
+        ? prevBrowserSpoof
+        : false
+  form.gpu_vendor = info?.gpu_vendor || (preserveUserChoices ? prevGpuVendor : '')
+  form.gpu_renderer = info?.gpu_renderer || (preserveUserChoices ? prevGpuRenderer : '')
+  form.android_id = info?.android_id || (preserveUserChoices ? prevAndroidId : '')
+  spoofInstallerPlay.value =
+    info?.spoof_installer !== undefined
+      ? info.spoof_installer === 'com.android.vending'
+      : preserveUserChoices
+        ? prevInstaller
+        : false
+
   const c0 = extractCarrierState(info?.custom_props)
-  form.locale = info?.locale || c0.locale || ''
-  form.timezone = info?.timezone || c0.timezone || ''
+  form.locale = info?.locale || c0.locale || (preserveUserChoices ? prevLocale : '')
+  form.timezone = info?.timezone || c0.timezone || (preserveUserChoices ? prevTimezone : '')
 
   const hwParts = [info?.hardware, info?.board].filter(Boolean)
   boardHardware.value =
@@ -718,12 +830,14 @@ function applyDeviceInfoToForm(info?: DeviceInfo | null) {
   sdkInput.value = typeof info?.sdk_int === 'number' ? String(info.sdk_int) : ''
 
   const c = extractCarrierState(info?.custom_props)
-  carrier.carrierName = c.carrierName
-  carrier.plmn = c.plmn
-  carrier.country = c.country
-  carrier.timezone = c.timezone
-  carrier.locale = c.locale
-  rawCustomProps.value = extractNonCarrierPropsText(info?.custom_props)
+  const usePrevCarrier = preserveUserChoices && !hasCarrierState(c)
+  carrier.carrierName = usePrevCarrier ? prevCarrier.carrierName : c.carrierName
+  carrier.plmn = usePrevCarrier ? prevCarrier.plmn : c.plmn
+  carrier.country = usePrevCarrier ? prevCarrier.country : c.country
+  carrier.timezone = usePrevCarrier ? prevCarrier.timezone : c.timezone
+  carrier.locale = usePrevCarrier ? prevCarrier.locale : c.locale
+  const nextRaw = extractNonCarrierPropsText(info?.custom_props)
+  rawCustomProps.value = nextRaw || (preserveUserChoices ? prevRawProps : '')
 }
 
 function hydrateFromStore(pkg: string) {
@@ -773,9 +887,18 @@ function onToggleSsaid(next: boolean) {
   }
 }
 
+function onToggleBrowserSpoof(next: boolean) {
+  form.browser_spoof = next
+  if (next && (!form.hide_vpn || !form.hide_adb)) {
+    form.hide_vpn = true
+    form.hide_adb = true
+    showToast('Browser Shield enabled (VPN & ADB also hidden)', 'success')
+  }
+}
+
 function onPickDevice(result: DevicePickResult) {
   selectedTemplateName.value = result.name
-  applyDeviceInfoToForm(result.template)
+  applyDeviceInfoToForm(result.template, true)
   identitySource.value = 'custom'
   appMode.value = 'full'
   showToast(`Loaded ${result.name}`)
@@ -840,6 +963,10 @@ function buildDeviceInfoPayload(): DeviceInfo {
   if (form.timezone.trim()) info.timezone = form.timezone.trim()
   if (form.hide_vpn) info.hide_vpn = true
   if (form.hide_adb) info.hide_adb = true
+  if (form.browser_spoof) info.browser_spoof = true
+  if (form.gpu_vendor.trim()) info.gpu_vendor = form.gpu_vendor.trim()
+  if (form.gpu_renderer.trim()) info.gpu_renderer = form.gpu_renderer.trim()
+  if (form.android_id.trim()) info.android_id = form.android_id.trim().toLowerCase()
   if (spoofInstallerPlay.value) info.spoof_installer = 'com.android.vending'
   if (form.force_denylist_unmount) info.force_denylist_unmount = true
   if (form.companion_resetprop) info.companion_resetprop = true
@@ -872,6 +999,10 @@ async function onSaveAndApply() {
 
   if (wantSsaid && !isValidSsaid(ssaidHex.value)) {
     showToast('Android ID must be 16 hex characters', 'error')
+    return
+  }
+  if (form.android_id.trim() && !isValidSsaid(form.android_id.trim())) {
+    showToast('Live Android ID must be 16 hex characters', 'error')
     return
   }
 

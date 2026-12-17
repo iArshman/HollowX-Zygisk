@@ -172,6 +172,12 @@ fn app_table(merged: &MergedAppConfig, package: &str) -> toml::Value {
     push_opt(&mut app, "locale", &merged.locale);
     push_opt(&mut app, "timezone", &merged.timezone);
     push_opt(&mut app, "spoof_installer", &merged.spoof_installer);
+    push_opt(&mut app, "gpu_vendor", &merged.gpu_vendor);
+    push_opt(&mut app, "gpu_renderer", &merged.gpu_renderer);
+    push_opt(&mut app, "android_id", &merged.android_id);
+    if merged.browser_spoof {
+        app.insert("browser_spoof".to_string(), toml::Value::Boolean(true));
+    }
     if merged.hide_vpn {
         app.insert("hide_vpn".to_string(), toml::Value::Boolean(true));
     }

@@ -80,6 +80,14 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub spoof_installer: Option<String>,
     #[serde(default)]
+    pub browser_spoof: Option<bool>,
+    #[serde(default)]
+    pub gpu_vendor: Option<String>,
+    #[serde(default)]
+    pub gpu_renderer: Option<String>,
+    #[serde(default)]
+    pub android_id: Option<String>,
+    #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]
     pub force_denylist_unmount: Option<bool>,
@@ -154,6 +162,14 @@ pub struct DeviceTemplate {
     #[serde(default)]
     pub spoof_installer: Option<String>,
     #[serde(default)]
+    pub browser_spoof: Option<bool>,
+    #[serde(default)]
+    pub gpu_vendor: Option<String>,
+    #[serde(default)]
+    pub gpu_renderer: Option<String>,
+    #[serde(default)]
+    pub android_id: Option<String>,
+    #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]
     pub force_denylist_unmount: Option<bool>,
@@ -225,6 +241,14 @@ pub struct AppConfig {
     pub hide_adb: Option<bool>,
     #[serde(default)]
     pub spoof_installer: Option<String>,
+    #[serde(default)]
+    pub browser_spoof: Option<bool>,
+    #[serde(default)]
+    pub gpu_vendor: Option<String>,
+    #[serde(default)]
+    pub gpu_renderer: Option<String>,
+    #[serde(default)]
+    pub android_id: Option<String>,
     #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]

@@ -59,6 +59,10 @@ struct Profile<'a> {
     hide_vpn: Option<bool>,
     hide_adb: Option<bool>,
     spoof_installer: &'a Option<String>,
+    browser_spoof: Option<bool>,
+    gpu_vendor: &'a Option<String>,
+    gpu_renderer: &'a Option<String>,
+    android_id: &'a Option<String>,
     custom_props: &'a Option<HashMap<String, String>>,
     force_denylist_unmount: Option<bool>,
     hide_maps: Option<&'a Vec<String>>,
@@ -103,6 +107,10 @@ macro_rules! impl_profile_source {
                     hide_vpn,
                     hide_adb,
                     spoof_installer,
+                    browser_spoof,
+                    gpu_vendor,
+                    gpu_renderer,
+                    android_id,
                     custom_props,
                     force_denylist_unmount,
                     hide_maps,
@@ -138,6 +146,10 @@ macro_rules! impl_profile_source {
                     hide_vpn: *hide_vpn,
                     hide_adb: *hide_adb,
                     spoof_installer,
+                    browser_spoof: *browser_spoof,
+                    gpu_vendor,
+                    gpu_renderer,
+                    android_id,
                     custom_props,
                     force_denylist_unmount: *force_denylist_unmount,
                     hide_maps: hide_maps.as_ref(),
@@ -219,6 +231,10 @@ impl Config {
             hide_vpn: p.hide_vpn.unwrap_or(false),
             hide_adb: p.hide_adb.unwrap_or(self.stealth_adb_usb),
             spoof_installer: p.spoof_installer.clone(),
+            browser_spoof: p.browser_spoof.unwrap_or(false),
+            gpu_vendor: p.gpu_vendor.clone(),
+            gpu_renderer: p.gpu_renderer.clone(),
+            android_id: p.android_id.clone(),
             custom_props: p.custom_props.clone(),
             force_denylist_unmount: p
                 .force_denylist_unmount
@@ -275,6 +291,10 @@ pub struct MergedAppConfig {
     pub hide_vpn: bool,
     pub hide_adb: bool,
     pub spoof_installer: Option<String>,
+    pub browser_spoof: bool,
+    pub gpu_vendor: Option<String>,
+    pub gpu_renderer: Option<String>,
+    pub android_id: Option<String>,
     pub custom_props: Option<HashMap<String, String>>,
     pub force_denylist_unmount: bool,
     /// 要从 /proc/self/maps 中清除的属性映射模式列表
@@ -319,6 +339,10 @@ impl MergedAppConfig {
         if let Some(hv) = p.hide_vpn { self.hide_vpn = hv; }
         if let Some(ha) = p.hide_adb { self.hide_adb = ha; }
         if p.spoof_installer.is_some() { self.spoof_installer = p.spoof_installer.clone(); }
+        if let Some(bs) = p.browser_spoof { self.browser_spoof = bs; }
+        if p.gpu_vendor.is_some() { self.gpu_vendor = p.gpu_vendor.clone(); }
+        if p.gpu_renderer.is_some() { self.gpu_renderer = p.gpu_renderer.clone(); }
+        if p.android_id.is_some() { self.android_id = p.android_id.clone(); }
         if let Some(force) = p.force_denylist_unmount { self.force_denylist_unmount = force; }
         if let Some(hide_maps) = p.hide_maps { self.hide_maps = hide_maps.clone(); }
         if let Some(cr) = p.companion_resetprop { self.companion_resetprop = cr; }
@@ -360,6 +384,10 @@ impl MergedAppConfig {
             || self.hide_vpn
             || self.hide_adb
             || self.spoof_installer.is_some()
+            || self.browser_spoof
+            || self.gpu_vendor.is_some()
+            || self.gpu_renderer.is_some()
+            || self.android_id.is_some()
             || self.custom_props.as_ref().is_some_and(|m| !m.is_empty())
     }
 
@@ -505,11 +533,89 @@ impl MergedAppConfig {
         (alpha, plmn, iso)
     }
 
+    /// Effective live Android ID (16-char lowercase hex) for `Settings.Secure.android_id` Binder hook.
+    pub fn effective_android_id(&self) -> Option<String> {
+        let raw = field_str(&self.android_id)?.trim();
+        if raw.len() == 16 && raw.bytes().all(|b| b.is_ascii_hexdigit()) {
+            Some(raw.to_ascii_lowercase())
+        } else {
+            None
+        }
+    }
+
+    /// Effective device name reported to `Settings.Global.device_name`.
+    pub fn effective_device_name(&self) -> Option<&str> {
+        field_str(&self.marketname).or_else(|| field_str(&self.model))
+    }
+
+    /// Effective OpenGL/WebGL `(vendor, renderer)` inferred from SoC/hardware or explicit overrides.
+    pub fn effective_gpu_info(&self) -> (String, String) {
+        let explicit_vendor = field_str(&self.gpu_vendor).map(str::to_string);
+        let explicit_renderer = field_str(&self.gpu_renderer).map(str::to_string);
+        if let (Some(v), Some(r)) = (&explicit_vendor, &explicit_renderer) {
+            return (v.clone(), r.clone());
+        }
+
+        let soc = field_str(&self.soc_model).unwrap_or("").to_ascii_lowercase();
+        let plat = field_str(&self.soc_platform).unwrap_or("").to_ascii_lowercase();
+        let hw = field_str(&self.hardware).unwrap_or("").to_ascii_lowercase();
+        let brand = field_str(&self.brand).unwrap_or("").to_ascii_lowercase();
+
+        let (def_vendor, def_renderer) = if soc.contains("8750") || plat == "sun" {
+            ("Qualcomm", "Adreno (TM) 830")
+        } else if soc.contains("8650") || plat == "pineapple" {
+            ("Qualcomm", "Adreno (TM) 750")
+        } else if soc.contains("8550") || plat == "kalama" {
+            ("Qualcomm", "Adreno (TM) 740")
+        } else if soc.contains("8450") || soc.contains("8475") || plat == "taro" {
+            ("Qualcomm", "Adreno (TM) 730")
+        } else if soc.contains("765") || soc.contains("7+ gen") {
+            ("Qualcomm", "Adreno (TM) 732")
+        } else if soc.contains("tensor g4") || plat == "zumapro" {
+            ("ARM", "Mali-G715")
+        } else if soc.contains("tensor g3") || plat == "zuma" {
+            ("ARM", "Mali-G715")
+        } else if soc.contains("tensor") || hw.contains("oriole") || hw.contains("cheetah") {
+            ("ARM", "Mali-G78")
+        } else if soc.contains("6991") || plat.contains("mt6991") {
+            ("ARM", "Mali-G925-Immortalis MC12")
+        } else if soc.contains("6989") || plat.contains("mt6989") || soc.contains("dimensity") || hw.starts_with("mt") {
+            ("ARM", "Mali-G720-Immortalis MC12")
+        } else if soc.contains("2400") || plat.contains("s5e9945") {
+            ("Samsung", "Samsung Xclipse 940")
+        } else if soc.contains("exynos") || plat.contains("exynos") || plat.contains("s5e") {
+            ("ARM", "Mali-G78")
+        } else if brand == "google" {
+            ("ARM", "Mali-G715")
+        } else {
+            ("Qualcomm", "Adreno (TM) 750")
+        };
+
+        (
+            explicit_vendor.unwrap_or_else(|| def_vendor.to_string()),
+            explicit_renderer.unwrap_or_else(|| def_renderer.to_string()),
+        )
+    }
+
     /// Returns true if any feature requiring the pure-Zygisk BinderProxy engine is enabled.
     pub fn needs_binder_hook(&self) -> bool {
         let (alpha, plmn, iso) = self.effective_carrier_info();
         let has_carrier = alpha.is_some() || plmn.is_some() || iso.is_some();
         let has_installer = field_str(&self.spoof_installer).is_some();
-        self.hide_vpn || self.hide_adb || has_installer || has_carrier
+        let has_android_id = self.effective_android_id().is_some();
+        self.hide_vpn
+            || self.hide_adb
+            || self.browser_spoof
+            || has_installer
+            || has_carrier
+            || has_android_id
+    }
+
+    /// Returns true if native PLT/GL/uname/ifaddrs/proc hooks should be installed.
+    pub fn needs_native_hook(&self) -> bool {
+        self.hide_vpn
+            || self.browser_spoof
+            || field_str(&self.gpu_vendor).is_some()
+            || field_str(&self.gpu_renderer).is_some()
     }
 }

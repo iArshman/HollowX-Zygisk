@@ -124,18 +124,20 @@ fn build(release: bool, verbose: bool) -> Result<()> {
     let _ = fs::remove_dir_all(&temp_dir);
     fs::create_dir_all(&temp_dir)?;
 
-    let mut cargo = cargo_ndk();
-    let args = vec!["build", "--target", "aarch64-linux-android"];
-    cargo.args(args);
-    if release {
-        cargo.arg("--release");
+    for (abi, target) in [
+        ("arm64-v8a", "aarch64-linux-android"),
+        ("armeabi-v7a", "armv7-linux-androideabi"),
+    ] {
+        let mut cargo = cargo_ndk(abi);
+        cargo.args(["build", "--target", target]);
+        if release {
+            cargo.arg("--release");
+        }
+        if verbose {
+            cargo.arg("--verbose");
+        }
+        run_command(&mut cargo, &format!("cargo ndk build ({abi})"))?;
     }
-
-    if verbose {
-        cargo.arg("--verbose");
-    }
-
-    run_command(&mut cargo, "cargo ndk build")?;
     // TODO(remove-cli): device_faker_cli 已不随模块打包（WebUI 的「ZIP/属性 → 模板」转换
     // 已在 utils/propsToTemplate.ts 纯前端实现，模块运行期也不需要它）。仍保留 crate 作为
     // 开发/排障用的命令行工具（`cargo run -p device_faker_cli -- ...`）。若确认无人再用，
@@ -155,25 +157,32 @@ fn build(release: bool, verbose: bool) -> Result<()> {
     if temp_dir.join(".gitignore").exists() {
         fs::remove_file(temp_dir.join(".gitignore")).context("failed to drop .gitignore")?;
     }
-    let so_source = bin_path(release);
-    if !so_source.exists() {
-        bail!(
-            "{} was not produced by the build (see the build output above)",
-            so_source.display()
+    let _ = fs::create_dir_all(module_dir.join("zygisk"));
+    let _ = fs::create_dir_all(temp_dir.join("zygisk"));
+    for (target, dst_name) in [
+        ("aarch64-linux-android", "arm64-v8a.so"),
+        ("armv7-linux-androideabi", "armeabi-v7a.so"),
+    ] {
+        let so_source = bin_path(target, release);
+        if !so_source.exists() {
+            bail!(
+                "{} was not produced by the build (see the build output above)",
+                so_source.display()
+            );
+        }
+        let rel_dst = format!("zygisk/{dst_name}");
+        file::copy(
+            &so_source,
+            temp_dir.join(&rel_dst),
+            &file::CopyOptions::new().overwrite(true),
+        )
+        .with_context(|| format!("failed to stage {rel_dst}"))?;
+        let _ = file::copy(
+            &so_source,
+            module_dir.join(&rel_dst),
+            &file::CopyOptions::new().overwrite(true),
         );
     }
-    file::copy(
-        &so_source,
-        temp_dir.join("zygisk/arm64-v8a.so"),
-        &file::CopyOptions::new().overwrite(true),
-    )
-    .context("failed to stage zygisk/arm64-v8a.so")?;
-    let _ = fs::create_dir_all(module_dir.join("zygisk"));
-    let _ = file::copy(
-        &so_source,
-        module_dir.join("zygisk/arm64-v8a.so"),
-        &file::CopyOptions::new().overwrite(true),
-    );
     let build_type = if release { "release" } else { "debug" };
     let package_path = Path::new("output").join(format!("HollowX-{build_type}.zip"));
 
@@ -216,6 +225,8 @@ fn check(release: bool, verbose: bool) -> Result<()> {
         "check",
         "--target",
         "aarch64-linux-android",
+        "--target",
+        "armv7-linux-androideabi",
         "-Z",
         "trim-paths",
     ]);
@@ -255,7 +266,7 @@ fn format(verbose: bool) -> Result<()> {
 
 fn lint(fix: bool) -> Result<()> {
     let command_builder = |fix: bool| {
-        let mut command = cargo_ndk();
+        let mut command = cargo_ndk("arm64-v8a");
         command.arg("clippy");
         if fix {
             command.args(["--fix", "--allow-dirty", "--allow-staged", "--all"]);
@@ -327,17 +338,17 @@ fn temp_dir(release: bool) -> PathBuf {
         .join(if release { "release" } else { "debug" })
 }
 
-fn bin_path(release: bool) -> PathBuf {
+fn bin_path(target: &str, release: bool) -> PathBuf {
     Path::new("target")
-        .join("aarch64-linux-android")
+        .join(target)
         .join(if release { "release" } else { "debug" })
         .join("libzygisk.so")
 }
 
-fn cargo_ndk() -> Command {
+fn cargo_ndk(abi: &str) -> Command {
     let mut command = Command::new("cargo");
     command
-        .args(["+nightly", "ndk", "--platform", "31", "-t", "arm64-v8a"])
+        .args(["+nightly", "ndk", "--platform", "31", "-t", abi])
         .env("RUSTFLAGS", "-C default-linker-libraries");
     command
 }

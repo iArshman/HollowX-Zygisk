@@ -67,6 +67,24 @@
       <button
         type="button"
         class="st-chip"
+        :class="{ 'is-active': activeFilter === 'browser' }"
+        :aria-pressed="activeFilter === 'browser'"
+        @click="selectFilter('browser')"
+      >
+        <span
+          v-if="activeFilter === 'browser'"
+          class="material-symbols-outlined"
+          style="font-size: 16px"
+          aria-hidden="true"
+        >
+          check
+        </span>
+        <span>Browsers ({{ browserCount }})</span>
+      </button>
+
+      <button
+        type="button"
+        class="st-chip"
         :class="{ 'is-active': activeFilter === 'system' }"
         :aria-pressed="activeFilter === 'system'"
         @click="selectFilter('system')"
@@ -200,6 +218,12 @@
             {{ appDrmTag(app.packageName) }}
           </span>
           <span
+            v-if="hasBrowserShield(app.packageName)"
+            class="mode-pill mode-pill--tertiary t-label-md"
+          >
+            Browser Shield
+          </span>
+          <span
             v-if="appCarrierTag(app.packageName)"
             class="mode-pill mode-pill--surface t-label-md"
           >
@@ -239,7 +263,35 @@ import { OFFLINE_DEVICE_PRESETS, presetToTemplate } from '../utils/offlinePreset
 import { showToast } from '../utils/toast'
 import type { InstalledApp } from '../types'
 
-type AppFilter = 'active' | 'user' | 'system' | 'all'
+type AppFilter = 'active' | 'browser' | 'user' | 'system' | 'all'
+
+const BROWSER_KEYWORDS = [
+  'chrome',
+  'brave',
+  'firefox',
+  'fennec',
+  'edge',
+  'opera',
+  'kiwi',
+  'duckduckgo',
+  'sbrowser',
+  'vivaldi',
+  'yandex',
+  'ucbrowser',
+  'webview',
+  'browser',
+  'cromite',
+  'torproject',
+  'mises',
+  'via.gp',
+  'mark.via',
+]
+
+function isBrowserPackage(app: InstalledApp): boolean {
+  const pkg = app.packageName.toLowerCase()
+  const name = app.appName.toLowerCase()
+  return BROWSER_KEYWORDS.some((kw) => pkg.includes(kw) || name.includes(kw))
+}
 
 const appsStore = useAppsStore()
 const configStore = useConfigStore()
@@ -307,10 +359,15 @@ const allMergedApps = computed<InstalledApp[]>(() => {
   })
 })
 
+const browserCount = computed(
+  () => allMergedApps.value.filter((app) => isBrowserPackage(app)).length
+)
+
 const displayedApps = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   return allMergedApps.value.filter((app) => {
     if (activeFilter.value === 'active' && !hasCustomOverride(app.packageName)) return false
+    if (activeFilter.value === 'browser' && !isBrowserPackage(app)) return false
     if (activeFilter.value === 'user' && app.isSystem) return false
     if (activeFilter.value === 'system' && !app.isSystem) return false
     if (!q) return true
@@ -346,7 +403,7 @@ onMounted(async () => {
 
 async function selectFilter(next: AppFilter) {
   activeFilter.value = next
-  if (next === 'system' || next === 'all') {
+  if (next === 'system' || next === 'all' || next === 'browser') {
     await appsStore.ensureSystemAppsLoaded()
   }
 }
@@ -357,6 +414,16 @@ function appDeviceLabel(pkg: string): string {
   const direct = configStore.getAppConfig(pkg)
   if (direct) return direct.model || direct.marketname || direct.brand || 'Custom Device'
   return ''
+}
+
+function hasBrowserShield(pkg: string): boolean {
+  const direct = configStore.getAppConfig(pkg)
+  if (direct?.browser_spoof) return true
+  const tplName = configStore.getAppTemplate(pkg)
+  if (tplName) {
+    return Boolean(configStore.getTemplate(tplName)?.browser_spoof)
+  }
+  return false
 }
 
 function appDrmTag(pkg: string): string {
@@ -395,6 +462,9 @@ function fallbackIconFor(app: InstalledApp): string {
   }
   if (p.includes('photo') || p.includes('camera') || p.includes('gallery')) {
     return 'photo_library'
+  }
+  if (isBrowserPackage(app)) {
+    return 'public'
   }
   if (p.includes('bank') || p.includes('pay') || p.includes('wallet')) {
     return 'account_balance'

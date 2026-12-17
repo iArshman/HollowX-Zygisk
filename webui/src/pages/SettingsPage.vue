@@ -244,6 +244,33 @@
           @change="onConvertFile"
         />
       </div>
+      <div class="set-row">
+        <div class="set-copy">
+          <span class="t-title-sm set-title">Backup &amp; Restore Config</span>
+          <span class="t-body-sm set-sub"
+            >Export or restore all profiles, per-app shields, and SSAID targets</span
+          >
+        </div>
+        <div class="backup-actions">
+          <button type="button" class="st-pill-btn st-pill-btn--surface" @click="exportFullBackup">
+            Export
+          </button>
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--secondary"
+            @click="triggerBackupImport"
+          >
+            Restore
+          </button>
+          <input
+            ref="backupInput"
+            type="file"
+            accept=".json"
+            class="sr-hidden"
+            @change="onRestoreBackupFile"
+          />
+        </div>
+      </div>
     </article>
 
     <!-- 5. About HollowX Card -->
@@ -266,6 +293,8 @@
         <span class="about-pill t-mono-sm">1,670 Carriers</span>
         <span class="about-pill t-mono-sm">Widevine DRM</span>
         <span class="about-pill t-mono-sm">BinderProxy Shields</span>
+        <span class="about-pill t-mono-sm">Browser &amp; GPU Shield</span>
+        <span class="about-pill t-mono-sm">Native PLT Hooks</span>
         <span class="about-pill t-mono-sm">Locale &amp; TimeZone</span>
         <span class="about-pill t-mono-sm">Global + Per-App</span>
       </div>
@@ -308,7 +337,7 @@ import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useSsaidStore } from '../stores/ssaid'
 import { useNavigationStore } from '../stores/navigation'
-import type { AccentSeed, Settings } from '../types'
+import type { AccentSeed, Config, Settings } from '../types'
 import {
   convertPropertyTextToTemplate,
   convertZipEntriesToTemplate,
@@ -325,6 +354,7 @@ const restoringSsaid = ref(false)
 const resetConfirmOpen = ref(false)
 const resettingConfig = ref(false)
 const convertInput = ref<{ click: () => void; value: string } | null>(null)
+const backupInput = ref<{ click: () => void; value: string } | null>(null)
 
 const accentSeeds: { id: AccentSeed; label: string; swatch: string }[] = [
   { id: 'emerald', label: 'Cyan (Default)', swatch: '#85D2E0' },
@@ -421,6 +451,69 @@ async function onConvertFile(e: Event) {
     showToast(`Converted & saved "${name}"`, 'success')
   } catch (err) {
     showToast(err instanceof Error ? err.message : 'Failed to convert file', 'error')
+  } finally {
+    target.value = ''
+  }
+}
+
+function exportFullBackup() {
+  try {
+    const payload = JSON.stringify(
+      {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        config: configStore.config,
+        ssaidEnabled: ssaidStore.enabled,
+        ssaidTargets: ssaidStore.targets,
+      },
+      null,
+      2
+    )
+    const blob = new Blob([payload], { type: 'application/json' })
+    const url = globalThis.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    const day = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    a.download = `hollowx-backup-${day}.json`
+    a.click()
+    globalThis.URL.revokeObjectURL(url)
+    showToast('Backup exported', 'success')
+  } catch {
+    showToast('Failed to export backup', 'error')
+  }
+}
+
+function triggerBackupImport() {
+  backupInput.value?.click()
+}
+
+async function onRestoreBackupFile(e: Event) {
+  const target = e.target as unknown as { files?: FileList; value: string }
+  const file = target.files?.[0]
+  if (!file) return
+  try {
+    const parsed = JSON.parse(await file.text()) as {
+      config?: Config
+      ssaidEnabled?: boolean
+      ssaidTargets?: { package: string; ssaid: string }[]
+    }
+    if (!parsed || typeof parsed !== 'object' || !parsed.config) {
+      throw new Error('Invalid HollowX backup file')
+    }
+    await configStore.replaceConfig(parsed.config)
+    if (Array.isArray(parsed.ssaidTargets)) {
+      for (const item of parsed.ssaidTargets) {
+        if (item?.package && item?.ssaid) {
+          await ssaidStore.setTarget(item.package, item.ssaid)
+        }
+      }
+    }
+    if (typeof parsed.ssaidEnabled === 'boolean') {
+      await ssaidStore.setEnabled(parsed.ssaidEnabled)
+    }
+    showToast('Backup restored successfully', 'success')
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Failed to restore backup', 'error')
   } finally {
     target.value = ''
   }
@@ -535,6 +628,13 @@ async function onConvertFile(e: Event) {
 
 .set-chev {
   color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
+.backup-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 

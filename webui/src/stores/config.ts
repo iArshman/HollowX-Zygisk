@@ -521,6 +521,12 @@ export const useConfigStore = defineStore('config', () => {
     }
   }
 
+  async function replaceConfig(nextConfig: Config) {
+    config.value = sanitizeConfigForSave(nextConfig)
+    rebuildTemplateOrder()
+    await saveConfig()
+  }
+
   async function resetToDefaultConfig() {
     config.value = {
       default_force_denylist_unmount: false,
@@ -626,6 +632,7 @@ export const useConfigStore = defineStore('config', () => {
     setDebug,
     setDefaultForceDenylistUnmount,
     setStealthFlag,
+    replaceConfig,
     resetToDefaultConfig,
     isPackageConfigured,
   }

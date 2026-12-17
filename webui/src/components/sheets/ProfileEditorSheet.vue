@@ -179,6 +179,43 @@
         </div>
         <M3Switch v-model="spoofInstallerPlay" size="md" />
       </div>
+      <div class="pe-row">
+        <div class="pe-copy">
+          <span class="t-title-sm pe-title">Full Browser &amp; WebView Shield</span>
+          <span class="t-body-sm pe-sub">Spoof WebGL/Vulkan GPU, uname(), /proc &amp; HTTP UA</span>
+        </div>
+        <M3Switch v-model="form.browser_spoof" size="md" />
+      </div>
+      <div v-if="form.browser_spoof" class="pe-grid">
+        <div class="pe-field">
+          <label class="t-label-md pe-label">GPU Vendor</label>
+          <input
+            v-model="form.gpu_vendor"
+            type="text"
+            class="st-input"
+            placeholder="Auto (SoC-matched)"
+          />
+        </div>
+        <div class="pe-field">
+          <label class="t-label-md pe-label">GPU Renderer</label>
+          <input
+            v-model="form.gpu_renderer"
+            type="text"
+            class="st-input"
+            placeholder="Auto (Adreno / Mali)"
+          />
+        </div>
+      </div>
+      <div class="pe-field">
+        <label class="t-label-md pe-label">Live Android ID (No-Reboot)</label>
+        <input
+          v-model="form.android_id"
+          type="text"
+          maxlength="16"
+          class="st-input t-mono-md"
+          placeholder="Optional 16-hex instant SSAID"
+        />
+      </div>
     </article>
 
     <!-- Extra Custom Props -->
@@ -265,6 +302,10 @@ const form = reactive({
   timezone: '',
   hide_vpn: false,
   hide_adb: false,
+  browser_spoof: false,
+  gpu_vendor: '',
+  gpu_renderer: '',
+  android_id: '',
 })
 const spoofInstallerPlay = ref(false)
 
@@ -310,6 +351,10 @@ watch(
     form.timezone = t?.timezone || c.timezone || ''
     form.hide_vpn = Boolean(t?.hide_vpn)
     form.hide_adb = Boolean(t?.hide_adb)
+    form.browser_spoof = Boolean(t?.browser_spoof)
+    form.gpu_vendor = t?.gpu_vendor || ''
+    form.gpu_renderer = t?.gpu_renderer || ''
+    form.android_id = t?.android_id || ''
     spoofInstallerPlay.value = t?.spoof_installer === 'com.android.vending'
     rawProps.value = extractNonCarrierPropsText(t?.custom_props)
   }
@@ -366,6 +411,10 @@ async function onSave() {
       timezone: form.timezone.trim() || undefined,
       hide_vpn: form.hide_vpn || undefined,
       hide_adb: form.hide_adb || undefined,
+      browser_spoof: form.browser_spoof || undefined,
+      gpu_vendor: form.gpu_vendor.trim() || undefined,
+      gpu_renderer: form.gpu_renderer.trim() || undefined,
+      android_id: form.android_id.trim().toLowerCase() || undefined,
       spoof_installer: spoofInstallerPlay.value ? 'com.android.vending' : undefined,
       first_api_level: !Number.isNaN(firstApiNum) && firstApiNum > 0 ? firstApiNum : undefined,
       drm_security_level: drmLevel.value ? (drmLevel.value as 'L1' | 'L3') : undefined,
