@@ -31,18 +31,25 @@
 //! 失败兜底：无法注册（无 binder/服务不可用）→ 0.5s `dumpsys window` 轮询
 //! 解析 mCurrentFocus/mFocusedApp。
 
+#[cfg(target_arch = "aarch64")]
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use log::{debug, error, info};
+#[cfg(target_arch = "aarch64")]
+use log::{debug, error};
+use log::info;
+#[cfg(target_arch = "aarch64")]
 use rsbinder::{ProcessState, Strong, hub};
 
+#[cfg(target_arch = "aarch64")]
 include!(concat!(env!("OUT_DIR"), "/fg_binder.rs"));
 
+#[cfg(target_arch = "aarch64")]
 use self::android::app::IActivityManager::IActivityManager;
+#[cfg(target_arch = "aarch64")]
 use self::android::app::IUidObserver::{BnUidObserver, IUidObserver};
 
 /// 前台源是否就绪（observer 注册成功，或轮询兜底已接管）。
@@ -67,9 +74,12 @@ pub fn current_top() -> Vec<String> {
 /// AMS 进程状态：前台（top resumed activity 所在进程）。
 pub const PROCESS_STATE_TOP: i32 = 2;
 /// `ActivityManager.UID_OBSERVER_PROCSTATE = 1 << 0`（Android 定义）。
+#[cfg(target_arch = "aarch64")]
 const UID_OBSERVER_PROCSTATE: i32 = 1 << 0;
 /// `ActivityManager.UID_OBSERVER_GONE = 1 << 1`。
+#[cfg(target_arch = "aarch64")]
 const UID_OBSERVER_GONE: i32 = 1 << 1;
+#[cfg(target_arch = "aarch64")]
 const PACKAGES_LIST: &str = "/data/system/packages.list";
 /// 兜底轮询周期。
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
@@ -79,6 +89,7 @@ const POLL_INTERVAL: Duration = Duration::from_millis(500);
 pub type FgSink = Arc<dyn Fn(&[String]) + Send + Sync>;
 
 /// UidObserver 回调状态。
+#[cfg(target_arch = "aarch64")]
 pub struct UidObserverState {
     /// uid → 包名（全量，来自 packages.list）。
     /// 注册时快照可能过期（新装/更新 app 不在快照内）：
@@ -89,8 +100,10 @@ pub struct UidObserverState {
     sink: FgSink,
 }
 
+#[cfg(target_arch = "aarch64")]
 impl rsbinder::Interface for UidObserverState {}
 
+#[cfg(target_arch = "aarch64")]
 impl UidObserverState {
     /// 维护 TOP uid 集合，并把「包名集合」发布给 companion。
     ///
@@ -167,6 +180,7 @@ impl UidObserverState {
 }
 
 /// 一次 TOP 集合发布事件的来源。
+#[cfg(target_arch = "aarch64")]
 enum TopEvent {
     /// `onUidStateChanged` 引起的集合变化；`true` = 进入 TOP。
     StateChanged(bool),
@@ -175,6 +189,7 @@ enum TopEvent {
 }
 
 /// uid → 包名；miss 时重读 `/data/system/packages.list` 后重试。
+#[cfg(target_arch = "aarch64")]
 fn pkg_for_uid(map: &mut HashMap<i32, String>, uid: i32) -> Option<String> {
     if let Some(p) = map.get(&uid) {
         return Some(p.clone());
@@ -185,6 +200,7 @@ fn pkg_for_uid(map: &mut HashMap<i32, String>, uid: i32) -> Option<String> {
     map.get(&uid).cloned()
 }
 
+#[cfg(target_arch = "aarch64")]
 impl IUidObserver for UidObserverState {
     fn r#onUidStateChanged(
         &self,
@@ -231,8 +247,15 @@ pub fn spawn_fg_source(sink: FgSink) {
     std::thread::Builder::new()
         .name("fg-observer".into())
         .spawn(move || {
-            if let Err(e) = register_observer(sink.clone()) {
-                error!("UidObserver registration failed ({e}); falling back to 0.5s dumpsys poll");
+            #[cfg(target_arch = "aarch64")]
+            {
+                if let Err(e) = register_observer(sink.clone()) {
+                    error!("UidObserver registration failed ({e}); falling back to 0.5s dumpsys poll");
+                    poll_loop(sink);
+                }
+            }
+            #[cfg(not(target_arch = "aarch64"))]
+            {
                 poll_loop(sink);
             }
         })
@@ -240,6 +263,7 @@ pub fn spawn_fg_source(sink: FgSink) {
 }
 
 /// 注册 UidObserver 并启动 binder 线程池接收回调。返回 Ok 表示已接管前台源。
+#[cfg(target_arch = "aarch64")]
 fn register_observer(sink: FgSink) -> anyhow::Result<()> {
     ProcessState::init_default()
         .map_err(|e| anyhow::anyhow!("binder ProcessState init failed: {e}"))?;
@@ -278,6 +302,7 @@ fn register_observer(sink: FgSink) -> anyhow::Result<()> {
 }
 
 /// 读 `/data/system/packages.list`（每行 `<pkg> <uid> ...`）构建 uid→包名。
+#[cfg(target_arch = "aarch64")]
 fn read_packages_list() -> anyhow::Result<HashMap<i32, String>> {
     let content = std::fs::read_to_string(PACKAGES_LIST)?;
     let mut map = HashMap::new();

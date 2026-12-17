@@ -37,8 +37,9 @@ rustix = { version = "1.1", default-features = false, features = [
 ] }
 prop-rs-android = { git = "https://github.com/KernelSU2/ksu_props", rev = "f5c0e7385634e417092aee53611d9447033045de" }
 memmap2 = "0.9.11"
-# 前台 UidObserver：root binder 注册 ActivityManager.registerUidObserver，
-# 事件驱动接收 PROCESS_STATE_TOP 变化。
+# 前台 UidObserver（仅 aarch64：rsbinder 0.11 的 shared_memory 在 armv7 32-bit st_mode 类型不兼容；
+# 64-bit 设备 companion 始终运行于 aarch64，arm32 兜底走 dumpsys window 轮询）。
+[target.'cfg(target_arch = "aarch64")'.dependencies]
 rsbinder = { version = "0.11", features = ["android_10_plus"] }
 
 [build-dependencies]

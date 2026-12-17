@@ -25,19 +25,21 @@ fn main() {
 
     emit_build_ident();
 
-    let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR must be set by cargo");
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") {
+        let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR must be set by cargo");
 
-    // 两个接口同属 android.app 包，一次生成避免重复 pub mod android::app。
-    // 必须 async support（rsbinder 0.5.3 的 declare_binder_interface! 在 async
-    // feature 下才生成 BnX::new_binder 同步服务；见 Cargo.toml 注释）。
-    rsbinder_aidl::Builder::new()
-        .include_dir(PathBuf::from("aidl"))
-        .set_async_support(true)
-        .source(PathBuf::from("aidl/android/app/IUidObserver.aidl"))
-        .source(PathBuf::from("aidl/android/app/IActivityManager.aidl"))
-        .output(PathBuf::from(&out_dir).join("fg_binder.rs"))
-        .generate()
-        .expect("failed to generate fg binder bindings");
+        // 两个接口同属 android.app 包，一次生成避免重复 pub mod android::app。
+        // 必须 async support（rsbinder 0.5.3 的 declare_binder_interface! 在 async
+        // feature 下才生成 BnX::new_binder 同步服务；见 Cargo.toml 注释）。
+        rsbinder_aidl::Builder::new()
+            .include_dir(PathBuf::from("aidl"))
+            .set_async_support(true)
+            .source(PathBuf::from("aidl/android/app/IUidObserver.aidl"))
+            .source(PathBuf::from("aidl/android/app/IActivityManager.aidl"))
+            .output(PathBuf::from(&out_dir).join("fg_binder.rs"))
+            .generate()
+            .expect("failed to generate fg binder bindings");
+    }
 }
 
 /// 注入构建标识：短 git hash（工作区脏则加 `-dirty`）+ 构建时间（epoch 秒）。
