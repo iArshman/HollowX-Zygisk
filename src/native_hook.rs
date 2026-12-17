@@ -927,7 +927,7 @@ unsafe extern "C" fn hooked_fopen(pathname: *const c_char, mode: *const c_char) 
         return call_orig(pathname, mode);
     }
     let mode_bytes = unsafe { CStr::from_ptr(mode) }.to_bytes();
-    if !mode_bytes.starts_with(b"r") || mode_bytes.contains(&b'+\') {
+    if !mode_bytes.starts_with(b"r") || mode_bytes.contains(&b'+') {
         return call_orig(pathname, mode);
     }
     let Some(_guard) = FsGuard::enter() else {
