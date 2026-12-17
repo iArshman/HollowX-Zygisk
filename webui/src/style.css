@@ -268,7 +268,21 @@ button {
   padding: 0;
 }
 
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: block;
+  src: url('./assets/material-symbols-subset.woff2') format('woff2');
+}
+
 .material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: 450;
+  font-style: normal;
+  font-size: 24px;
+  letter-spacing: normal;
+  text-transform: none;
   display: inline-block;
   width: 1em;
   height: 1em;
@@ -276,8 +290,12 @@ button {
   box-sizing: content-box;
   overflow: hidden;
   white-space: nowrap;
+  word-wrap: normal;
   direction: ltr;
   vertical-align: middle;
+  font-feature-settings: 'liga';
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
   font-variation-settings:
     'FILL' 0,
     'wght' 450,

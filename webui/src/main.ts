@@ -1,7 +1,6 @@
 import './polyfills'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import 'material-symbols/outlined.css'
 import './style.css'
 import App from './App.vue'
 
