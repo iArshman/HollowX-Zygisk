@@ -45,7 +45,7 @@ function parseModulePropValue(content: string, key: string): string {
 
 export const useConfigStore = defineStore('config', () => {
   const config = ref<Config>({})
-  const moduleVersion = ref('v2.0.2')
+  const moduleVersion = ref('v2.0.3')
   const moduleAuthor = ref('Arshman')
   const loading = ref(false)
   const error = ref<string | null>(null)

@@ -311,7 +311,7 @@
         <div class="set-copy">
           <h2 class="t-headline-md set-heading">HollowX</h2>
           <p class="t-body-sm set-sub">
-            {{ configStore.moduleVersion || 'v2.0.2' }} • Per-Process COW Zygisk Engine
+            {{ configStore.moduleVersion || 'v2.0.3' }} • Per-Process COW Zygisk Engine
           </p>
         </div>
       </div>

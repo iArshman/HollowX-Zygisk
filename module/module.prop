@@ -1,6 +1,6 @@
 id=hollowx
 name=HollowX
-version=v2.0.2
+version=v2.0.3
 versionCode=20261217
 author=Arshman
 description=Next-gen Zygisk device identity, Widevine DRM, carrier & SSAID spoofer with Global + Per-App modes, 54k+ offline devices, anti-softloop guard, and Material 3 WebUI.

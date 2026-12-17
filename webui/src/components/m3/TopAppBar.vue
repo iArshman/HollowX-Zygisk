@@ -13,7 +13,7 @@
       <div class="st-brand-text">
         <div class="st-brand-line">
           <h1 class="t-headline-md st-brand-title">HollowX</h1>
-          <span class="st-ver-pill t-mono-sm">{{ configStore.moduleVersion || 'v2.0.2' }}</span>
+          <span class="st-ver-pill t-mono-sm">{{ configStore.moduleVersion || 'v2.0.3' }}</span>
         </div>
         <p class="t-body-sm st-brand-sub">Zygisk Identity Engine</p>
       </div>
