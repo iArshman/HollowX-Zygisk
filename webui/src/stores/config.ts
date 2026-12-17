@@ -285,6 +285,7 @@ export const useConfigStore = defineStore('config', () => {
     if (!tpl) return
     const {
       packages: _p,
+      ssaid_targets: _st,
       version: _v,
       version_code: _vc,
       author: _a,
@@ -512,7 +513,7 @@ export const useConfigStore = defineStore('config', () => {
   ) {
     config.value[flag] = enabled
     await saveConfig()
-    if (enabled && !import.meta.env?.DEV) {
+    if (!import.meta.env?.DEV) {
       try {
         await execCommand('sh /data/adb/modules/hollowx/common/stealth.sh apply')
       } catch {

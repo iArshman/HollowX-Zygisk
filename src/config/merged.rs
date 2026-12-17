@@ -63,6 +63,17 @@ struct Profile<'a> {
     gpu_vendor: &'a Option<String>,
     gpu_renderer: &'a Option<String>,
     android_id: &'a Option<String>,
+    ram_gb: Option<u32>,
+    storage_gb: Option<u32>,
+    battery_mah: Option<u32>,
+    vulkan_vendor_id: &'a Option<String>,
+    vulkan_device_id: &'a Option<String>,
+    gl_version: &'a Option<String>,
+    boot_id: &'a Option<String>,
+    uptime_secs: Option<u64>,
+    wifi_mac: &'a Option<String>,
+    location_lat: Option<f64>,
+    location_lon: Option<f64>,
     custom_props: &'a Option<HashMap<String, String>>,
     force_denylist_unmount: Option<bool>,
     hide_maps: Option<&'a Vec<String>>,
@@ -111,6 +122,17 @@ macro_rules! impl_profile_source {
                     gpu_vendor,
                     gpu_renderer,
                     android_id,
+                    ram_gb,
+                    storage_gb,
+                    battery_mah,
+                    vulkan_vendor_id,
+                    vulkan_device_id,
+                    gl_version,
+                    boot_id,
+                    uptime_secs,
+                    wifi_mac,
+                    location_lat,
+                    location_lon,
                     custom_props,
                     force_denylist_unmount,
                     hide_maps,
@@ -150,6 +172,17 @@ macro_rules! impl_profile_source {
                     gpu_vendor,
                     gpu_renderer,
                     android_id,
+                    ram_gb,
+                    storage_gb,
+                    battery_mah,
+                    vulkan_vendor_id,
+                    vulkan_device_id,
+                    gl_version,
+                    boot_id,
+                    uptime_secs,
+                    wifi_mac,
+                    location_lat,
+                    location_lon,
                     custom_props,
                     force_denylist_unmount: *force_denylist_unmount,
                     hide_maps: hide_maps.as_ref(),
@@ -235,6 +268,17 @@ impl Config {
             gpu_vendor: p.gpu_vendor.clone(),
             gpu_renderer: p.gpu_renderer.clone(),
             android_id: p.android_id.clone(),
+            ram_gb: p.ram_gb,
+            storage_gb: p.storage_gb,
+            battery_mah: p.battery_mah,
+            vulkan_vendor_id: p.vulkan_vendor_id.clone(),
+            vulkan_device_id: p.vulkan_device_id.clone(),
+            gl_version: p.gl_version.clone(),
+            boot_id: p.boot_id.clone(),
+            uptime_secs: p.uptime_secs,
+            wifi_mac: p.wifi_mac.clone(),
+            location_lat: p.location_lat,
+            location_lon: p.location_lon,
             custom_props: p.custom_props.clone(),
             force_denylist_unmount: p
                 .force_denylist_unmount
@@ -295,6 +339,17 @@ pub struct MergedAppConfig {
     pub gpu_vendor: Option<String>,
     pub gpu_renderer: Option<String>,
     pub android_id: Option<String>,
+    pub ram_gb: Option<u32>,
+    pub storage_gb: Option<u32>,
+    pub battery_mah: Option<u32>,
+    pub vulkan_vendor_id: Option<String>,
+    pub vulkan_device_id: Option<String>,
+    pub gl_version: Option<String>,
+    pub boot_id: Option<String>,
+    pub uptime_secs: Option<u64>,
+    pub wifi_mac: Option<String>,
+    pub location_lat: Option<f64>,
+    pub location_lon: Option<f64>,
     pub custom_props: Option<HashMap<String, String>>,
     pub force_denylist_unmount: bool,
     /// 要从 /proc/self/maps 中清除的属性映射模式列表
@@ -343,6 +398,17 @@ impl MergedAppConfig {
         if p.gpu_vendor.is_some() { self.gpu_vendor = p.gpu_vendor.clone(); }
         if p.gpu_renderer.is_some() { self.gpu_renderer = p.gpu_renderer.clone(); }
         if p.android_id.is_some() { self.android_id = p.android_id.clone(); }
+        if p.ram_gb.is_some() { self.ram_gb = p.ram_gb; }
+        if p.storage_gb.is_some() { self.storage_gb = p.storage_gb; }
+        if p.battery_mah.is_some() { self.battery_mah = p.battery_mah; }
+        if p.vulkan_vendor_id.is_some() { self.vulkan_vendor_id = p.vulkan_vendor_id.clone(); }
+        if p.vulkan_device_id.is_some() { self.vulkan_device_id = p.vulkan_device_id.clone(); }
+        if p.gl_version.is_some() { self.gl_version = p.gl_version.clone(); }
+        if p.boot_id.is_some() { self.boot_id = p.boot_id.clone(); }
+        if p.uptime_secs.is_some() { self.uptime_secs = p.uptime_secs; }
+        if p.wifi_mac.is_some() { self.wifi_mac = p.wifi_mac.clone(); }
+        if p.location_lat.is_some() { self.location_lat = p.location_lat; }
+        if p.location_lon.is_some() { self.location_lon = p.location_lon; }
         if let Some(force) = p.force_denylist_unmount { self.force_denylist_unmount = force; }
         if let Some(hide_maps) = p.hide_maps { self.hide_maps = hide_maps.clone(); }
         if let Some(cr) = p.companion_resetprop { self.companion_resetprop = cr; }
@@ -388,6 +454,16 @@ impl MergedAppConfig {
             || self.gpu_vendor.is_some()
             || self.gpu_renderer.is_some()
             || self.android_id.is_some()
+            || self.ram_gb.is_some()
+            || self.storage_gb.is_some()
+            || self.battery_mah.is_some()
+            || self.vulkan_vendor_id.is_some()
+            || self.vulkan_device_id.is_some()
+            || self.gl_version.is_some()
+            || self.boot_id.is_some()
+            || self.uptime_secs.is_some()
+            || self.wifi_mac.is_some()
+            || (self.location_lat.is_some() && self.location_lon.is_some())
             || self.custom_props.as_ref().is_some_and(|m| !m.is_empty())
     }
 
@@ -397,6 +473,7 @@ impl MergedAppConfig {
     /// 品牌、设备代号等。指纹携带的 incremental/type/tags 以 custom_props
     /// 条目形式补入（不覆盖用户显式配置），随后按属性族展开生效。
     fn complete_device_profile(&mut self) {
+        self.resolve_tokens();
         if let Some(NumberSetting::Value(target_sdk)) = self.sdk_int
             && let Some(real_sdk) = real_framework_sdk()
             && target_sdk > real_sdk
@@ -548,53 +625,253 @@ impl MergedAppConfig {
         field_str(&self.marketname).or_else(|| field_str(&self.model))
     }
 
-    /// Effective OpenGL/WebGL `(vendor, renderer)` inferred from SoC/hardware or explicit overrides.
-    pub fn effective_gpu_info(&self) -> (String, String) {
+/// Resolved GPU & Vulkan graphics parameters for GLES/Vulkan/WebGL hooks.
+#[derive(Debug, Clone)]
+pub struct GpuDetails {
+    pub vendor: String,
+    pub renderer: String,
+    pub gl_version: String,
+    pub vulkan_vendor_id: u32,
+    pub vulkan_device_id: u32,
+}
+
+fn fnv1a_64(seed_str: &str) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in seed_str.as_bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+fn next_prng(state: &mut u64) -> u64 {
+    let mut x = *state ^ (*state << 13);
+    x ^= x >> 7;
+    x ^= x << 17;
+    *state = if x == 0 { 0x9e37_79b9_7f4a_7c15 } else { x };
+    *state
+}
+
+/// Resolves `${RANDOM_SERIAL}`, `${RANDOM_HEX[:N]}`, `${RANDOM_UUID}`, `${RANDOM_MAC}`,
+/// and `${RANDOM_IMEI}` placeholders deterministically from a profile seed.
+pub fn resolve_generator_tokens(input: &str, seed_key: &str) -> String {
+    if !input.contains("${RANDOM_") {
+        return input.to_string();
+    }
+    let mut st = fnv1a_64(seed_key) ^ fnv1a_64(input);
+    let mut out = input.to_string();
+    let gen_hex = |s: &mut u64, len: usize| -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut res = String::with_capacity(len);
+        for _ in 0..len {
+            let v = (next_prng(s) >> 16) as usize % 16;
+            res.push(HEX[v] as char);
+        }
+        res
+    };
+    while let Some(pos) = out.find("${RANDOM_SERIAL}") {
+        const ALNUM: &[u8; 36] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let mut serial = String::with_capacity(12);
+        for _ in 0..12 {
+            let v = (next_prng(&mut st) >> 16) as usize % 36;
+            serial.push(ALNUM[v] as char);
+        }
+        out.replace_range(pos..pos + "${RANDOM_SERIAL}".len(), &serial);
+    }
+    while let Some(pos) = out.find("${RANDOM_MAC}") {
+        let h = gen_hex(&mut st, 12);
+        let b = h.as_bytes();
+        let mac = format!(
+            "{}2:{}{}:{}{}:{}{}:{}{}:{}{}",
+            b[0] as char,
+            b[2] as char, b[3] as char,
+            b[4] as char, b[5] as char,
+            b[6] as char, b[7] as char,
+            b[8] as char, b[9] as char,
+            b[10] as char, b[11] as char
+        );
+        out.replace_range(pos..pos + "${RANDOM_MAC}".len(), &mac);
+    }
+    while let Some(pos) = out.find("${RANDOM_UUID}") {
+        let h = gen_hex(&mut st, 32);
+        let uuid = format!("{}-{}-4{}-a{}-{}", &h[0..8], &h[8..12], &h[13..16], &h[17..20], &h[20..32]);
+        out.replace_range(pos..pos + "${RANDOM_UUID}".len(), &uuid);
+    }
+    while let Some(pos) = out.find("${RANDOM_IMEI}") {
+        const TACS: [&str; 6] = ["86194205", "86743206", "35418912", "35897211", "86391405", "35621810"];
+        let tac = TACS[(next_prng(&mut st) as usize) % TACS.len()];
+        let mut digits = Vec::with_capacity(15);
+        for b in tac.bytes() {
+            digits.push(b - b'0');
+        }
+        for _ in 0..6 {
+            digits.push(((next_prng(&mut st) >> 8) % 10) as u8);
+        }
+        let mut sum = 0u32;
+        for (idx, &d) in digits.iter().enumerate() {
+            let mut v = u32::from(d);
+            if idx % 2 == 1 {
+                v *= 2;
+                if v > 9 { v -= 9; }
+            }
+            sum += v;
+        }
+        let check = ((10 - (sum % 10)) % 10) as u8;
+        digits.push(check);
+        let imei: String = digits.into_iter().map(|d| (b'0' + d) as char).collect();
+        out.replace_range(pos..pos + "${RANDOM_IMEI}".len(), &imei);
+    }
+    while let Some(pos) = out.find("${RANDOM_HEX") {
+        let rest = &out[pos + "${RANDOM_HEX".len()..];
+        let Some(end_rel) = rest.find('}') else { break; };
+        let spec = &rest[..end_rel];
+        let count = if let Some(num_s) = spec.strip_prefix(':') {
+            num_s.trim().parse::<usize>().unwrap_or(16).clamp(4, 128)
+        } else if spec.is_empty() {
+            16
+        } else {
+            break;
+        };
+        let hex = gen_hex(&mut st, count);
+        out.replace_range(pos..pos + "${RANDOM_HEX".len() + end_rel + 1, &hex);
+    }
+    out
+}
+
+fn parse_hex_u32(raw: Option<&str>) -> Option<u32> {
+    let s = raw?.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let clean = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
+    u32::from_str_radix(clean, 16).ok()
+}
+
+impl MergedAppConfig {
+    pub fn resolve_tokens(&mut self) {
+        let seed = format!(
+            "{}|{}|{}|{}",
+            self.brand.as_deref().unwrap_or(""),
+            self.model.as_deref().unwrap_or(""),
+            self.device.as_deref().unwrap_or(""),
+            self.fingerprint.as_deref().unwrap_or("")
+        );
+        if let Some(ref mut v) = self.serial {
+            *v = resolve_generator_tokens(v, &format!("{seed}|serial"));
+        }
+        if let Some(ref mut v) = self.android_id {
+            *v = resolve_generator_tokens(v, &format!("{seed}|android_id"));
+        }
+        if let Some(ref mut v) = self.boot_id {
+            *v = resolve_generator_tokens(v, &format!("{seed}|boot_id"));
+        }
+        if let Some(ref mut v) = self.wifi_mac {
+            *v = resolve_generator_tokens(v, &format!("{seed}|wifi_mac"));
+        }
+        if let Some(ref mut props) = self.custom_props {
+            for (k, v) in props.iter_mut() {
+                if v.contains("${RANDOM_") {
+                    *v = resolve_generator_tokens(v, &format!("{seed}|prop|{k}"));
+                }
+            }
+        }
+    }
+
+    pub fn effective_gpu_details(&self) -> GpuDetails {
         let explicit_vendor = field_str(&self.gpu_vendor).map(str::to_string);
         let explicit_renderer = field_str(&self.gpu_renderer).map(str::to_string);
-        if let (Some(v), Some(r)) = (&explicit_vendor, &explicit_renderer) {
-            return (v.clone(), r.clone());
-        }
+        let explicit_gl_ver = field_str(&self.gl_version).map(str::to_string);
+        let explicit_vk_vendor = parse_hex_u32(field_str(&self.vulkan_vendor_id));
+        let explicit_vk_device = parse_hex_u32(field_str(&self.vulkan_device_id));
 
         let soc = field_str(&self.soc_model).unwrap_or("").to_ascii_lowercase();
         let plat = field_str(&self.soc_platform).unwrap_or("").to_ascii_lowercase();
         let hw = field_str(&self.hardware).unwrap_or("").to_ascii_lowercase();
         let brand = field_str(&self.brand).unwrap_or("").to_ascii_lowercase();
 
-        let (def_vendor, def_renderer) = if soc.contains("8750") || plat == "sun" {
-            ("Qualcomm", "Adreno (TM) 830")
+        let (def_v, def_r, def_gl, def_vkv, def_vkd) = if soc.contains("8850") || plat == "canoe" {
+            ("Qualcomm", "Adreno (TM) 840", "OpenGL ES 3.2 V@0840.0", 0x5143u32, 0x4400_8400u32)
+        } else if soc.contains("8750") || plat == "sun" {
+            ("Qualcomm", "Adreno (TM) 830", "OpenGL ES 3.2 V@0800.0", 0x5143, 0x4305_1000)
         } else if soc.contains("8650") || plat == "pineapple" {
-            ("Qualcomm", "Adreno (TM) 750")
+            ("Qualcomm", "Adreno (TM) 750", "OpenGL ES 3.2 V@0762.0", 0x5143, 0x4305_0a01)
         } else if soc.contains("8550") || plat == "kalama" {
-            ("Qualcomm", "Adreno (TM) 740")
+            ("Qualcomm", "Adreno (TM) 740", "OpenGL ES 3.2 V@0702.0", 0x5143, 0x4305_0a00)
         } else if soc.contains("8450") || soc.contains("8475") || plat == "taro" {
-            ("Qualcomm", "Adreno (TM) 730")
+            ("Qualcomm", "Adreno (TM) 730", "OpenGL ES 3.2 V@0676.0", 0x5143, 0x0730_0000)
         } else if soc.contains("765") || soc.contains("7+ gen") {
-            ("Qualcomm", "Adreno (TM) 732")
+            ("Qualcomm", "Adreno (TM) 732", "OpenGL ES 3.2 V@0700.0", 0x5143, 0x0732_0000)
+        } else if soc.contains("tensor g6") || plat == "laguna" || hw.contains("kodiak") {
+            ("Imagination Technologies", "PowerVR DXT-48-1536", "OpenGL ES 3.2 build 25.1@6812304", 0x1010, 0x3610_1001)
         } else if soc.contains("tensor g4") || plat == "zumapro" {
-            ("ARM", "Mali-G715")
+            ("ARM", "Mali-G715", "OpenGL ES 3.2 v1.r49p0", 0x13B5, 0xb8a2_0000)
         } else if soc.contains("tensor g3") || plat == "zuma" {
-            ("ARM", "Mali-G715")
+            ("ARM", "Mali-G715", "OpenGL ES 3.2 v1.r47p0", 0x13B5, 0xb8a0_0000)
         } else if soc.contains("tensor") || hw.contains("oriole") || hw.contains("cheetah") {
-            ("ARM", "Mali-G78")
+            ("ARM", "Mali-G710", "OpenGL ES 3.2 v1.r44p0", 0x13B5, 0xa860_0000)
         } else if soc.contains("6991") || plat.contains("mt6991") {
-            ("ARM", "Mali-G925-Immortalis MC12")
+            ("ARM", "Immortalis-G925 MC12", "OpenGL ES 3.2 v1.r51p0", 0x13B5, 0xc86b_0000)
         } else if soc.contains("6989") || plat.contains("mt6989") || soc.contains("dimensity") || hw.starts_with("mt") {
-            ("ARM", "Mali-G720-Immortalis MC12")
+            ("ARM", "Mali-G720-Immortalis MC12", "OpenGL ES 3.2 v1.r48p0", 0x13B5, 0xc86a_0000)
         } else if soc.contains("2400") || plat.contains("s5e9945") {
-            ("Samsung", "Samsung Xclipse 940")
+            ("Samsung", "Samsung Xclipse 940", "OpenGL ES 3.2", 0x144D, 0x9400_0000)
         } else if soc.contains("exynos") || plat.contains("exynos") || plat.contains("s5e") {
-            ("ARM", "Mali-G78")
+            ("ARM", "Mali-G78", "OpenGL ES 3.2 v1.r38p1", 0x13B5, 0x9202_0010)
         } else if brand == "google" {
-            ("ARM", "Mali-G715")
+            ("ARM", "Mali-G715", "OpenGL ES 3.2 v1.r49p0", 0x13B5, 0xb8a2_0000)
         } else {
-            ("Qualcomm", "Adreno (TM) 750")
+            ("Qualcomm", "Adreno (TM) 750", "OpenGL ES 3.2 V@0762.0", 0x5143, 0x4305_0a01)
         };
 
-        (
-            explicit_vendor.unwrap_or_else(|| def_vendor.to_string()),
-            explicit_renderer.unwrap_or_else(|| def_renderer.to_string()),
-        )
+        GpuDetails {
+            vendor: explicit_vendor.unwrap_or_else(|| def_v.to_string()),
+            renderer: explicit_renderer.unwrap_or_else(|| def_r.to_string()),
+            gl_version: explicit_gl_ver.unwrap_or_else(|| def_gl.to_string()),
+            vulkan_vendor_id: explicit_vk_vendor.unwrap_or(def_vkv),
+            vulkan_device_id: explicit_vk_device.unwrap_or(def_vkd),
+        }
+    }
+
+    /// Effective OpenGL/WebGL `(vendor, renderer)` inferred from SoC/hardware or explicit overrides.
+    pub fn effective_gpu_info(&self) -> (String, String) {
+        let d = self.effective_gpu_details();
+        (d.vendor, d.renderer)
+    }
+
+    /// Effective boot UUID for `/proc/sys/kernel/random/boot_id` when configured or browser shield active.
+    pub fn effective_boot_id(&self) -> Option<String> {
+        if let Some(raw) = field_str(&self.boot_id) {
+            return Some(raw.trim().to_string());
+        }
+        if self.browser_spoof {
+            let seed = format!(
+                "{}|{}|{}|{}",
+                self.brand.as_deref().unwrap_or(""),
+                self.model.as_deref().unwrap_or(""),
+                self.device.as_deref().unwrap_or(""),
+                self.fingerprint.as_deref().unwrap_or("")
+            );
+            return Some(resolve_generator_tokens("${RANDOM_UUID}", &format!("{seed}|auto_boot_id")));
+        }
+        None
+    }
+
+    /// Effective normalized Wi-Fi MAC (`aa:bb:cc:dd:ee:ff`) if configured.
+    pub fn effective_wifi_mac(&self) -> Option<String> {
+        let raw = field_str(&self.wifi_mac)?.trim();
+        if raw.len() == 17 && raw.bytes().filter(|&b| b == b':').count() == 5 {
+            Some(raw.to_ascii_lowercase())
+        } else {
+            None
+        }
+    }
+
+    /// Effective `(lat, lon)` pair when GPS location spoofing is configured.
+    pub fn effective_location(&self) -> Option<(f64, f64)> {
+        match (self.location_lat, self.location_lon) {
+            (Some(lat), Some(lon)) if lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) => Some((lat, lon)),
+            _ => None,
+        }
     }
 
     /// Returns true if any feature requiring the pure-Zygisk BinderProxy engine is enabled.
@@ -603,19 +880,36 @@ impl MergedAppConfig {
         let has_carrier = alpha.is_some() || plmn.is_some() || iso.is_some();
         let has_installer = field_str(&self.spoof_installer).is_some();
         let has_android_id = self.effective_android_id().is_some();
+        let has_ram = self.ram_gb.is_some_and(|r| r > 0);
+        let has_loc = self.effective_location().is_some();
+        let has_locale = self.effective_locale().is_some();
+        let has_mac = self.effective_wifi_mac().is_some();
         self.hide_vpn
             || self.hide_adb
             || self.browser_spoof
             || has_installer
             || has_carrier
             || has_android_id
+            || has_ram
+            || has_loc
+            || has_locale
+            || has_mac
     }
 
-    /// Returns true if native PLT/GL/uname/ifaddrs/proc hooks should be installed.
+    /// Returns true if native PLT/GL/uname/ifaddrs/proc/sys/statfs/sysinfo hooks should be installed.
     pub fn needs_native_hook(&self) -> bool {
         self.hide_vpn
             || self.browser_spoof
             || field_str(&self.gpu_vendor).is_some()
             || field_str(&self.gpu_renderer).is_some()
+            || field_str(&self.gl_version).is_some()
+            || field_str(&self.vulkan_vendor_id).is_some()
+            || field_str(&self.vulkan_device_id).is_some()
+            || self.ram_gb.is_some_and(|r| r > 0)
+            || self.storage_gb.is_some_and(|s| s > 0)
+            || self.battery_mah.is_some_and(|b| b > 0)
+            || self.uptime_secs.is_some_and(|u| u > 0)
+            || self.effective_boot_id().is_some()
+            || self.effective_wifi_mac().is_some()
     }
 }

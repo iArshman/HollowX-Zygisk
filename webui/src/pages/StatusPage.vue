@@ -490,6 +490,33 @@ const liveRows = computed<LiveRow[]>(() => {
       spoofed: true,
     })
   }
+  if (active && (g?.ram_gb || g?.storage_gb || g?.battery_mah)) {
+    const hwSummary = [
+      g?.ram_gb ? `${g.ram_gb}GB RAM` : '',
+      g?.storage_gb ? `${g.storage_gb}GB Storage` : '',
+      g?.battery_mah ? `${g.battery_mah}mAh` : '',
+    ]
+      .filter(Boolean)
+      .join(' • ')
+    rows.push({ label: 'Hardware VFS', value: hwSummary, spoofed: true })
+  }
+  if (active && (g?.gpu_renderer || g?.gl_version)) {
+    rows.push({
+      label: 'GPU / OpenGL',
+      value: [g?.gpu_vendor, g?.gpu_renderer, g?.gl_version].filter(Boolean).join(' • '),
+      spoofed: true,
+    })
+  }
+  if (active && g?.wifi_mac) {
+    rows.push({ label: 'Wi-Fi MAC', value: g.wifi_mac, spoofed: true })
+  }
+  if (active && g?.location_lat !== undefined && g?.location_lon !== undefined) {
+    rows.push({
+      label: 'GPS Location',
+      value: `${g.location_lat.toFixed(4)}, ${g.location_lon.toFixed(4)}`,
+      spoofed: true,
+    })
+  }
   return rows
 })
 

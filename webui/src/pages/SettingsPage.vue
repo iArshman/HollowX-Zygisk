@@ -59,8 +59,8 @@
       </div>
 
       <div class="set-note t-body-sm">
-        Applied system-wide via resetprop on boot. Only enable what you need &mdash; keep toggles
-        OFF if TrickyStore or Play Integrity Fix already handles them to prevent conflicts.
+        Applied via resetprop on boot and live-reverted immediately when toggled OFF. Keep toggles
+        OFF if TrickyStore or Play Integrity Fix already handles them.
       </div>
 
       <div class="set-row">
@@ -136,7 +136,9 @@
       <div class="set-row">
         <div class="set-copy">
           <span class="t-title-sm set-title">Boot-Guard Auto-Recovery</span>
-          <span class="t-body-sm set-sub">Automatically pauses hooks after 2 failed boots</span>
+          <span class="t-body-sm set-sub"
+            >Auto-pauses SSAID, Stealth Props & Zygisk after 2 failed boots</span
+          >
         </div>
         <M3Switch
           size="md"
@@ -374,7 +376,7 @@ async function onToggleStealth(
 ) {
   try {
     await configStore.setStealthFlag(flag, next)
-    showToast(next ? 'Stealth hardening applied' : 'Stealth toggle disabled (reboot restores prop)')
+    showToast(next ? 'Stealth hardening applied' : 'Stealth disabled — original props restored')
   } catch {
     showToast('Failed to update stealth setting', 'error')
   }

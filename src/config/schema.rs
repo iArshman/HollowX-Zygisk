@@ -88,6 +88,28 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub android_id: Option<String>,
     #[serde(default)]
+    pub ram_gb: Option<u32>,
+    #[serde(default)]
+    pub storage_gb: Option<u32>,
+    #[serde(default)]
+    pub battery_mah: Option<u32>,
+    #[serde(default)]
+    pub vulkan_vendor_id: Option<String>,
+    #[serde(default)]
+    pub vulkan_device_id: Option<String>,
+    #[serde(default)]
+    pub gl_version: Option<String>,
+    #[serde(default)]
+    pub boot_id: Option<String>,
+    #[serde(default)]
+    pub uptime_secs: Option<u64>,
+    #[serde(default)]
+    pub wifi_mac: Option<String>,
+    #[serde(default)]
+    pub location_lat: Option<f64>,
+    #[serde(default)]
+    pub location_lon: Option<f64>,
+    #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]
     pub force_denylist_unmount: Option<bool>,
@@ -170,6 +192,28 @@ pub struct DeviceTemplate {
     #[serde(default)]
     pub android_id: Option<String>,
     #[serde(default)]
+    pub ram_gb: Option<u32>,
+    #[serde(default)]
+    pub storage_gb: Option<u32>,
+    #[serde(default)]
+    pub battery_mah: Option<u32>,
+    #[serde(default)]
+    pub vulkan_vendor_id: Option<String>,
+    #[serde(default)]
+    pub vulkan_device_id: Option<String>,
+    #[serde(default)]
+    pub gl_version: Option<String>,
+    #[serde(default)]
+    pub boot_id: Option<String>,
+    #[serde(default)]
+    pub uptime_secs: Option<u64>,
+    #[serde(default)]
+    pub wifi_mac: Option<String>,
+    #[serde(default)]
+    pub location_lat: Option<f64>,
+    #[serde(default)]
+    pub location_lon: Option<f64>,
+    #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]
     pub force_denylist_unmount: Option<bool>,
@@ -249,6 +293,28 @@ pub struct AppConfig {
     pub gpu_renderer: Option<String>,
     #[serde(default)]
     pub android_id: Option<String>,
+    #[serde(default)]
+    pub ram_gb: Option<u32>,
+    #[serde(default)]
+    pub storage_gb: Option<u32>,
+    #[serde(default)]
+    pub battery_mah: Option<u32>,
+    #[serde(default)]
+    pub vulkan_vendor_id: Option<String>,
+    #[serde(default)]
+    pub vulkan_device_id: Option<String>,
+    #[serde(default)]
+    pub gl_version: Option<String>,
+    #[serde(default)]
+    pub boot_id: Option<String>,
+    #[serde(default)]
+    pub uptime_secs: Option<u64>,
+    #[serde(default)]
+    pub wifi_mac: Option<String>,
+    #[serde(default)]
+    pub location_lat: Option<f64>,
+    #[serde(default)]
+    pub location_lon: Option<f64>,
     #[serde(default)]
     pub custom_props: Option<HashMap<String, String>>,
     #[serde(default)]

@@ -2,27 +2,41 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # HollowX Module Script
 #
-# Post-Boot Stability Watcher (Boot-Guard)
-# Adapted from DeviceSpoofLab-Magisk (MIT License, yubunus)
+# Post-Boot CLI Path Setup, Safe-Mode Guarded Stealth Props & Stability Watcher (Boot-Guard)
 
 MODDIR="${0%/*}"
 BASE_DIR="/data/adb/hollowx"
 STATE_DIR="${BASE_DIR}/state"
 BOOT_ATTEMPTS_FILE="${STATE_DIR}/boot_attempts"
 BOOT_READY_FILE="${STATE_DIR}/boot_guard_ready"
+SAFE_MODE_FILE="${STATE_DIR}/safe_mode"
 LOG_FILE="${BASE_DIR}/ssaid_bootguard.log"
 
 [ -f "${MODDIR}/disable" ] && exit 0
 
-if [ -f "${MODDIR}/common/stealth.sh" ]; then
-    sh "${MODDIR}/common/stealth.sh" apply >/dev/null 2>&1 &
-fi
-
 mkdir -p "$STATE_DIR" 2>/dev/null
 chmod 700 "$STATE_DIR" 2>/dev/null
 
+ensure_cli_in_path() {
+    local LAUNCHER="${MODDIR}/system/bin/hollowx"
+    [ -f "$LAUNCHER" ] || return 0
+    for BIN in /data/adb/ksu/bin /data/adb/ap/bin; do
+        if [ -d "$BIN" ]; then
+            ln -sf "$LAUNCHER" "${BIN}/hollowx" 2>/dev/null
+        fi
+    done
+}
+
+ensure_cli_in_path
+
+if [ -f "$SAFE_MODE_FILE" ]; then
+    printf "[%s] [service] Safe mode active - skipping stealth.sh apply\n" "$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo boot)" >> "$LOG_FILE" 2>/dev/null
+elif [ -f "${MODDIR}/common/stealth.sh" ]; then
+    sh "${MODDIR}/common/stealth.sh" apply >/dev/null 2>&1 &
+fi
+
 boot_snapshot() {
-    printf '%s/%s' "$(pidof system_server 2>/dev/null)" "$(pidof com.android.systemui 2>/dev/null)"
+    printf "%s/%s" "$(pidof system_server 2>/dev/null)" "$(pidof com.android.systemui 2>/dev/null)"
 }
 
 (
@@ -56,7 +70,7 @@ boot_snapshot() {
 
     rm -f "$BOOT_ATTEMPTS_FILE" 2>/dev/null
     fsync "$STATE_DIR" 2>/dev/null || sync
-    printf '[%s] [service] Boot stable - Boot-Guard counter cleared\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo 'boot')" >> "$LOG_FILE" 2>/dev/null
+    printf "[%s] [service] Boot stable - Boot-Guard counter cleared\n" "$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo boot)" >> "$LOG_FILE" 2>/dev/null
 ) &
 
 exit 0

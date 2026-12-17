@@ -22,7 +22,48 @@ use crate::config::{DPI_MAX, DPI_MIN};
 
 /// Apply 请求处理器：只采样备份 + 登记未激活会话（D1），
 /// 不急切应用任何全局态；激活由 FG 事件驱动。
+fn is_blocked_global_prop(key: &str) -> bool {
+    if std::path::Path::new("/data/adb/hollowx/state/allow_unsafe_props").exists() {
+        return false;
+    }
+    matches!(
+        key,
+        "ro.build.version.security_patch"
+            | "ro.vendor.build.security_patch"
+            | "ro.odm.build.security_patch"
+            | "ro.zygote"
+            | "sys.boot_completed"
+            | "ro.hardware.keystore"
+            | "ro.hardware.gatekeeper"
+    ) || key.starts_with("ro.crypto.")
+        || key.starts_with("ro.dalvik.")
+        || key.starts_with("init.svc.zygote")
+}
+
 pub(super) fn apply_resetprop_session(mut request: ResetpropSessionRequest) -> anyhow::Result<()> {
+    if std::path::Path::new("/data/adb/hollowx/state/safe_mode").exists() {
+        warn!(
+            "Boot-Guard safe_mode active: refusing companion resetprop apply for '{}'",
+            request.package_name
+        );
+        return Ok(());
+    }
+    request.props.retain(|k, _| {
+        if is_blocked_global_prop(k) {
+            warn!("Prop-safety hard block (companion global): skipping {k}");
+            false
+        } else {
+            true
+        }
+    });
+    request.delete_props.retain(|k| {
+        if is_blocked_global_prop(k) {
+            warn!("Prop-safety hard block (companion global delete): skipping {k}");
+            false
+        } else {
+            true
+        }
+    });
     sync_log_level(request.debug);
 
     if request.props.is_empty() && request.delete_props.is_empty() && request.density.is_none() {

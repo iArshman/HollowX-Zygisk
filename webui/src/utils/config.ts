@@ -29,6 +29,26 @@ function asOptionalInteger(value: unknown): number | undefined {
   return value
 }
 
+function asOptionalFloat(value: unknown, min: number, max: number): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  if (value < min || value > max) return undefined
+  return value
+}
+
+function normalizeSsaidTargets(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined
+  const out: Record<string, string> = {}
+  for (const [pkg, hex] of Object.entries(value)) {
+    if (typeof hex !== 'string') continue
+    const cleanPkg = pkg.trim()
+    const cleanHex = hex.trim().toLowerCase()
+    if (cleanPkg.includes('.') && /^[0-9a-f]{16}$/.test(cleanHex)) {
+      out[cleanPkg] = cleanHex
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 function asOptionalNumericSetting(value: unknown): NumericSetting | undefined {
   if (value === '__DELETE__') return value
   return asOptionalInteger(value)
@@ -84,6 +104,11 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
     'gpu_vendor',
     'gpu_renderer',
     'android_id',
+    'vulkan_vendor_id',
+    'vulkan_device_id',
+    'gl_version',
+    'boot_id',
+    'wifi_mac',
   ] as const
 
   for (const key of strKeys) {
@@ -98,6 +123,28 @@ export function normalizeDeviceInfoFields(source: UnknownRecord): Partial<Device
 
   const dpi = asOptionalInteger(source.dpi)
   if (dpi !== undefined && dpi >= 120 && dpi <= 640) normalized.dpi = dpi
+
+  const ramGb = asOptionalInteger(source.ram_gb)
+  if (ramGb !== undefined && ramGb > 0 && ramGb <= 128) normalized.ram_gb = ramGb
+
+  const storageGb = asOptionalInteger(source.storage_gb)
+  if (storageGb !== undefined && storageGb > 0 && storageGb <= 8192) {
+    normalized.storage_gb = storageGb
+  }
+
+  const batteryMah = asOptionalInteger(source.battery_mah)
+  if (batteryMah !== undefined && batteryMah >= 500 && batteryMah <= 30000) {
+    normalized.battery_mah = batteryMah
+  }
+
+  const uptimeSecs = asOptionalInteger(source.uptime_secs)
+  if (uptimeSecs !== undefined) normalized.uptime_secs = uptimeSecs
+
+  const locLat = asOptionalFloat(source.location_lat, -90, 90)
+  if (locLat !== undefined) normalized.location_lat = locLat
+
+  const locLon = asOptionalFloat(source.location_lon, -180, 180)
+  if (locLon !== undefined) normalized.location_lon = locLon
 
   const customProps = normalizeCustomProps(source.custom_props)
   if (customProps !== undefined) normalized.custom_props = customProps
@@ -146,6 +193,8 @@ export function sanitizeTemplate(input: unknown): Template {
   const normalized: Template = { ...normalizeDeviceInfoFields(source) }
   const packages = normalizePackages(source.packages)
   if (packages !== undefined) normalized.packages = packages
+  const ssaidTargets = normalizeSsaidTargets(source.ssaid_targets ?? source.ssaidTargets)
+  if (ssaidTargets !== undefined) normalized.ssaid_targets = ssaidTargets
   const meta = extractTemplateMeta(source)
   if (meta !== undefined) Object.assign(normalized, meta)
   return normalized

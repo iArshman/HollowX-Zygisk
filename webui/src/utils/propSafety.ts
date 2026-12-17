@@ -108,7 +108,7 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
           id: `blocked-${k}`,
           level: 'risky',
           field: k,
-          message: `Custom prop "${k}" is unsafe to spoof globally; keep it per-process or remove it.`,
+          message: `Custom prop "${k}" is unsafe for global resetprop and is automatically blocked by runtime Prop-Safety.`,
         })
         continue
       }
@@ -121,6 +121,32 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
         })
       }
     }
+  }
+
+  if (
+    info.wifi_mac &&
+    !info.wifi_mac.includes('${RANDOM_') &&
+    !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(info.wifi_mac.trim())
+  ) {
+    findings.push({
+      id: 'invalid-wifi-mac',
+      level: 'caution',
+      field: 'wifi_mac',
+      message: 'Wi-Fi MAC must be formatted as AA:BB:CC:DD:EE:FF or ${RANDOM_MAC}.',
+    })
+  }
+
+  if (
+    info.boot_id &&
+    !info.boot_id.includes('${RANDOM_') &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(info.boot_id.trim())
+  ) {
+    findings.push({
+      id: 'invalid-boot-id',
+      level: 'caution',
+      field: 'boot_id',
+      message: 'Boot ID should be a valid 36-char UUID or ${RANDOM_UUID}.',
+    })
   }
 
   const hasRisky = findings.some((f) => f.level === 'risky')

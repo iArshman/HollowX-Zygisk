@@ -175,6 +175,29 @@ fn app_table(merged: &MergedAppConfig, package: &str) -> toml::Value {
     push_opt(&mut app, "gpu_vendor", &merged.gpu_vendor);
     push_opt(&mut app, "gpu_renderer", &merged.gpu_renderer);
     push_opt(&mut app, "android_id", &merged.android_id);
+    push_opt(&mut app, "vulkan_vendor_id", &merged.vulkan_vendor_id);
+    push_opt(&mut app, "vulkan_device_id", &merged.vulkan_device_id);
+    push_opt(&mut app, "gl_version", &merged.gl_version);
+    push_opt(&mut app, "boot_id", &merged.boot_id);
+    push_opt(&mut app, "wifi_mac", &merged.wifi_mac);
+    if let Some(ram) = merged.ram_gb {
+        app.insert("ram_gb".to_string(), toml::Value::Integer(i64::from(ram)));
+    }
+    if let Some(storage) = merged.storage_gb {
+        app.insert("storage_gb".to_string(), toml::Value::Integer(i64::from(storage)));
+    }
+    if let Some(bat) = merged.battery_mah {
+        app.insert("battery_mah".to_string(), toml::Value::Integer(i64::from(bat)));
+    }
+    if let Some(up) = merged.uptime_secs {
+        app.insert("uptime_secs".to_string(), toml::Value::Integer(up as i64));
+    }
+    if let Some(lat) = merged.location_lat {
+        app.insert("location_lat".to_string(), toml::Value::Float(lat));
+    }
+    if let Some(lon) = merged.location_lon {
+        app.insert("location_lon".to_string(), toml::Value::Float(lon));
+    }
     if merged.browser_spoof {
         app.insert("browser_spoof".to_string(), toml::Value::Boolean(true));
     }

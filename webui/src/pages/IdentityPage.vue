@@ -122,8 +122,18 @@
         <span v-if="tpl.soc_platform" class="spec-chip t-label-md">
           {{ tpl.soc_platform }}
         </span>
+        <span v-if="tpl.ram_gb || tpl.storage_gb" class="spec-chip t-label-md">
+          {{
+            [tpl.ram_gb ? `${tpl.ram_gb}GB RAM` : '', tpl.storage_gb ? `${tpl.storage_gb}GB` : '']
+              .filter(Boolean)
+              .join(' • ')
+          }}
+        </span>
         <span v-if="tpl.drm_security_level" class="spec-chip spec-chip--drm t-label-md">
           DRM {{ tpl.drm_security_level }}
+        </span>
+        <span v-if="personaSsaidCount(tpl) > 0" class="spec-chip spec-chip--drm t-label-md">
+          {{ personaSsaidCount(tpl) }} SSAID
         </span>
       </div>
 
@@ -252,6 +262,8 @@ import DevicePickerSheet, { type DevicePickResult } from '../components/m3/Devic
 import ProfileEditorSheet from '../components/sheets/ProfileEditorSheet.vue'
 import { useConfigStore } from '../stores/config'
 import { useAppsStore } from '../stores/apps'
+import { useSsaidStore } from '../stores/ssaid'
+import { isValidSsaid } from '../utils/offlinePresets'
 import type { Template } from '../types'
 import {
   convertPropertyTextToTemplate,
@@ -262,6 +274,7 @@ import { showToast } from '../utils/toast'
 
 const configStore = useConfigStore()
 const appsStore = useAppsStore()
+const ssaidStore = useSsaidStore()
 
 const pickerOpen = ref(false)
 const pickerInitialTab = ref<'saved' | 'curated' | 'catalog'>('curated')
@@ -316,6 +329,26 @@ function templateAppCount(tpl: Template): number {
   return tpl.packages?.length || 0
 }
 
+function personaSsaidCount(tpl: Template): number {
+  const pkgSet = new Set(tpl.packages || [])
+  const fromStore = ssaidStore.targets.filter((t) => pkgSet.has(t.package)).length
+  const fromSaved = Object.keys(tpl.ssaid_targets || {}).length
+  return Math.max(fromStore, fromSaved)
+}
+
+async function applyPersonaSsaids(tpl?: Template | null) {
+  if (!tpl?.ssaid_targets) return
+  for (const [pkg, hex] of Object.entries(tpl.ssaid_targets)) {
+    if (pkg && isValidSsaid(hex)) {
+      try {
+        await ssaidStore.setTarget(pkg, hex)
+      } catch {
+        // ignore invalid/unapplied SSAID targets
+      }
+    }
+  }
+}
+
 function formatPrimaryLine(tpl: Template, fallbackName: string): string {
   const parts = [tpl.brand || tpl.manufacturer, tpl.model, tpl.device].filter(Boolean)
   return parts.length > 0 ? parts.join(' • ') : fallbackName
@@ -363,8 +396,10 @@ function openEditor(name: string, tpl: Template) {
 
 async function activateGlobal(name: string) {
   try {
+    const tpl = configStore.getTemplate(name)
     await configStore.setGlobalFromTemplate(name)
-    showToast(`Main Profile set to ${configStore.getTemplate(name)?.marketname || name}`, 'success')
+    await applyPersonaSsaids(tpl)
+    showToast(`Main Profile set to ${tpl?.marketname || name}`, 'success')
   } catch (err) {
     showToast(err instanceof Error ? err.message : 'Failed to set Main Profile', 'error')
   }
@@ -415,7 +450,18 @@ async function saveAssignApps() {
 
 function exportPersona(name: string, tpl: Template) {
   try {
-    const payload = JSON.stringify({ name, ...tpl }, null, 2)
+    const ssaidMap: Record<string, string> = { ...(tpl.ssaid_targets || {}) }
+    const pkgSet = new Set(tpl.packages || [])
+    for (const entry of ssaidStore.targets) {
+      if (pkgSet.has(entry.package)) {
+        ssaidMap[entry.package] = entry.ssaid
+      }
+    }
+    const payloadObj =
+      Object.keys(ssaidMap).length > 0
+        ? { name, ...tpl, ssaid_targets: ssaidMap }
+        : { name, ...tpl }
+    const payload = JSON.stringify(payloadObj, null, 2)
     const blob = new Blob([payload], { type: 'application/json' })
     const url = globalThis.URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -461,6 +507,7 @@ async function onImportFile(e: Event) {
     }
 
     await configStore.setTemplate(importedName, importedTpl)
+    await applyPersonaSsaids(importedTpl)
     showToast(`Imported "${importedName}"`, 'success')
   } catch (err) {
     showToast(err instanceof Error ? err.message : 'Could not import file', 'error')

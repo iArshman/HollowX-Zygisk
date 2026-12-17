@@ -116,12 +116,21 @@
         </div>
         <div class="gp-field">
           <label class="t-label-md gp-label">Serial</label>
-          <input
-            v-model="form.serial"
-            type="text"
-            class="st-input t-mono-sm"
-            placeholder="Optional"
-          />
+          <div class="gp-inline">
+            <input
+              v-model="form.serial"
+              type="text"
+              class="st-input t-mono-sm"
+              placeholder="Optional or ${RANDOM_SERIAL}"
+            />
+            <button
+              type="button"
+              class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
+              @click="form.serial = generateRandomSerial()"
+            >
+              Dice
+            </button>
+          </div>
         </div>
       </div>
       <div class="gp-field">
@@ -223,13 +232,22 @@
       </div>
       <div class="gp-field">
         <label class="t-label-md gp-label">Live Android ID (No-Reboot)</label>
-        <input
-          v-model="form.android_id"
-          type="text"
-          maxlength="16"
-          class="st-input t-mono-md"
-          placeholder="Optional 16-hex instant SSAID"
-        />
+        <div class="gp-inline">
+          <input
+            v-model="form.android_id"
+            type="text"
+            maxlength="32"
+            class="st-input t-mono-md"
+            placeholder="16-hex or ${RANDOM_HEX:16}"
+          />
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
+            @click="form.android_id = generateRandomSsaid()"
+          >
+            Dice
+          </button>
+        </div>
       </div>
       <div class="gp-row">
         <div class="gp-copy">
@@ -245,6 +263,161 @@
         </div>
         <M3Switch v-model="form.companion_resetprop" size="md" />
       </div>
+    </article>
+
+    <!-- Hardware, Memory, Graphics & Location -->
+    <article class="gp-card">
+      <div class="gp-copy">
+        <h3 class="t-title-md gp-title">Hardware, Memory &amp; GPS Location</h3>
+        <p class="t-body-sm gp-sub">
+          Spoof RAM, storage, battery, kernel boot_id, Wi-Fi MAC, Vulkan IDs &amp; GPS globally.
+        </p>
+      </div>
+      <div class="gp-grid">
+        <div class="gp-field">
+          <label class="t-label-md gp-label">RAM (GB)</label>
+          <input v-model="ramGbInput" type="number" class="st-input tabular" placeholder="16" />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Storage (GB)</label>
+          <input
+            v-model="storageGbInput"
+            type="number"
+            class="st-input tabular"
+            placeholder="512"
+          />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Battery (mAh)</label>
+          <input
+            v-model="batteryMahInput"
+            type="number"
+            class="st-input tabular"
+            placeholder="5000"
+          />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Uptime (secs)</label>
+          <input v-model="uptimeInput" type="number" class="st-input tabular" placeholder="Auto" />
+        </div>
+      </div>
+      <div class="gp-field">
+        <label class="t-label-md gp-label">Wi-Fi MAC Address</label>
+        <div class="gp-inline">
+          <input
+            v-model="form.wifi_mac"
+            type="text"
+            class="st-input t-mono-sm"
+            placeholder="02:xx:xx:xx:xx:xx or ${RANDOM_MAC}"
+          />
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
+            @click="form.wifi_mac = generateRandomWifiMac()"
+          >
+            Dice
+          </button>
+        </div>
+      </div>
+      <div class="gp-field">
+        <label class="t-label-md gp-label">Kernel Boot ID</label>
+        <div class="gp-inline">
+          <input
+            v-model="form.boot_id"
+            type="text"
+            class="st-input t-mono-sm"
+            placeholder="UUID or ${RANDOM_UUID}"
+          />
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
+            @click="form.boot_id = generateRandomBootId()"
+          >
+            Dice
+          </button>
+        </div>
+      </div>
+      <div class="gp-field">
+        <label class="t-label-md gp-label">OpenGL ES Version</label>
+        <input
+          v-model="form.gl_version"
+          type="text"
+          class="st-input t-mono-sm"
+          placeholder="OpenGL ES 3.2 V@0800.0"
+        />
+      </div>
+      <div class="gp-grid">
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Vulkan Vendor ID</label>
+          <input
+            v-model="form.vulkan_vendor_id"
+            type="text"
+            class="st-input t-mono-sm"
+            placeholder="0x5143"
+          />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">Vulkan Device ID</label>
+          <input
+            v-model="form.vulkan_device_id"
+            type="text"
+            class="st-input t-mono-sm"
+            placeholder="0x43051000"
+          />
+        </div>
+      </div>
+      <div class="gp-grid">
+        <div class="gp-field">
+          <label class="t-label-md gp-label">GPS Latitude</label>
+          <input
+            v-model="latInput"
+            type="number"
+            step="any"
+            class="st-input tabular"
+            placeholder="40.7128"
+          />
+        </div>
+        <div class="gp-field">
+          <label class="t-label-md gp-label">GPS Longitude</label>
+          <input
+            v-model="lonInput"
+            type="number"
+            step="any"
+            class="st-input tabular"
+            placeholder="-74.0060"
+          />
+        </div>
+      </div>
+      <div class="excl-chips">
+        <button type="button" class="excl-chip t-label-md" @click="setCoords(40.7128, -74.006)">
+          New York
+        </button>
+        <button type="button" class="excl-chip t-label-md" @click="setCoords(51.5074, -0.1278)">
+          London
+        </button>
+        <button type="button" class="excl-chip t-label-md" @click="setCoords(35.6762, 139.6503)">
+          Tokyo
+        </button>
+        <button type="button" class="excl-chip t-label-md" @click="setCoords(1.3521, 103.8198)">
+          Singapore
+        </button>
+        <button
+          v-if="latInput || lonInput"
+          type="button"
+          class="excl-chip t-label-md"
+          @click="clearCoords"
+        >
+          Clear GPS
+        </button>
+      </div>
+      <button
+        v-if="hasAnyRandomTokens"
+        type="button"
+        class="st-pill-btn st-pill-btn--secondary"
+        @click="freezeAllTokens"
+      >
+        Freeze ${RANDOM_*} Tokens Now
+      </button>
     </article>
 
     <!-- Widevine DRM Security Level -->
@@ -330,6 +503,14 @@ import {
   mergeCarrierAndRawProps,
   type CarrierState,
 } from '../../utils/carrierProps'
+import {
+  freezeGeneratorTokens,
+  generateRandomBootId,
+  generateRandomSerial,
+  generateRandomSsaid,
+  generateRandomWifiMac,
+  hasGeneratorTokens,
+} from '../../utils/offlinePresets'
 import { showToast } from '../../utils/toast'
 
 const props = defineProps<{ modelValue: boolean }>()
@@ -346,6 +527,12 @@ const carrierPickerOpen = ref(false)
 const drmLevel = ref('')
 const dpiInput = ref('')
 const firstApiInput = ref('')
+const ramGbInput = ref('')
+const storageGbInput = ref('')
+const batteryMahInput = ref('')
+const uptimeInput = ref('')
+const latInput = ref('')
+const lonInput = ref('')
 
 const form = reactive({
   brand: '',
@@ -371,6 +558,11 @@ const form = reactive({
   browser_spoof: false,
   gpu_vendor: '',
   gpu_renderer: '',
+  gl_version: '',
+  vulkan_vendor_id: '',
+  vulkan_device_id: '',
+  boot_id: '',
+  wifi_mac: '',
   android_id: '',
   force_denylist_unmount: false,
   companion_resetprop: false,
@@ -433,7 +625,18 @@ function hydrate() {
   form.browser_spoof = Boolean(merged.browser_spoof)
   form.gpu_vendor = merged.gpu_vendor || ''
   form.gpu_renderer = merged.gpu_renderer || ''
+  form.gl_version = merged.gl_version || ''
+  form.vulkan_vendor_id = merged.vulkan_vendor_id || ''
+  form.vulkan_device_id = merged.vulkan_device_id || ''
+  form.boot_id = merged.boot_id || ''
+  form.wifi_mac = merged.wifi_mac || ''
   form.android_id = merged.android_id || ''
+  ramGbInput.value = merged.ram_gb ? String(merged.ram_gb) : ''
+  storageGbInput.value = merged.storage_gb ? String(merged.storage_gb) : ''
+  batteryMahInput.value = merged.battery_mah ? String(merged.battery_mah) : ''
+  uptimeInput.value = merged.uptime_secs !== undefined ? String(merged.uptime_secs) : ''
+  latInput.value = merged.location_lat !== undefined ? String(merged.location_lat) : ''
+  lonInput.value = merged.location_lon !== undefined ? String(merged.location_lon) : ''
   form.force_denylist_unmount = Boolean(merged.force_denylist_unmount)
   form.companion_resetprop = Boolean(merged.companion_resetprop)
   spoofInstallerPlay.value = merged.spoof_installer === 'com.android.vending'
@@ -477,7 +680,15 @@ async function onPickDevice(result: DevicePickResult) {
   if (t.browser_spoof !== undefined) form.browser_spoof = Boolean(t.browser_spoof)
   if (t.gpu_vendor) form.gpu_vendor = t.gpu_vendor
   if (t.gpu_renderer) form.gpu_renderer = t.gpu_renderer
+  if (t.gl_version) form.gl_version = t.gl_version
+  if (t.vulkan_vendor_id) form.vulkan_vendor_id = t.vulkan_vendor_id
+  if (t.vulkan_device_id) form.vulkan_device_id = t.vulkan_device_id
+  if (t.boot_id) form.boot_id = t.boot_id
+  if (t.wifi_mac) form.wifi_mac = t.wifi_mac
   if (t.android_id) form.android_id = t.android_id
+  if (t.ram_gb) ramGbInput.value = String(t.ram_gb)
+  if (t.storage_gb) storageGbInput.value = String(t.storage_gb)
+  if (t.battery_mah) batteryMahInput.value = String(t.battery_mah)
   enabled.value = true
   showToast(`Selected ${result.name}`)
 }
@@ -500,6 +711,31 @@ function clearCarrier() {
   carrier.locale = ''
   form.locale = ''
   form.timezone = ''
+}
+
+const hasAnyRandomTokens = computed(() =>
+  [form.serial, form.android_id, form.boot_id, form.wifi_mac, rawProps.value].some((v) =>
+    hasGeneratorTokens(v)
+  )
+)
+
+function setCoords(lat: number, lon: number) {
+  latInput.value = String(lat)
+  lonInput.value = String(lon)
+}
+
+function clearCoords() {
+  latInput.value = ''
+  lonInput.value = ''
+}
+
+function freezeAllTokens() {
+  if (form.serial) form.serial = freezeGeneratorTokens(form.serial)
+  if (form.android_id) form.android_id = freezeGeneratorTokens(form.android_id)
+  if (form.boot_id) form.boot_id = freezeGeneratorTokens(form.boot_id)
+  if (form.wifi_mac) form.wifi_mac = freezeGeneratorTokens(form.wifi_mac)
+  if (rawProps.value) rawProps.value = freezeGeneratorTokens(rawProps.value)
+  showToast('Random tokens frozen into fixed IDs', 'success')
 }
 
 function removeExclusion(pkg: string) {
@@ -550,7 +786,34 @@ async function onSave() {
       ...(form.browser_spoof ? { browser_spoof: true } : {}),
       ...(form.gpu_vendor.trim() ? { gpu_vendor: form.gpu_vendor.trim() } : {}),
       ...(form.gpu_renderer.trim() ? { gpu_renderer: form.gpu_renderer.trim() } : {}),
-      ...(form.android_id.trim() ? { android_id: form.android_id.trim().toLowerCase() } : {}),
+      ...(form.gl_version.trim() ? { gl_version: form.gl_version.trim() } : {}),
+      ...(form.vulkan_vendor_id.trim() ? { vulkan_vendor_id: form.vulkan_vendor_id.trim() } : {}),
+      ...(form.vulkan_device_id.trim() ? { vulkan_device_id: form.vulkan_device_id.trim() } : {}),
+      ...(form.boot_id.trim() ? { boot_id: form.boot_id.trim() } : {}),
+      ...(form.wifi_mac.trim() ? { wifi_mac: form.wifi_mac.trim() } : {}),
+      ...(form.android_id.trim() ? { android_id: form.android_id.trim() } : {}),
+      ...(Number(ramGbInput.value) > 0 ? { ram_gb: Math.round(Number(ramGbInput.value)) } : {}),
+      ...(Number(storageGbInput.value) > 0
+        ? { storage_gb: Math.round(Number(storageGbInput.value)) }
+        : {}),
+      ...(Number(batteryMahInput.value) >= 500
+        ? { battery_mah: Math.round(Number(batteryMahInput.value)) }
+        : {}),
+      ...(uptimeInput.value.trim() !== '' && Number(uptimeInput.value) >= 0
+        ? { uptime_secs: Math.round(Number(uptimeInput.value)) }
+        : {}),
+      ...(latInput.value.trim() !== '' &&
+      Number.isFinite(Number(latInput.value)) &&
+      Number(latInput.value) >= -90 &&
+      Number(latInput.value) <= 90
+        ? { location_lat: Number(latInput.value) }
+        : {}),
+      ...(lonInput.value.trim() !== '' &&
+      Number.isFinite(Number(lonInput.value)) &&
+      Number(lonInput.value) >= -180 &&
+      Number(lonInput.value) <= 180
+        ? { location_lon: Number(lonInput.value) }
+        : {}),
       ...(form.force_denylist_unmount ? { force_denylist_unmount: true } : {}),
       ...(form.companion_resetprop ? { companion_resetprop: true } : {}),
       ...(spoofInstallerPlay.value ? { spoof_installer: 'com.android.vending' } : {}),
@@ -663,6 +926,22 @@ async function onSave() {
   border-radius: 9999px;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
+}
+
+.gp-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gp-inline .st-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.gp-gen-btn {
+  padding: 8px 10px;
+  flex-shrink: 0;
 }
 
 .gp-save {

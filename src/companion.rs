@@ -153,7 +153,12 @@ pub fn handle_companion_request(stream: &mut UnixStream) {
         }
         CompanionRequest::GetSpec(request) => {
             let mut response = CompanionResponse::ok();
-            response.spec = crate::spec::lookup_first(&request.keys);
+            if std::path::Path::new("/data/adb/hollowx/state/safe_mode").exists() {
+                warn!("Boot-Guard safe_mode active: withholding Zygisk spec for {:?}", request.keys);
+                response.spec = None;
+            } else {
+                response.spec = crate::spec::lookup_first(&request.keys);
+            }
             if let Err(e) = write_companion_response(stream, &response) {
                 warn!("Failed to write companion response: {e}");
             }

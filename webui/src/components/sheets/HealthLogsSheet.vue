@@ -1,12 +1,11 @@
 <template>
   <M3Sheet
     :model-value="modelValue"
-    title="Health & Logs"
-    subtitle="Boot-Guard, Prop Safety Auditor & Zygisk diagnostics"
-    full-height
+    title="Health, Boot-Guard & Logs"
+    subtitle="Safety diagnostics, prop auditor & module logs"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <!-- 1. Boot-Guard & Safe Mode Status -->
+    <!-- 1. Boot-Guard & Recovery Status -->
     <article class="hl-card">
       <div class="hl-head">
         <div class="hl-title-wrap">
@@ -14,18 +13,17 @@
             class="material-symbols-outlined hl-ico"
             :class="ssaidStore.safeMode ? 'hl-ico--warn' : 'hl-ico--ok'"
             style="font-size: 22px"
+            aria-hidden="true"
           >
-            {{ ssaidStore.safeMode ? 'gpp_maybe' : 'verified_user' }}
+            {{ ssaidStore.safeMode ? 'shield_question' : 'verified_user' }}
           </span>
           <div>
-            <h3 class="t-title-md hl-title">Boot-Guard Auto-Recovery</h3>
+            <h3 class="t-title-md hl-title">Boot-Guard Protection</h3>
             <p class="t-body-sm hl-sub">
               {{
                 ssaidStore.safeMode
-                  ? 'Safe Mode active — spoofing paused after repeated boot failures'
-                  : ssaidStore.bootGuardEnabled
-                    ? 'Active — auto-pauses module after 2 failed boots'
-                    : 'Disabled — enable to protect against bootloops'
+                  ? 'Safe Mode active — SSAID, Stealth Props & Zygisk paused'
+                  : 'Watching boot attempts to prevent bootloops across SSAID, Stealth & Zygisk'
               }}
             </p>
           </div>
@@ -39,7 +37,7 @@
 
       <div v-if="ssaidStore.safeMode" class="hl-banner hl-banner--warn">
         <span class="t-body-sm">
-          HollowX paused spoofing after {{ ssaidStore.bootAttempts }} incomplete boot(s).
+          HollowX paused all spoofing after {{ ssaidStore.bootAttempts }} incomplete boot(s).
         </span>
         <button type="button" class="st-pill-btn st-pill-btn--primary" @click="onResumeSafeMode">
           Resume
@@ -73,12 +71,10 @@
           {{ auditItems.length === 0 ? 'All Safe' : `${auditItems.length} Notice(s)` }}
         </span>
       </div>
-
       <p v-if="auditItems.length === 0" class="t-body-sm hl-sub">
         All Global, Per-App, and saved Persona properties passed safety checks (no risky
         bootloader/keystore overrides or Android/SDK mismatches).
       </p>
-
       <div v-else class="audit-list">
         <div
           v-for="item in auditItems"
@@ -95,19 +91,36 @@
       </div>
     </article>
 
-    <!-- 3. Recent HollowX Zygisk Log -->
+    <!-- 3. Unified Logs (hollowx.log + ssaid_bootguard.log) -->
     <article class="hl-card">
       <div class="hl-head">
-        <h3 class="t-title-md hl-title">Module Log</h3>
-        <button
-          type="button"
-          class="st-pill-btn st-pill-btn--surface"
-          :disabled="logLoading"
-          @click="loadLogs"
-        >
-          {{ logLoading ? 'Refreshing...' : 'Refresh' }}
-        </button>
+        <h3 class="t-title-md hl-title">Module Logs</h3>
+        <div class="hl-log-actions">
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--error-text"
+            :disabled="logLoading"
+            @click="clearActiveLog"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--surface"
+            :disabled="logLoading"
+            @click="loadLogs"
+          >
+            {{ logLoading ? 'Refreshing...' : 'Refresh' }}
+          </button>
+        </div>
       </div>
+      <M3Segmented
+        v-model="logSource"
+        :options="[
+          { value: 'main', label: 'Zygisk & Hooks' },
+          { value: 'guard', label: 'Boot-Guard & Stealth' },
+        ]"
+      />
       <pre class="log-box t-mono-sm">{{ logContent }}</pre>
     </article>
   </M3Sheet>
@@ -117,6 +130,7 @@
 import { computed, ref, watch } from 'vue'
 import M3Sheet from '../m3/M3Sheet.vue'
 import M3Switch from '../m3/M3Switch.vue'
+import M3Segmented from '../m3/M3Segmented.vue'
 import { useConfigStore } from '../../stores/config'
 import { useSsaidStore } from '../../stores/ssaid'
 import { evaluateDeviceSafety } from '../../utils/propSafety'
@@ -129,7 +143,8 @@ defineEmits<{ 'update:modelValue': [value: boolean] }>()
 const configStore = useConfigStore()
 const ssaidStore = useSsaidStore()
 
-const logContent = ref('Loading /data/adb/hollowx/logs/hollowx.log ...')
+const logSource = ref<'main' | 'guard'>('main')
+const logContent = ref('Loading logs...')
 const logLoading = ref(false)
 
 interface AuditRow {
@@ -142,6 +157,7 @@ interface AuditRow {
 
 const auditItems = computed<AuditRow[]>(() => {
   const rows: AuditRow[] = []
+
   if (configStore.isGlobalEnabled && configStore.globalConfig) {
     const base = configStore.globalConfig.template
       ? configStore.getTemplate(configStore.globalConfig.template)
@@ -157,6 +173,7 @@ const auditItems = computed<AuditRow[]>(() => {
       })
     }
   }
+
   for (const app of configStore.getApps()) {
     const rep = evaluateDeviceSafety(app)
     for (const f of rep.findings) {
@@ -169,6 +186,7 @@ const auditItems = computed<AuditRow[]>(() => {
       })
     }
   }
+
   for (const [name, tpl] of Object.entries(configStore.getTemplates())) {
     const rep = evaluateDeviceSafety(tpl)
     for (const f of rep.findings) {
@@ -181,34 +199,54 @@ const auditItems = computed<AuditRow[]>(() => {
       })
     }
   }
+
   return rows
 })
 
+function activeLogPath(): string {
+  return logSource.value === 'main'
+    ? '/data/adb/hollowx/logs/hollowx.log'
+    : '/data/adb/hollowx/ssaid_bootguard.log'
+}
+
 async function loadLogs() {
   logLoading.value = true
+  const path = activeLogPath()
   try {
     if (import.meta.env?.DEV) {
       logContent.value =
-        '[HollowX] Zygisk hook initialized (per-process COW)\n' +
-        '[HollowX] Config loaded: /data/adb/hollowx/config/config.toml\n' +
-        '[HollowX] Boot-Guard armed: boot_attempts=0, safe_mode=0\n' +
-        '[HollowX] All active hooks healthy.'
+        logSource.value === 'main'
+          ? '[DEV PREVIEW] /data/adb/hollowx/logs/hollowx.log\n[HollowX] Zygisk hook ready (per-process COW + VFS + Binder)'
+          : '[DEV PREVIEW] /data/adb/hollowx/ssaid_bootguard.log\n[boot-guard] Unified Boot-Guard ready (SSAID + Stealth + Zygisk)'
       return
     }
     const out = await execCommand(
-      'tail -n 60 /data/adb/hollowx/logs/hollowx.log 2>/dev/null || echo "No log file yet. Enable Debug Logging in Settings for verbose hook logs."'
+      `tail -n 80 ${path} 2>/dev/null || echo "No entries in ${path} yet."`
     )
-    logContent.value = out.trim() || 'No log entries yet.'
+    logContent.value = out.trim() || `No entries in ${path} yet.`
   } catch {
-    logContent.value = 'Unable to read /data/adb/hollowx/logs/hollowx.log'
+    logContent.value = `Unable to read ${path}`
   } finally {
     logLoading.value = false
   }
 }
 
+async function clearActiveLog() {
+  const path = activeLogPath()
+  try {
+    if (!import.meta.env?.DEV) {
+      await execCommand(`: > ${path} 2>/dev/null || true`)
+    }
+    logContent.value = `Cleared ${path}`
+    showToast('Log cleared')
+  } catch {
+    showToast('Failed to clear log', 'error')
+  }
+}
+
 watch(
-  () => props.modelValue,
-  (open) => {
+  () => [props.modelValue, logSource.value] as const,
+  ([open]) => {
     if (open) {
       void ssaidStore.refresh()
       void loadLogs()
@@ -250,6 +288,13 @@ async function onResumeSafeMode() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.hl-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .hl-title-wrap {

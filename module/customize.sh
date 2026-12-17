@@ -30,8 +30,10 @@ rm -f "$MODPATH/config.toml"
 if [ -d "$MODPATH/common" ]; then
     chmod 0755 "$MODPATH/common"/*.sh 2>/dev/null
 fi
-chmod 0755 "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" "$MODPATH/uninstall.sh" 2>/dev/null
+chmod 0755 "$MODPATH/action.sh" "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" "$MODPATH/uninstall.sh" 2>/dev/null
+[ -f "$MODPATH/system/bin/hollowx" ] && chmod 0755 "$MODPATH/system/bin/hollowx" 2>/dev/null
 
 ui_print "- Config: $CONFIG_FILE"
-ui_print "- Open HollowX WebUI from KernelSU / APatch / Magisk WebUI"
+ui_print "- CLI: hollowx status | open-webui | safe-mode"
+ui_print "- WebUI: Built-in on KernelSU / APatch; on Magisk use Action button or KsuWebUIStandalone"
 ui_print "- Installation complete!"

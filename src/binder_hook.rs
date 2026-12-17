@@ -42,6 +42,10 @@ struct BinderConfig {
     carrier_alpha: Option<String>,
     carrier_plmn: Option<String>,
     carrier_iso: Option<String>,
+    ram_gb: Option<u32>,
+    location: Option<(f64, f64)>,
+    locale_tag: Option<String>,
+    wifi_mac: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
@@ -51,6 +55,10 @@ enum ServiceKind {
     PackageManager,
     Telephony,
     Sub,
+    Activity,
+    Location,
+    Locale,
+    Wifi,
     Other,
 }
 
@@ -81,6 +89,10 @@ enum MethodAction {
     GetSimState,
     GetActiveSubscriptionInfo,
     GetActiveSubscriptionInfoList,
+    GetMemoryInfo,
+    GetLastLocation,
+    GetLocaleList,
+    GetWifiConnectionInfo,
 }
 
 static BINDER_CFG: OnceLock<BinderConfig> = OnceLock::new();
@@ -260,6 +272,26 @@ unsafe extern "C" fn hooked_transact_native(
                 MethodAction::GetActiveSubscriptionInfoList => {
                     patch_subscription_list_reply(jenv, &reply_obj, cfg);
                 }
+                MethodAction::GetMemoryInfo => {
+                    if let Some(ram_gb) = cfg.ram_gb {
+                        patch_memory_info_reply(jenv, &reply_obj, ram_gb);
+                    }
+                }
+                MethodAction::GetLastLocation => {
+                    if let Some((lat, lon)) = cfg.location {
+                        patch_location_reply(jenv, &reply_obj, lat, lon);
+                    }
+                }
+                MethodAction::GetLocaleList => {
+                    if let Some(ref tag) = cfg.locale_tag {
+                        patch_locale_list_reply(jenv, &reply_obj, tag);
+                    }
+                }
+                MethodAction::GetWifiConnectionInfo => {
+                    if let Some(ref mac) = cfg.wifi_mac {
+                        patch_wifi_info_reply(jenv, &reply_obj, mac);
+                    }
+                }
                 MethodAction::None => {}
             }
             Ok(())
@@ -325,6 +357,10 @@ fn classify_proxy(jenv: &mut Env, proxy: &JObject) -> ServiceKind {
         "android.content.pm.IPackageManager" => ServiceKind::PackageManager,
         "com.android.internal.telephony.ITelephony" => ServiceKind::Telephony,
         "com.android.internal.telephony.ISub" => ServiceKind::Sub,
+        "android.app.IActivityManager" => ServiceKind::Activity,
+        "android.location.ILocationManager" => ServiceKind::Location,
+        "android.app.ILocaleManager" => ServiceKind::Locale,
+        "android.net.wifi.IWifiManager" => ServiceKind::Wifi,
         _ => ServiceKind::Other,
     };
 
@@ -399,6 +435,19 @@ fn fallback_tx_name(
             (jni_str!("TRANSACTION_getActiveSubscriptionInfo"), "getActiveSubscriptionInfo"),
             (jni_str!("TRANSACTION_getActiveSubscriptionInfoForSimSlotIndex"), "getActiveSubscriptionInfoForSimSlotIndex"),
         ],
+        ServiceKind::Activity => &[
+            (jni_str!("TRANSACTION_getMemoryInfo"), "getMemoryInfo"),
+        ],
+        ServiceKind::Location => &[
+            (jni_str!("TRANSACTION_getLastLocation"), "getLastLocation"),
+        ],
+        ServiceKind::Locale => &[
+            (jni_str!("TRANSACTION_getSystemLocales"), "getSystemLocales"),
+            (jni_str!("TRANSACTION_getApplicationLocales"), "getApplicationLocales"),
+        ],
+        ServiceKind::Wifi => &[
+            (jni_str!("TRANSACTION_getConnectionInfo"), "getConnectionInfo"),
+        ],
         _ => &[],
     };
 
@@ -463,6 +512,30 @@ fn resolve_action(
             }
             4u8
         }
+        ServiceKind::Activity => {
+            if cfg.ram_gb.is_none() {
+                return MethodAction::None;
+            }
+            5u8
+        }
+        ServiceKind::Location => {
+            if cfg.location.is_none() {
+                return MethodAction::None;
+            }
+            6u8
+        }
+        ServiceKind::Locale => {
+            if cfg.locale_tag.is_none() {
+                return MethodAction::None;
+            }
+            7u8
+        }
+        ServiceKind::Wifi => {
+            if cfg.wifi_mac.is_none() {
+                return MethodAction::None;
+            }
+            8u8
+        }
         _ => return MethodAction::None,
     };
 
@@ -478,6 +551,10 @@ fn resolve_action(
         ServiceKind::PackageManager => jni_str!("android/content/pm/IPackageManager$Stub"),
         ServiceKind::Telephony => jni_str!("com/android/internal/telephony/ITelephony$Stub"),
         ServiceKind::Sub => jni_str!("com/android/internal/telephony/ISub$Stub"),
+        ServiceKind::Activity => jni_str!("android/app/IActivityManager$Stub"),
+        ServiceKind::Location => jni_str!("android/location/ILocationManager$Stub"),
+        ServiceKind::Locale => jni_str!("android/app/ILocaleManager$Stub"),
+        ServiceKind::Wifi => jni_str!("android/net/wifi/IWifiManager$Stub"),
         _ => return MethodAction::None,
     };
 
@@ -566,6 +643,12 @@ fn resolve_action(
             ServiceKind::Sub,
             "getActiveSubscriptionInfoList" | "getAllSubscriptionInfoList",
         ) => MethodAction::GetActiveSubscriptionInfoList,
+        (ServiceKind::Activity, "getMemoryInfo") => MethodAction::GetMemoryInfo,
+        (ServiceKind::Location, "getLastLocation") => MethodAction::GetLastLocation,
+        (ServiceKind::Locale, "getSystemLocales" | "getApplicationLocales") => {
+            MethodAction::GetLocaleList
+        }
+        (ServiceKind::Wifi, "getConnectionInfo") => MethodAction::GetWifiConnectionInfo,
         _ => MethodAction::None,
     };
 
@@ -1478,6 +1561,297 @@ fn rewrite_int_reply(jenv: &mut Env, reply: &JObject, value: i32) {
 /// Installs the pure-Zygisk `BinderProxy.transactNative` hook if the app uses
 /// VPN hiding, ADB hiding, Browser Shield, Play Store installer spoofing,
 /// live Android ID, or carrier spoofing.
+fn patch_memory_info_reply(jenv: &mut Env, reply: &JObject, ram_gb: u32) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(present) = jenv
+        .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if present == 0 {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(mi_cls) = jenv.find_class(jni_str!("android/app/ActivityManager$MemoryInfo")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&mi_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(info_obj) = jenv
+        .call_method(
+            &creator_obj,
+            jni_str!("createFromParcel"),
+            jni_sig!("(Landroid/os/Parcel;)Ljava/lang/Object;"),
+            &[JValue::Object(reply)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let total_bytes = (i64::from(ram_gb)) * 1024 * 1024 * 1024;
+    let avail_bytes = total_bytes * 42 / 100;
+    let threshold_bytes = total_bytes / 12;
+    let _ = jenv.set_field(&info_obj, jni_str!("totalMem"), jni_sig!("J"), JValue::Long(total_bytes));
+    let _ = jenv.set_field(&info_obj, jni_str!("availMem"), jni_sig!("J"), JValue::Long(avail_bytes));
+    let _ = jenv.set_field(&info_obj, jni_str!("threshold"), jni_sig!("J"), JValue::Long(threshold_bytes));
+    let _ = jenv.set_field(&info_obj, jni_str!("lowMemory"), jni_sig!("Z"), JValue::Bool(false));
+    let _ = jenv.exception_clear();
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        &info_obj,
+        jni_str!("writeToParcel"),
+        jni_sig!("(Landroid/os/Parcel;I)V"),
+        &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn patch_location_reply(jenv: &mut Env, reply: &JObject, lat: f64, lon: f64) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(present) = jenv
+        .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(loc_cls) = jenv.find_class(jni_str!("android/location/Location")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let loc_obj = if present != 0 {
+        let Ok(creator_obj) = jenv
+            .get_static_field(&loc_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+            .and_then(|v| v.l())
+        else {
+            let _ = jenv.exception_clear();
+            reset_reply_cursor(jenv, reply);
+            return;
+        };
+        let Ok(obj) = jenv
+            .call_method(
+                &creator_obj,
+                jni_str!("createFromParcel"),
+                jni_sig!("(Landroid/os/Parcel;)Ljava/lang/Object;"),
+                &[JValue::Object(reply)],
+            )
+            .and_then(|v| v.l())
+        else {
+            let _ = jenv.exception_clear();
+            reset_reply_cursor(jenv, reply);
+            return;
+        };
+        obj
+    } else {
+        let Ok(prov) = jenv.new_string("gps") else {
+            reset_reply_cursor(jenv, reply);
+            return;
+        };
+        let Ok(obj) = jenv.new_object(
+            &loc_cls,
+            jni_sig!("(Ljava/lang/String;)V"),
+            &[JValue::Object(&prov)],
+        ) else {
+            let _ = jenv.exception_clear();
+            reset_reply_cursor(jenv, reply);
+            return;
+        };
+        obj
+    };
+    let _ = jenv.call_method(&loc_obj, jni_str!("setLatitude"), jni_sig!("(D)V"), &[JValue::Double(lat)]);
+    let _ = jenv.call_method(&loc_obj, jni_str!("setLongitude"), jni_sig!("(D)V"), &[JValue::Double(lon)]);
+    let _ = jenv.call_method(&loc_obj, jni_str!("setAccuracy"), jni_sig!("(F)V"), &[JValue::Float(12.0)]);
+    let _ = jenv.call_method(&loc_obj, jni_str!("setAltitude"), jni_sig!("(D)V"), &[JValue::Double(18.0)]);
+    let _ = jenv.call_method(&loc_obj, jni_str!("setSpeed"), jni_sig!("(F)V"), &[JValue::Float(0.0)]);
+    if let Ok(sys_cls) = jenv.find_class(jni_str!("java/lang/System"))
+        && let Ok(now_ms) = jenv
+            .call_static_method(&sys_cls, jni_str!("currentTimeMillis"), jni_sig!("()J"), &[])
+            .and_then(|v| v.j())
+    {
+        let _ = jenv.call_method(&loc_obj, jni_str!("setTime"), jni_sig!("(J)V"), &[JValue::Long(now_ms)]);
+    }
+    if let Ok(sc_cls) = jenv.find_class(jni_str!("android/os/SystemClock"))
+        && let Ok(elapsed) = jenv
+            .call_static_method(&sc_cls, jni_str!("elapsedRealtimeNanos"), jni_sig!("()J"), &[])
+            .and_then(|v| v.j())
+    {
+        let _ = jenv.call_method(&loc_obj, jni_str!("setElapsedRealtimeNanos"), jni_sig!("(J)V"), &[JValue::Long(elapsed)]);
+    }
+    let _ = jenv.exception_clear();
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        &loc_obj,
+        jni_str!("writeToParcel"),
+        jni_sig!("(Landroid/os/Parcel;I)V"),
+        &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn patch_locale_list_reply(jenv: &mut Env, reply: &JObject, locale_tag: &str) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let bcp47 = locale_tag.replace(\x27_\x27, "-");
+    let Ok(ll_cls) = jenv.find_class(jni_str!("android/os/LocaleList")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(tag_jstr) = jenv.new_string(&bcp47) else {
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(ll_obj) = jenv
+        .call_static_method(
+            &ll_cls,
+            jni_str!("forLanguageTags"),
+            jni_sig!("(Ljava/lang/String;)Landroid/os/LocaleList;"),
+            &[JValue::Object(&tag_jstr)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if ll_obj.is_null() {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        &ll_obj,
+        jni_str!("writeToParcel"),
+        jni_sig!("(Landroid/os/Parcel;I)V"),
+        &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
+fn patch_wifi_info_reply(jenv: &mut Env, reply: &JObject, wifi_mac: &str) {
+    reset_reply_cursor(jenv, reply);
+    if jenv
+        .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(present) = jenv
+        .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if present == 0 {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
+    let Ok(wi_cls) = jenv.find_class(jni_str!("android/net/wifi/WifiInfo")) else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(creator_obj) = jenv
+        .get_static_field(&wi_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    let Ok(wi_obj) = jenv
+        .call_method(
+            &creator_obj,
+            jni_str!("createFromParcel"),
+            jni_sig!("(Landroid/os/Parcel;)Ljava/lang/Object;"),
+            &[JValue::Object(reply)],
+        )
+        .and_then(|v| v.l())
+    else {
+        let _ = jenv.exception_clear();
+        reset_reply_cursor(jenv, reply);
+        return;
+    };
+    if let Ok(mac_str) = jenv.new_string(wifi_mac) {
+        let _ = jenv.set_field(
+            &wi_obj,
+            jni_str!("mMacAddress"),
+            jni_sig!("Ljava/lang/String;"),
+            JValue::Object(&mac_str),
+        );
+    }
+    let _ = jenv.exception_clear();
+
+    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    reset_reply_cursor(jenv, reply);
+    let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
+    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        &wi_obj,
+        jni_str!("writeToParcel"),
+        jni_sig!("(Landroid/os/Parcel;I)V"),
+        &[JValue::Object(reply), JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+    reset_reply_cursor(jenv, reply);
+}
+
 pub fn install_binder_hook(
     api: &mut ZygiskApi<V4>,
     env: &EnvUnowned,
@@ -1498,6 +1872,10 @@ pub fn install_binder_hook(
         carrier_alpha: alpha.map(str::to_string),
         carrier_plmn: plmn.map(str::to_string),
         carrier_iso: iso.map(|s| s.to_lowercase()),
+        ram_gb: merged.ram_gb.filter(|&r| r > 0),
+        location: merged.effective_location(),
+        locale_tag: merged.effective_locale().map(str::to_string),
+        wifi_mac: merged.effective_wifi_mac(),
     };
 
     let _ = BINDER_CFG.set(cfg.clone());

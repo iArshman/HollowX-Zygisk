@@ -37,6 +37,17 @@ export interface DeviceInfo {
   gpu_vendor?: string
   gpu_renderer?: string
   android_id?: string
+  ram_gb?: number
+  storage_gb?: number
+  battery_mah?: number
+  vulkan_vendor_id?: string
+  vulkan_device_id?: string
+  gl_version?: string
+  boot_id?: string
+  uptime_secs?: number
+  wifi_mac?: string
+  location_lat?: number
+  location_lon?: number
   custom_props?: CustomProps
   force_denylist_unmount?: boolean
   companion_resetprop?: boolean
@@ -50,6 +61,7 @@ export interface GlobalConfig extends DeviceInfo {
 
 export interface Template extends DeviceInfo {
   packages?: string[]
+  ssaid_targets?: Record<string, string>
   version?: string
   version_code?: number
   author?: string

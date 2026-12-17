@@ -357,8 +357,8 @@
               <input
                 v-model="form.android_id"
                 type="text"
-                maxlength="16"
-                placeholder="Optional 16-hex instant SSAID"
+                maxlength="32"
+                placeholder="16-hex or ${RANDOM_HEX:16}"
                 class="st-input t-mono-md"
               />
               <button
@@ -569,6 +569,184 @@
               <M3Switch v-model="form.companion_resetprop" size="md" />
             </div>
 
+            <div class="fields-grid">
+              <div class="field-group">
+                <label class="t-label-md field-label">RAM (GB)</label>
+                <input
+                  v-model="ramGbInput"
+                  type="number"
+                  placeholder="16"
+                  class="st-input tabular"
+                />
+              </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">Storage (GB)</label>
+                <input
+                  v-model="storageGbInput"
+                  type="number"
+                  placeholder="512"
+                  class="st-input tabular"
+                />
+              </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">Battery (mAh)</label>
+                <input
+                  v-model="batteryMahInput"
+                  type="number"
+                  placeholder="5000"
+                  class="st-input tabular"
+                />
+              </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">Uptime (secs)</label>
+                <input
+                  v-model="uptimeInput"
+                  type="number"
+                  placeholder="Auto"
+                  class="st-input tabular"
+                />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="t-label-md field-label">Wi-Fi MAC Address</label>
+              <div class="serial-inline">
+                <input
+                  v-model="form.wifi_mac"
+                  type="text"
+                  placeholder="02:xx:xx:xx:xx:xx or ${RANDOM_MAC}"
+                  class="st-input t-mono-sm"
+                />
+                <button
+                  type="button"
+                  class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
+                  @click="form.wifi_mac = generateRandomWifiMac()"
+                >
+                  New
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="t-label-md field-label">Kernel Boot ID</label>
+              <div class="serial-inline">
+                <input
+                  v-model="form.boot_id"
+                  type="text"
+                  placeholder="UUID or ${RANDOM_UUID}"
+                  class="st-input t-mono-sm"
+                />
+                <button
+                  type="button"
+                  class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
+                  @click="form.boot_id = generateRandomBootId()"
+                >
+                  New
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="t-label-md field-label">OpenGL ES Version</label>
+              <input
+                v-model="form.gl_version"
+                type="text"
+                placeholder="OpenGL ES 3.2 V@0800.0"
+                class="st-input t-mono-sm"
+              />
+            </div>
+
+            <div class="fields-grid">
+              <div class="field-group">
+                <label class="t-label-md field-label">Vulkan Vendor ID</label>
+                <input
+                  v-model="form.vulkan_vendor_id"
+                  type="text"
+                  placeholder="0x5143"
+                  class="st-input t-mono-sm"
+                />
+              </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">Vulkan Device ID</label>
+                <input
+                  v-model="form.vulkan_device_id"
+                  type="text"
+                  placeholder="0x43051000"
+                  class="st-input t-mono-sm"
+                />
+              </div>
+            </div>
+
+            <div class="fields-grid">
+              <div class="field-group">
+                <label class="t-label-md field-label">GPS Latitude</label>
+                <input
+                  v-model="latInput"
+                  type="number"
+                  step="any"
+                  placeholder="40.7128"
+                  class="st-input tabular"
+                />
+              </div>
+              <div class="field-group">
+                <label class="t-label-md field-label">GPS Longitude</label>
+                <input
+                  v-model="lonInput"
+                  type="number"
+                  step="any"
+                  placeholder="-74.0060"
+                  class="st-input tabular"
+                />
+              </div>
+            </div>
+            <div class="carrier-pills">
+              <button
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="setCoords(40.7128, -74.006)"
+              >
+                New York
+              </button>
+              <button
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="setCoords(51.5074, -0.1278)"
+              >
+                London
+              </button>
+              <button
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="setCoords(35.6762, 139.6503)"
+              >
+                Tokyo
+              </button>
+              <button
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="setCoords(1.3521, 103.8198)"
+              >
+                Singapore
+              </button>
+              <button
+                v-if="latInput || lonInput"
+                type="button"
+                class="carrier-pill t-label-md"
+                @click="clearCoords"
+              >
+                Clear GPS
+              </button>
+            </div>
+
+            <button
+              v-if="hasAnyRandomTokens"
+              type="button"
+              class="st-pill-btn st-pill-btn--secondary"
+              @click="freezeAllTokens"
+            >
+              Freeze ${RANDOM_*} Tokens Now
+            </button>
+
             <div class="field-group">
               <label class="t-label-md field-label">Extra Custom Props (key=value per line)</label>
               <textarea
@@ -631,7 +809,15 @@ import {
   type CarrierState,
 } from '../../utils/carrierProps'
 import { evaluateDeviceSafety } from '../../utils/propSafety'
-import { generateRandomSerial, generateRandomSsaid, isValidSsaid } from '../../utils/offlinePresets'
+import {
+  freezeGeneratorTokens,
+  generateRandomBootId,
+  generateRandomSerial,
+  generateRandomSsaid,
+  generateRandomWifiMac,
+  hasGeneratorTokens,
+  isValidSsaid,
+} from '../../utils/offlinePresets'
 import { relaunchPackage } from '../../utils/hardwareProps'
 import { showToast } from '../../utils/toast'
 
@@ -680,6 +866,11 @@ const form = reactive({
   browser_spoof: false,
   gpu_vendor: '',
   gpu_renderer: '',
+  gl_version: '',
+  vulkan_vendor_id: '',
+  vulkan_device_id: '',
+  boot_id: '',
+  wifi_mac: '',
   android_id: '',
   force_denylist_unmount: false,
   companion_resetprop: false,
@@ -689,6 +880,12 @@ const spoofInstallerPlay = ref(false)
 const boardHardware = ref('')
 const dpiInput = ref('')
 const sdkInput = ref('')
+const ramGbInput = ref('')
+const storageGbInput = ref('')
+const batteryMahInput = ref('')
+const uptimeInput = ref('')
+const latInput = ref('')
+const lonInput = ref('')
 const rawCustomProps = ref('')
 
 const carrier = reactive<CarrierState>({
@@ -748,7 +945,18 @@ function applyDeviceInfoToForm(info?: DeviceInfo | null, preserveUserChoices = f
   const prevBrowserSpoof = form.browser_spoof
   const prevGpuVendor = form.gpu_vendor
   const prevGpuRenderer = form.gpu_renderer
+  const prevGlVersion = form.gl_version
+  const prevVkVendor = form.vulkan_vendor_id
+  const prevVkDevice = form.vulkan_device_id
+  const prevBootId = form.boot_id
+  const prevWifiMac = form.wifi_mac
   const prevAndroidId = form.android_id
+  const prevRam = ramGbInput.value
+  const prevStorage = storageGbInput.value
+  const prevBattery = batteryMahInput.value
+  const prevUptime = uptimeInput.value
+  const prevLat = latInput.value
+  const prevLon = lonInput.value
   const prevInstaller = spoofInstallerPlay.value
   const prevUnmount = form.force_denylist_unmount
   const prevCompanion = form.companion_resetprop
@@ -808,7 +1016,41 @@ function applyDeviceInfoToForm(info?: DeviceInfo | null, preserveUserChoices = f
         : false
   form.gpu_vendor = info?.gpu_vendor || (preserveUserChoices ? prevGpuVendor : '')
   form.gpu_renderer = info?.gpu_renderer || (preserveUserChoices ? prevGpuRenderer : '')
+  form.gl_version = info?.gl_version || (preserveUserChoices ? prevGlVersion : '')
+  form.vulkan_vendor_id = info?.vulkan_vendor_id || (preserveUserChoices ? prevVkVendor : '')
+  form.vulkan_device_id = info?.vulkan_device_id || (preserveUserChoices ? prevVkDevice : '')
+  form.boot_id = info?.boot_id || (preserveUserChoices ? prevBootId : '')
+  form.wifi_mac = info?.wifi_mac || (preserveUserChoices ? prevWifiMac : '')
   form.android_id = info?.android_id || (preserveUserChoices ? prevAndroidId : '')
+  ramGbInput.value = info?.ram_gb ? String(info.ram_gb) : preserveUserChoices ? prevRam : ''
+  storageGbInput.value = info?.storage_gb
+    ? String(info.storage_gb)
+    : preserveUserChoices
+      ? prevStorage
+      : ''
+  batteryMahInput.value = info?.battery_mah
+    ? String(info.battery_mah)
+    : preserveUserChoices
+      ? prevBattery
+      : ''
+  uptimeInput.value =
+    info?.uptime_secs !== undefined
+      ? String(info.uptime_secs)
+      : preserveUserChoices
+        ? prevUptime
+        : ''
+  latInput.value =
+    info?.location_lat !== undefined
+      ? String(info.location_lat)
+      : preserveUserChoices
+        ? prevLat
+        : ''
+  lonInput.value =
+    info?.location_lon !== undefined
+      ? String(info.location_lon)
+      : preserveUserChoices
+        ? prevLon
+        : ''
   spoofInstallerPlay.value =
     info?.spoof_installer !== undefined
       ? info.spoof_installer === 'com.android.vending'
@@ -879,6 +1121,31 @@ watch(
   },
   { immediate: true }
 )
+
+const hasAnyRandomTokens = computed(() =>
+  [form.serial, form.android_id, form.boot_id, form.wifi_mac, rawCustomProps.value].some((v) =>
+    hasGeneratorTokens(v)
+  )
+)
+
+function setCoords(lat: number, lon: number) {
+  latInput.value = String(lat)
+  lonInput.value = String(lon)
+}
+
+function clearCoords() {
+  latInput.value = ''
+  lonInput.value = ''
+}
+
+function freezeAllTokens() {
+  if (form.serial) form.serial = freezeGeneratorTokens(form.serial)
+  if (form.android_id) form.android_id = freezeGeneratorTokens(form.android_id)
+  if (form.boot_id) form.boot_id = freezeGeneratorTokens(form.boot_id)
+  if (form.wifi_mac) form.wifi_mac = freezeGeneratorTokens(form.wifi_mac)
+  if (rawCustomProps.value) rawCustomProps.value = freezeGeneratorTokens(rawCustomProps.value)
+  showToast('Random tokens frozen into fixed IDs', 'success')
+}
 
 function onToggleSsaid(next: boolean) {
   ssaidEnabled.value = next
@@ -966,7 +1233,24 @@ function buildDeviceInfoPayload(): DeviceInfo {
   if (form.browser_spoof) info.browser_spoof = true
   if (form.gpu_vendor.trim()) info.gpu_vendor = form.gpu_vendor.trim()
   if (form.gpu_renderer.trim()) info.gpu_renderer = form.gpu_renderer.trim()
-  if (form.android_id.trim()) info.android_id = form.android_id.trim().toLowerCase()
+  if (form.gl_version.trim()) info.gl_version = form.gl_version.trim()
+  if (form.vulkan_vendor_id.trim()) info.vulkan_vendor_id = form.vulkan_vendor_id.trim()
+  if (form.vulkan_device_id.trim()) info.vulkan_device_id = form.vulkan_device_id.trim()
+  if (form.boot_id.trim()) info.boot_id = form.boot_id.trim()
+  if (form.wifi_mac.trim()) info.wifi_mac = form.wifi_mac.trim()
+  if (form.android_id.trim()) info.android_id = form.android_id.trim()
+  const ramNum = parseInt(String(ramGbInput.value || '').trim(), 10)
+  const storageNum = parseInt(String(storageGbInput.value || '').trim(), 10)
+  const batteryNum = parseInt(String(batteryMahInput.value || '').trim(), 10)
+  const uptimeNum = parseInt(String(uptimeInput.value || '').trim(), 10)
+  const latNum = parseFloat(String(latInput.value || '').trim())
+  const lonNum = parseFloat(String(lonInput.value || '').trim())
+  if (!Number.isNaN(ramNum) && ramNum > 0) info.ram_gb = ramNum
+  if (!Number.isNaN(storageNum) && storageNum > 0) info.storage_gb = storageNum
+  if (!Number.isNaN(batteryNum) && batteryNum >= 500) info.battery_mah = batteryNum
+  if (!Number.isNaN(uptimeNum) && uptimeNum >= 0) info.uptime_secs = uptimeNum
+  if (Number.isFinite(latNum) && latNum >= -90 && latNum <= 90) info.location_lat = latNum
+  if (Number.isFinite(lonNum) && lonNum >= -180 && lonNum <= 180) info.location_lon = lonNum
   if (spoofInstallerPlay.value) info.spoof_installer = 'com.android.vending'
   if (form.force_denylist_unmount) info.force_denylist_unmount = true
   if (form.companion_resetprop) info.companion_resetprop = true
@@ -1001,7 +1285,11 @@ async function onSaveAndApply() {
     showToast('Android ID must be 16 hex characters', 'error')
     return
   }
-  if (form.android_id.trim() && !isValidSsaid(form.android_id.trim())) {
+  if (
+    form.android_id.trim() &&
+    !hasGeneratorTokens(form.android_id.trim()) &&
+    !isValidSsaid(form.android_id.trim())
+  ) {
     showToast('Live Android ID must be 16 hex characters', 'error')
     return
   }
