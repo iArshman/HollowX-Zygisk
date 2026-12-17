@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use log::info;
+use log::{info, warn};
 
 use super::{
     density::query_density_override,

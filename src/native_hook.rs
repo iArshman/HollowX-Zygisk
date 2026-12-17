@@ -718,7 +718,7 @@ unsafe extern "C" fn hooked_freeifaddrs(ifa: *mut libc::ifaddrs) {
 
 fn filter_proc_net_lines(raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len());
-    for line in raw.split_inclusive(|&b| b == bn) {
+    for line in raw.split_inclusive(|&b| b == b'\n') {
         if !contains_vpn_iface_token(line) {
             out.extend_from_slice(line);
         }

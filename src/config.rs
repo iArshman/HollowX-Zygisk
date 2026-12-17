@@ -29,7 +29,7 @@ mod schema;
 pub use self::{
     families::is_patch_only_key,
     fields::{DPI_MAX, DPI_MIN, NumberSetting, field_str},
-    merged::MergedAppConfig,
+    merged::{MergedAppConfig, resolve_generator_tokens},
     schema::Config,
 };
 // companion 侧渲染 spec 时要写出同一个删除标记（`sdk_int = "__DELETE__"`）。
