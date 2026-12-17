@@ -497,10 +497,7 @@ fn resolve_action(
     cfg: &BinderConfig,
 ) -> MethodAction {
     if service == ServiceKind::ContentProvider {
-        if !cfg.hide_adb
-            && cfg.android_id.is_none()
-            && !(cfg.browser_spoof && cfg.device_name.is_some())
-        {
+        if !cfg.hide_adb && cfg.android_id.is_none() && cfg.device_name.is_none() {
             return MethodAction::None;
         }
         return if code == resolve_call_tx_code(jenv) {
@@ -728,7 +725,12 @@ fn match_settings_method_arg(method: &str, arg: &str, cfg: &BinderConfig) -> Con
         {
             return ContentCallKind::ZeroSetting;
         }
-        if cfg.browser_spoof && cfg.device_name.is_some() && arg == "device_name" {
+        if cfg.device_name.is_some()
+            && matches!(
+                arg,
+                "device_name" | "unified_device_name" | "wifi_p2p_device_name"
+            )
+        {
             return ContentCallKind::DeviceName;
         }
     } else if method == "GET_secure" {
@@ -738,6 +740,14 @@ fn match_settings_method_arg(method: &str, arg: &str, cfg: &BinderConfig) -> Con
         if cfg.android_id.is_some() && arg == "android_id" {
             return ContentCallKind::AndroidId;
         }
+        if cfg.device_name.is_some() && matches!(arg, "bluetooth_name" | "device_name") {
+            return ContentCallKind::DeviceName;
+        }
+    } else if method == "GET_system"
+        && cfg.device_name.is_some()
+        && matches!(arg, "bluetooth_name" | "device_name" | "lg_device_name")
+    {
+        return ContentCallKind::DeviceName;
     }
     ContentCallKind::None
 }

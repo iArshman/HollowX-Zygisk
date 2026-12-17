@@ -69,19 +69,43 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
     }
   }
 
-  if (
-    info.fingerprint &&
-    !/^[^/\s]+\/[^/\s]+\/[^:\s]+:[^/\s]+\/[^/\s]+\/[^:\s]+:[^/\s]+\/[^\s]+$/.test(
-      info.fingerprint.trim()
-    )
-  ) {
-    findings.push({
-      id: 'malformed-fingerprint',
-      level: 'caution',
-      field: 'fingerprint',
-      message:
-        'Build fingerprint does not match standard Android format (brand/product/device:release/id/incremental:type/tags).',
-    })
+  if (info.fingerprint) {
+    const fp = info.fingerprint.trim()
+    const match =
+      /^([^/\s]+)\/([^/\s]+)\/([^:\s]+):([^/\s]+)\/([^/\s]+)\/([^:\s]+):([^/\s]+)\/([^\s]+)$/.exec(
+        fp
+      )
+    if (!match) {
+      findings.push({
+        id: 'malformed-fingerprint',
+        level: 'caution',
+        field: 'fingerprint',
+        message:
+          'Build fingerprint does not match standard Android format (brand/product/device:release/id/incremental:type/tags).',
+      })
+    } else {
+      const [, fpBrand, , , , , , fpType, fpTags] = match
+      if (
+        info.brand &&
+        info.brand.trim() &&
+        info.brand.trim().toLowerCase() !== fpBrand.toLowerCase()
+      ) {
+        findings.push({
+          id: 'fingerprint-brand-mismatch',
+          level: 'caution',
+          field: 'brand',
+          message: `Profile brand "${info.brand}" does not match fingerprint brand "${fpBrand}" — strict apps flag cross-brand fingerprints.`,
+        })
+      }
+      if (fpType !== 'user' || fpTags.includes('test-keys') || fpTags.includes('dev-keys')) {
+        findings.push({
+          id: 'fingerprint-non-release',
+          level: 'caution',
+          field: 'fingerprint',
+          message: `Fingerprint uses "${fpType}/${fpTags}" instead of "user/release-keys", which triggers custom-ROM detection.`,
+        })
+      }
+    }
   }
 
   if (

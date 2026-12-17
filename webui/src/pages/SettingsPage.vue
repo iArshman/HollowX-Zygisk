@@ -118,9 +118,9 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Anti-Emulator &amp; Debuggable</span>
+            <span class="t-title-sm set-title">Anti-Emulator &amp; ROM Trace Cleanup</span>
             <span class="t-body-sm set-sub">
-              Forces ro.debuggable=0 &amp; clears QEMU flags on custom ROMs.
+              Forces ro.debuggable=0, user/release-keys &amp; strips QEMU/Lineage/custom ROM props.
             </span>
           </div>
           <M3Switch

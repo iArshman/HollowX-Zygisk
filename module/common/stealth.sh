@@ -70,6 +70,15 @@ set_prop() {
     write_prop_safe "$prop" "$val"
 }
 
+delete_prop_if_present() {
+    local cat="$1" prop="$2" cur
+    [ -n "$RESETPROP_BIN" ] || return 0
+    cur=$(getprop "$prop" 2>/dev/null)
+    [ -n "$cur" ] || return 0
+    backup_prop_once "$cat" "$prop"
+    "$RESETPROP_BIN" -n --delete "$prop" 2>/dev/null || "$RESETPROP_BIN" --delete "$prop" 2>/dev/null || true
+}
+
 revert_category() {
     local target_cat="$1" tmp cat prop val
     [ -n "$RESETPROP_BIN" ] || return 0
@@ -145,10 +154,42 @@ apply_adb_usb() {
 
 apply_anti_emulator() {
     set_prop anti_emulator ro.debuggable 0
+    set_prop anti_emulator ro.secure 1
     set_prop anti_emulator ro.kernel.qemu 0
     set_prop anti_emulator ro.boot.qemu 0
     set_prop anti_emulator ro.kernel.android.qemud 0
     set_prop anti_emulator ro.hardware.virtual_device 0
+
+    # Normalize custom ROM userdebug/eng & test-keys global props
+    case "$(getprop ro.build.type 2>/dev/null)" in
+        userdebug|eng) set_prop anti_emulator ro.build.type user ;;
+    esac
+    case "$(getprop ro.build.tags 2>/dev/null)" in
+        *test-keys*|*dev-keys*) set_prop anti_emulator ro.build.tags release-keys ;;
+    esac
+
+    # Strip Custom ROM signature props if present (backed up & live-restored on toggle OFF)
+    for rom_prop in \
+        ro.lineage.version \
+        ro.lineage.build.version \
+        ro.lineage.display.version \
+        ro.lineage.device \
+        ro.modversion \
+        ro.crdroid.version \
+        ro.crdroid.display.version \
+        ro.evolution.version \
+        ro.pixelexperience.version \
+        ro.arrow.version \
+        ro.custom.version \
+        ro.rom.version \
+        ro.derp.version \
+        ro.cherish.version \
+        ro.rising.version \
+        ro.nameless.version \
+        ro.yaap.version
+    do
+        delete_prop_if_present anti_emulator "$rom_prop"
+    done
 }
 
 case "$1" in

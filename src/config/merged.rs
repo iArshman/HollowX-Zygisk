@@ -521,12 +521,26 @@ impl MergedAppConfig {
         }
 
         if let Some(parts) = parsed {
+            let flavor = format!("{}-{}", parts.product, parts.build_type);
+            let description = format!(
+                "{}-{} {} {} {} {}",
+                parts.product,
+                parts.build_type,
+                parts.release,
+                parts.build_id,
+                parts.incremental,
+                parts.tags
+            );
             let props = self.custom_props.get_or_insert_with(HashMap::new);
             // 指纹派生键：用户没显式写时才注入，并登记为「派生」（不受 patch-only
             // 门控豁免，理由见 MergedAppConfig::derived_props）。
             for (key, value) in [
                 ("ro.build.type", parts.build_type),
                 ("ro.build.tags", parts.tags),
+                ("ro.build.flavor", flavor),
+                ("ro.build.description", description),
+                ("ro.build.user", "android-build".to_string()),
+                ("ro.build.host", "abfarm-release".to_string()),
             ] {
                 if !props.contains_key(key) {
                     props.insert(key.to_string(), value);
@@ -620,9 +634,21 @@ impl MergedAppConfig {
         }
     }
 
-    /// Effective device name reported to `Settings.Global.device_name`.
+    /// Effective device name reported to `Settings.Global.device_name` / `bluetooth_name`.
     pub fn effective_device_name(&self) -> Option<&str> {
         field_str(&self.marketname).or_else(|| field_str(&self.model))
+    }
+
+    /// Reads a normalized string value from `custom_props` (honoring `__EMPTY__` and skipping `__DELETE__`).
+    pub fn custom_prop_str(&self, key: &str) -> Option<&str> {
+        let val = self.custom_props.as_ref()?.get(key)?;
+        if val == super::fields::DELETE_MARKER || val.is_empty() {
+            None
+        } else if val == super::fields::EMPTY_MARKER {
+            Some("")
+        } else {
+            Some(val.as_str())
+        }
     }
 }
 
@@ -885,9 +911,11 @@ impl MergedAppConfig {
         let has_loc = self.effective_location().is_some();
         let has_locale = self.effective_locale().is_some();
         let has_mac = self.effective_wifi_mac().is_some();
+        let has_device_name = self.effective_device_name().is_some();
         self.hide_vpn
             || self.hide_adb
             || self.browser_spoof
+            || has_device_name
             || has_installer
             || has_carrier
             || has_android_id
@@ -899,8 +927,11 @@ impl MergedAppConfig {
 
     /// Returns true if native PLT/GL/uname/ifaddrs/proc/sys/statfs/sysinfo hooks should be installed.
     pub fn needs_native_hook(&self) -> bool {
+        let has_soc =
+            field_str(&self.soc_model).is_some() || field_str(&self.soc_platform).is_some();
         self.hide_vpn
             || self.browser_spoof
+            || has_soc
             || field_str(&self.gpu_vendor).is_some()
             || field_str(&self.gpu_renderer).is_some()
             || field_str(&self.gl_version).is_some()

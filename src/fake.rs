@@ -51,11 +51,27 @@ pub fn fake_build_fields(
         .map_err(opaque_jni_error)?;
 
         let product_or_name = field_str(&merged_config.product).or_else(|| field_str(&merged_config.name));
+        let has_fp = field_str(&merged_config.fingerprint).is_some();
+        let build_type = merged_config
+            .custom_prop_str("ro.build.type")
+            .or(if has_fp { Some("user") } else { None });
+        let build_tags = merged_config
+            .custom_prop_str("ro.build.tags")
+            .or(if has_fp { Some("release-keys") } else { None });
+        let build_flavor = merged_config.custom_prop_str("ro.build.flavor");
+        let build_user = merged_config.custom_prop_str("ro.build.user");
+        let build_host = merged_config.custom_prop_str("ro.build.host");
+
         set_optional_string_fields(
             jenv,
             &build_class,
             &[
                 (jni_str!("SERIAL"), field_str(&merged_config.serial)),
+                (jni_str!("TYPE"), build_type),
+                (jni_str!("TAGS"), build_tags),
+                (jni_str!("FLAVOR"), build_flavor),
+                (jni_str!("USER"), build_user),
+                (jni_str!("HOST"), build_host),
                 (jni_str!("ODM_SKU"), product_or_name),
                 (jni_str!("SKU"), field_str(&merged_config.hardware)),
                 (
@@ -65,6 +81,21 @@ pub fn fake_build_fields(
             ],
         )
         .map_err(opaque_jni_error)?;
+
+        if let Some(utc_secs) = merged_config
+            .custom_prop_str("ro.build.date.utc")
+            .and_then(|s| s.trim().parse::<i64>().ok())
+            .filter(|&ts| ts > 0)
+        {
+            set_optional_long_field(
+                jenv,
+                &build_class,
+                jni_str!("TIME"),
+                utc_secs.saturating_mul(1000),
+            )
+            .map_err(opaque_jni_error)?;
+        }
+
         fake_attestation_fields(jenv, &build_class, merged_config).map_err(opaque_jni_error)?;
         fake_version_fields(jenv, merged_config).map_err(opaque_jni_error)?;
 
@@ -177,6 +208,26 @@ fn set_optional_int_field(
         return Ok(());
     }
     set_build_int_field(env, class, field_name, value)
+}
+
+fn set_optional_long_field(
+    env: &mut Env,
+    class: &JClass,
+    field_name: &JNIStr,
+    value: i64,
+) -> anyhow::Result<()> {
+    if value <= 0 {
+        return Ok(());
+    }
+    if env
+        .get_static_field_id(class, field_name, jni_sig!("J"))
+        .is_err()
+    {
+        return Ok(());
+    }
+    env.set_static_field(class, field_name, jni_sig!("J"), JValue::Long(value))
+        .with_context(|| "Failed to set long field".to_string())?;
+    Ok(())
 }
 
 fn set_attestation_field(

@@ -1266,7 +1266,10 @@ pub fn install_native_hooks(
         return false;
     }
 
+    let has_soc =
+        field_str(&merged.soc_model).is_some() || field_str(&merged.soc_platform).is_some();
     let spoof_gpu = merged.browser_spoof
+        || has_soc
         || field_str(&merged.gpu_vendor).is_some()
         || field_str(&merged.gpu_renderer).is_some()
         || field_str(&merged.gl_version).is_some()
@@ -1299,7 +1302,8 @@ pub fn install_native_hooks(
     });
     let boot_id_bytes = merged.effective_boot_id().map(|b| format!("{b}\n").into_bytes());
     let wifi_mac_bytes = merged.effective_wifi_mac().map(|m| format!("{m}\n").into_bytes());
-    let spoof_soc_sys = merged.browser_spoof || field_str(&merged.soc_model).is_some();
+    let spoof_soc_sys = merged.browser_spoof || has_soc;
+    let spoof_uname_proc = merged.browser_spoof || has_soc;
     let soc_nodes = if spoof_soc_sys {
         build_soc_nodes(merged, &gpu.renderer)
     } else {
@@ -1307,7 +1311,7 @@ pub fn install_native_hooks(
     };
     let battery_nodes = battery_mah.map(build_battery_nodes).unwrap_or_default();
 
-    let need_vfs = merged.browser_spoof
+    let need_vfs = spoof_uname_proc
         || merged.hide_vpn
         || meminfo_bytes.is_some()
         || uptime_bytes.is_some()
@@ -1322,7 +1326,7 @@ pub fn install_native_hooks(
     let cfg = NativeConfig {
         hide_vpn: merged.hide_vpn,
         spoof_gpu,
-        spoof_uname_proc: merged.browser_spoof,
+        spoof_uname_proc,
         spoof_soc_sys,
         gpu_vendor,
         gpu_renderer,
@@ -1474,7 +1478,7 @@ pub fn install_native_hooks(
             }
         }
 
-        if merged.browser_spoof {
+        if spoof_uname_proc {
             let mut slot = Box::new(core::ptr::null::<()>());
             unsafe {
                 api.plt_hook_register(
