@@ -568,6 +568,14 @@ const form = reactive({
   companion_resetprop: false,
 })
 const spoofInstallerPlay = ref(false)
+const preservedExtras = ref<{
+  sdk_int?: GlobalConfig['sdk_int']
+  hardware?: string
+  board?: string
+  name?: string
+  characteristics?: string
+  hide_maps?: string[]
+}>({})
 
 const rawProps = ref('')
 const carrier = reactive<CarrierState>({
@@ -641,6 +649,14 @@ function hydrate() {
   form.companion_resetprop = Boolean(merged.companion_resetprop)
   spoofInstallerPlay.value = merged.spoof_installer === 'com.android.vending'
   rawProps.value = extractNonCarrierPropsText(merged.custom_props)
+  preservedExtras.value = {
+    sdk_int: merged.sdk_int,
+    hardware: merged.hardware,
+    board: merged.board,
+    name: merged.name,
+    characteristics: merged.characteristics,
+    hide_maps: merged.hide_maps ? [...merged.hide_maps] : undefined,
+  }
 }
 
 watch(
@@ -675,8 +691,8 @@ async function onPickDevice(result: DevicePickResult) {
   form.display_id = t.display_id || ''
   form.incremental = t.incremental || ''
   form.marketname = t.marketname || ''
-  if (t.dpi) dpiInput.value = String(t.dpi)
-  if (t.first_api_level) firstApiInput.value = String(t.first_api_level)
+  dpiInput.value = t.dpi ? String(t.dpi) : ''
+  firstApiInput.value = t.first_api_level ? String(t.first_api_level) : ''
   if (t.browser_spoof !== undefined) form.browser_spoof = Boolean(t.browser_spoof)
   if (t.gpu_vendor) form.gpu_vendor = t.gpu_vendor
   if (t.gpu_renderer) form.gpu_renderer = t.gpu_renderer
@@ -689,6 +705,14 @@ async function onPickDevice(result: DevicePickResult) {
   if (t.ram_gb) ramGbInput.value = String(t.ram_gb)
   if (t.storage_gb) storageGbInput.value = String(t.storage_gb)
   if (t.battery_mah) batteryMahInput.value = String(t.battery_mah)
+  preservedExtras.value = {
+    sdk_int: t.sdk_int,
+    hardware: t.hardware,
+    board: t.board,
+    name: t.name,
+    characteristics: t.characteristics,
+    hide_maps: t.hide_maps ? [...t.hide_maps] : preservedExtras.value.hide_maps,
+  }
   enabled.value = true
   showToast(`Selected ${result.name}`)
 }
@@ -745,11 +769,18 @@ function removeExclusion(pkg: string) {
 async function onSave() {
   saving.value = true
   try {
-    if (form.locale.trim()) carrier.locale = form.locale.trim()
-    if (form.timezone.trim()) carrier.timezone = form.timezone.trim()
+    carrier.locale = form.locale.trim()
+    carrier.timezone = form.timezone.trim()
     const customProps = mergeCarrierAndRawProps(carrier, rawProps.value)
+    const extras = preservedExtras.value
     const next: GlobalConfig = {
       enabled: enabled.value,
+      ...(extras.sdk_int !== undefined ? { sdk_int: extras.sdk_int } : {}),
+      ...(extras.hardware ? { hardware: extras.hardware } : {}),
+      ...(extras.board ? { board: extras.board } : {}),
+      ...(extras.name ? { name: extras.name } : {}),
+      ...(extras.characteristics ? { characteristics: extras.characteristics } : {}),
+      ...(extras.hide_maps && extras.hide_maps.length > 0 ? { hide_maps: extras.hide_maps } : {}),
       ...(templateRef.value ? { template: templateRef.value } : {}),
       ...(excludedPackages.value.length > 0 ? { exclude_packages: excludedPackages.value } : {}),
       ...(form.brand.trim() ? { brand: form.brand.trim() } : {}),

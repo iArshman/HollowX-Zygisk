@@ -79,35 +79,6 @@ pub(crate) fn memfd_create_bytes(name: &CStr, data: &[u8]) -> Option<c_int> {
     Some(fd)
 }
 
-#[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
-const SYS_MREMAP: c_long = 216;
-#[cfg(any(target_arch = "arm", target_arch = "x86"))]
-const SYS_MREMAP: c_long = 163;
-#[cfg(target_arch = "x86_64")]
-const SYS_MREMAP: c_long = 25;
-
-pub(crate) const MREMAP_MAYMOVE: c_int = 1;
-pub(crate) const MREMAP_FIXED: c_int = 2;
-
-pub(crate) unsafe fn mremap_fixed(
-    old_addr: *mut c_void,
-    old_size: usize,
-    new_size: usize,
-    new_addr: *mut c_void,
-) -> *mut c_void {
-    let ret = unsafe {
-        syscall(
-            SYS_MREMAP,
-            old_addr,
-            old_size,
-            new_size,
-            (MREMAP_MAYMOVE | MREMAP_FIXED) as c_long,
-            new_addr,
-        )
-    };
-    ret as usize as *mut c_void
-}
-
 pub(crate) fn setenv_tz(tz: &str) {
     if let Ok(c_tz) = CString::new(tz) {
         unsafe {

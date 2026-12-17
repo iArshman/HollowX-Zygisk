@@ -9,6 +9,7 @@ BASE_DIR="/data/adb/hollowx"
 SSAID_DIR="${BASE_DIR}/ssaid"
 STATE_DIR="${BASE_DIR}/state"
 BACKUP_DIR="${SSAID_DIR}/backups"
+ORIG_VALUES_FILE="${BACKUP_DIR}/orig_values.conf"
 TARGETS_FILE="${SSAID_DIR}/targets.conf"
 ENABLED_FILE="${SSAID_DIR}/enabled"
 APPLIED_STATE="${SSAID_DIR}/applied.state"
@@ -27,7 +28,8 @@ AI_SKIPPED_PKGS=""
 
 ensure_dirs() {
     mkdir -p "$SSAID_DIR" "$STATE_DIR" "$BACKUP_DIR" 2>/dev/null
-    chmod 700 "$SSAID_DIR" "$STATE_DIR" "$BACKUP_DIR" 2>/dev/null
+    chmod 700 "$SSAID_DIR" "$BACKUP_DIR" 2>/dev/null
+    chmod 755 "$STATE_DIR" 2>/dev/null
 }
 
 ssaid_log() {
@@ -36,12 +38,26 @@ ssaid_log() {
     chmod 600 "$LOG_FILE" 2>/dev/null
 }
 
-valid_pkg() {
+valid_base_pkg() {
     case "$1" in
         ''|*..*|.*|*.|*[!a-zA-Z0-9._]*) return 1 ;;
         *.*) return 0 ;;
         *) return 1 ;;
     esac
+}
+
+# Accepts either bare "com.example.app" or per-user "com.example.app@10"
+valid_pkg() {
+    local BASE="$1" USER_PART=""
+    case "$1" in
+        *@*@*) return 1 ;;
+        *@*)
+            BASE="${1%@*}"
+            USER_PART="${1#*@}"
+            valid_user "$USER_PART" || return 1
+            ;;
+    esac
+    valid_base_pkg "$BASE"
 }
 
 valid_hex16() {
@@ -58,6 +74,10 @@ valid_user() {
         ''|*[!0-9]*) return 1 ;;
         *) return 0 ;;
     esac
+}
+
+escape_regex() {
+    printf '%s' "$1" | sed 's/[.[\*^$()+?{|\\]/\\&/g'
 }
 
 ssaid_path() {
@@ -116,6 +136,28 @@ backup_once() {
     return 0
 }
 
+# Record original SSAID per (user, package) before first modification so even newly installed
+# apps (installed after user*_settings_ssaid.xml.orig was created) can always be restored cleanly.
+record_orig_value() {
+    local AUSER="$1" PKG="$2" ORIG="$3" KEY
+    valid_user "$AUSER" && valid_base_pkg "$PKG" && valid_hex16 "$ORIG" || return 0
+    KEY="${AUSER}:${PKG}="
+    ensure_dirs
+    if [ -f "$ORIG_VALUES_FILE" ] && grep -qF "$KEY" "$ORIG_VALUES_FILE" 2>/dev/null; then
+        return 0
+    fi
+    printf '%s%s\n' "$KEY" "$ORIG" >> "$ORIG_VALUES_FILE" 2>/dev/null
+    chmod 600 "$ORIG_VALUES_FILE" 2>/dev/null
+}
+
+lookup_orig_value() {
+    local AUSER="$1" PKG="$2" KEY LINE
+    [ -f "$ORIG_VALUES_FILE" ] || return 1
+    KEY="${AUSER}:${PKG}="
+    LINE=$(grep -m1 -F "$KEY" "$ORIG_VALUES_FILE" 2>/dev/null) || return 1
+    printf '%s' "${LINE#"$KEY"}" | tr 'A-F' 'a-f' | tr -d ' \r\n'
+}
+
 xml_value_for_pkg() {
     local XML="$1" PKG="$2" LINE
     LINE=$(grep -m1 -F "package=\"${PKG}\"" "$XML" 2>/dev/null) || return 1
@@ -126,7 +168,7 @@ xml_value_for_pkg() {
 xml_set_pkg_value() {
     local XML="$1" PKG="$2" VAL="$3" ESC TMP
     TMP="${XML}.s.$$"
-    ESC=$(printf '%s' "$PKG" | sed 's/\./\\./g')
+    ESC=$(escape_regex "$PKG")
     if sed "/package=\"${ESC}\"/ s/\([[:space:]]\)value=\"[^\"]*\"/\1value=\"${VAL}\"/" "$XML" > "$TMP" 2>/dev/null && [ -s "$TMP" ]; then
         mv -f "$TMP" "$XML" 2>/dev/null
         return 0
@@ -136,8 +178,15 @@ xml_set_pkg_value() {
 }
 
 read_current_pkg() {
-    local PKG="$1" AUSER="${2:-0}" FILE PLAIN VAL
-    valid_pkg "$PKG" || { echo ""; return 1; }
+    local RAW_PKG="$1" AUSER="${2:-0}" PKG FILE PLAIN VAL
+    valid_pkg "$RAW_PKG" || { echo ""; return 1; }
+    PKG="$RAW_PKG"
+    case "$RAW_PKG" in
+        *@*)
+            PKG="${RAW_PKG%@*}"
+            AUSER="${RAW_PKG#*@}"
+            ;;
+    esac
     valid_user "$AUSER" || AUSER="0"
     FILE=$(ssaid_path "$AUSER")
     [ -f "$FILE" ] || { echo ""; return 0; }
@@ -159,11 +208,11 @@ restore_packages() {
     shift
     valid_user "$AUSER" || return 1
     [ "$#" -gt 0 ] || return 0
-    local FILE DEST PLAIN BPLAIN ABX_OUT IS_ABX=0 PKG ORIG CHANGED=0
+    local FILE DEST PLAIN BPLAIN ABX_OUT IS_ABX=0 HAS_BPLAIN=0 PKG ORIG CHANGED=0
     FILE=$(ssaid_path "$AUSER")
     DEST="${BACKUP_DIR}/user${AUSER}_settings_ssaid.xml.orig"
-    [ -f "$DEST" ] || return 0
     [ -f "$FILE" ] || return 0
+    [ -f "$DEST" ] || [ -f "$ORIG_VALUES_FILE" ] || return 0
     ensure_dirs
     PLAIN="${SSAID_DIR}/.rv_${AUSER}.$$.xml"
     BPLAIN="${SSAID_DIR}/.bk_${AUSER}.$$.xml"
@@ -174,16 +223,25 @@ restore_packages() {
     else
         cp "$FILE" "$PLAIN" 2>/dev/null || return 1
     fi
-    if is_abx_file "$DEST"; then
-        resolve_abx_tools || { rm -f "$PLAIN"; AI_ERROR="abx tools unavailable"; return 1; }
-        "$AI_ABX2XML" "$DEST" "$BPLAIN" 2>/dev/null || { rm -f "$PLAIN" "$BPLAIN"; AI_ERROR="abx2xml backup failed"; return 1; }
-    else
-        cp "$DEST" "$BPLAIN" 2>/dev/null || { rm -f "$PLAIN"; return 1; }
+    if [ -f "$DEST" ]; then
+        if is_abx_file "$DEST"; then
+            if resolve_abx_tools && "$AI_ABX2XML" "$DEST" "$BPLAIN" 2>/dev/null; then
+                HAS_BPLAIN=1
+            fi
+        elif cp "$DEST" "$BPLAIN" 2>/dev/null; then
+            HAS_BPLAIN=1
+        fi
     fi
     chmod 600 "$PLAIN" "$BPLAIN" 2>/dev/null
     for PKG in "$@"; do
-        valid_pkg "$PKG" || continue
-        ORIG=$(xml_value_for_pkg "$BPLAIN" "$PKG") || continue
+        valid_base_pkg "$PKG" || continue
+        ORIG=""
+        if [ "$HAS_BPLAIN" -eq 1 ]; then
+            ORIG=$(xml_value_for_pkg "$BPLAIN" "$PKG" 2>/dev/null | tr 'A-F' 'a-f' | tr -d ' \r\n')
+        fi
+        if ! valid_hex16 "$ORIG"; then
+            ORIG=$(lookup_orig_value "$AUSER" "$PKG" 2>/dev/null)
+        fi
         valid_hex16 "$ORIG" || continue
         if grep -qF "package=\"${PKG}\"" "$PLAIN" 2>/dev/null; then
             xml_set_pkg_value "$PLAIN" "$PKG" "$ORIG"
@@ -216,39 +274,44 @@ restore_packages() {
 
 revert_applied() {
     [ -f "$APPLIED_STATE" ] || return 0
-    local CUR_USER="0" PKGS="" LINE PKG U
+    local CUR_USER="0" PKGS="" LINE PKG U RC=0
     while IFS= read -r LINE || [ -n "$LINE" ]; do
         case "$LINE" in
             USER=*)
                 if [ -n "$PKGS" ]; then
-                    restore_packages "$CUR_USER" $PKGS || return 1
+                    restore_packages "$CUR_USER" $PKGS || RC=1
                     PKGS=""
                 fi
                 CUR_USER="${LINE#USER=}"
                 ;;
             PKG=*)
                 PKG="${LINE#PKG=}"
-                valid_pkg "$PKG" && PKGS="${PKGS} ${PKG}"
+                valid_base_pkg "$PKG" && PKGS="${PKGS} ${PKG}"
                 ;;
             ENTRY=*)
                 U="${LINE#ENTRY=}"
                 PKG="${U#*:}"
                 U="${U%%:*}"
-                if valid_user "$U" && valid_pkg "$PKG"; then
-                    restore_packages "$U" "$PKG" || return 1
+                if valid_user "$U" && valid_base_pkg "$PKG"; then
+                    restore_packages "$U" "$PKG" || RC=1
                 fi
                 ;;
         esac
     done < "$APPLIED_STATE"
     if [ -n "$PKGS" ]; then
-        restore_packages "$CUR_USER" $PKGS || return 1
+        restore_packages "$CUR_USER" $PKGS || RC=1
     fi
-    rm -f "$APPLIED_STATE" 2>/dev/null
-    return 0
+    if [ "$RC" -eq 0 ]; then
+        rm -f "$APPLIED_STATE" 2>/dev/null
+    else
+        ssaid_log "Partial restore warning: one or more users failed during SSAID revert"
+        rm -f "$APPLIED_STATE" 2>/dev/null
+    fi
+    return "$RC"
 }
 
 apply_targets() {
-    local AUSER="${1:-0}" FILE PLAIN ABX_OUT IS_ABX=0 LINE PKG VAL APPLIED_LIST=""
+    local AUSER="${1:-0}" FILE PLAIN ABX_OUT IS_ABX=0 LINE RAW_PKG PKG TARGET_USER VAL ORIG APPLIED_LIST=""
     AI_APPLIED_COUNT=0
     AI_SKIPPED_PKGS=""
     [ -f "$TARGETS_FILE" ] || return 0
@@ -267,20 +330,49 @@ apply_targets() {
     fi
     chmod 600 "$PLAIN" 2>/dev/null
 
-    while IFS='=' read -r PKG VAL || [ -n "$PKG" ]; do
-        case "$PKG" in ''|'#'*) continue ;; esac
-        VAL=$(printf '%s' "$VAL" | tr 'A-F' 'a-f' | tr -d ' \r\n')
-        valid_pkg "$PKG" || continue
-        valid_hex16 "$VAL" || continue
-        if grep -qF "package=\"${PKG}\"" "$PLAIN" 2>/dev/null; then
-            if xml_set_pkg_value "$PLAIN" "$PKG" "$VAL"; then
-                AI_APPLIED_COUNT=$((AI_APPLIED_COUNT + 1))
-                APPLIED_LIST="${APPLIED_LIST} ${PKG}"
+    # Pass 1: bare package targets (fallback for all users unless an explicit pkg@user overrides it)
+    # Pass 2: explicit pkg@AUSER targets (override bare targets for this user)
+    for PASS in 1 2; do
+        while IFS='=' read -r RAW_PKG VAL || [ -n "$RAW_PKG" ]; do
+            case "$RAW_PKG" in ''|'#'*) continue ;; esac
+            VAL=$(printf '%s' "$VAL" | tr 'A-F' 'a-f' | tr -d ' \r\n')
+            valid_pkg "$RAW_PKG" || continue
+            valid_hex16 "$VAL" || continue
+
+            case "$RAW_PKG" in
+                *@*)
+                    [ "$PASS" -eq 2 ] || continue
+                    PKG="${RAW_PKG%@*}"
+                    TARGET_USER="${RAW_PKG#*@}"
+                    [ "$TARGET_USER" = "$AUSER" ] || continue
+                    ;;
+                *)
+                    [ "$PASS" -eq 1 ] || continue
+                    PKG="$RAW_PKG"
+                    ;;
+            esac
+
+            if grep -qF "package=\"${PKG}\"" "$PLAIN" 2>/dev/null; then
+                ORIG=$(xml_value_for_pkg "$PLAIN" "$PKG" 2>/dev/null | tr 'A-F' 'a-f' | tr -d ' \r\n')
+                if valid_hex16 "$ORIG"; then
+                    record_orig_value "$AUSER" "$PKG" "$ORIG"
+                fi
+                if xml_set_pkg_value "$PLAIN" "$PKG" "$VAL"; then
+                    case " ${APPLIED_LIST} " in
+                        *" ${PKG} "*) ;;
+                        *)
+                            AI_APPLIED_COUNT=$((AI_APPLIED_COUNT + 1))
+                            APPLIED_LIST="${APPLIED_LIST} ${PKG}"
+                            ;;
+                    esac
+                fi
+            else
+                if [ "$PASS" -eq 2 ] || [ "$AUSER" = "0" ]; then
+                    AI_SKIPPED_PKGS="${AI_SKIPPED_PKGS}${AI_SKIPPED_PKGS:+, }${RAW_PKG}"
+                fi
             fi
-        else
-            AI_SKIPPED_PKGS="${AI_SKIPPED_PKGS}${AI_SKIPPED_PKGS:+, }${PKG}"
-        fi
-    done < "$TARGETS_FILE"
+        done < "$TARGETS_FILE"
+    done
 
     if [ "$AI_APPLIED_COUNT" -eq 0 ]; then
         rm -f "$PLAIN"
@@ -317,32 +409,41 @@ apply_targets() {
 }
 
 cmd_set() {
-    local PKG="$1" VAL TMP
+    local PKG="$1" VAL TMP ESC
     VAL=$(printf '%s' "$2" | tr 'A-F' 'a-f' | tr -d ' \r\n')
     valid_pkg "$PKG" || { echo "Invalid package name" >&2; return 1; }
     valid_hex16 "$VAL" || { echo "SSAID must be 16 lowercase hex chars" >&2; return 1; }
     ensure_dirs
+    ESC=$(escape_regex "$PKG")
     TMP="${TARGETS_FILE}.tmp.$$"
     if [ -f "$TARGETS_FILE" ]; then
-        grep -v "^${PKG}=" "$TARGETS_FILE" > "$TMP" 2>/dev/null || true
+        grep -v "^${ESC}=" "$TARGETS_FILE" > "$TMP" 2>/dev/null || true
     else
         : > "$TMP"
     fi
     printf '%s=%s\n' "$PKG" "$VAL" >> "$TMP"
     mv -f "$TMP" "$TARGETS_FILE"
     chmod 600 "$TARGETS_FILE" 2>/dev/null
+    # Auto-enable boot SSAID reconciliation whenever at least one target is configured
+    echo "1" > "$ENABLED_FILE"
+    chmod 600 "$ENABLED_FILE" 2>/dev/null
     echo "ok"
 }
 
 cmd_remove() {
-    local PKG="$1" TMP
+    local PKG="$1" TMP ESC
     valid_pkg "$PKG" || { echo "Invalid package name" >&2; return 1; }
     ensure_dirs
     if [ -f "$TARGETS_FILE" ]; then
+        ESC=$(escape_regex "$PKG")
         TMP="${TARGETS_FILE}.tmp.$$"
-        grep -v "^${PKG}=" "$TARGETS_FILE" > "$TMP" 2>/dev/null || true
+        grep -v "^${ESC}=" "$TARGETS_FILE" > "$TMP" 2>/dev/null || true
         mv -f "$TMP" "$TARGETS_FILE"
         chmod 600 "$TARGETS_FILE" 2>/dev/null
+        if [ ! -s "$TARGETS_FILE" ]; then
+            echo "0" > "$ENABLED_FILE"
+            chmod 600 "$ENABLED_FILE" 2>/dev/null
+        fi
     fi
     echo "ok"
 }
@@ -420,7 +521,7 @@ case "$1" in
         revert_applied
         ;;
     boot-reconcile)
-        revert_applied || exit 1
+        revert_applied
         if [ -f "$SAFE_MODE_FILE" ]; then
             ssaid_log "Safe mode active - skipping SSAID apply"
             exit 0

@@ -24,6 +24,20 @@ function shellQuote(val: string): string {
   return `'${val.replace(/'/g, "'\\''")}'`
 }
 
+const HARDWARE_ORIG_PATH = '/data/adb/hollowx/state/hardware_orig.conf'
+
+function parseOrigConf(raw: string): Record<string, string> {
+  const map: Record<string, string> = {}
+  for (const line of raw.split(/\r?\n/)) {
+    const idx = line.indexOf('=')
+    if (idx <= 0) continue
+    const key = line.slice(0, idx).trim()
+    const val = line.slice(idx + 1).trim()
+    if (key && val) map[key] = val
+  }
+  return map
+}
+
 export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
   if (cachedHardware) return cachedHardware
 
@@ -50,6 +64,18 @@ export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
     return cachedHardware
   }
 
+  let snap: Record<string, string> = {}
+  try {
+    const snapOut = await execCommand(
+      `[ -r ${shellQuote(HARDWARE_ORIG_PATH)} ] && cat ${shellQuote(HARDWARE_ORIG_PATH)} || true`
+    )
+    if (snapOut.trim()) {
+      snap = parseOrigConf(snapOut)
+    }
+  } catch {
+    snap = {}
+  }
+
   try {
     const out = await execCommand(
       [
@@ -71,39 +97,40 @@ export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
       ].join('; ')
     )
     const lines = out.split(/\r?\n/).map((s) => s.trim())
+    const fp = snap.FINGERPRINT || lines[5] || 'Unavailable'
     cachedHardware = {
-      model: lines[0] || 'Unknown',
-      brand: lines[1] || 'Unknown',
-      manufacturer: lines[2] || 'Unknown',
-      device: lines[3] || 'Unknown',
-      name: lines[4] || 'Unknown',
-      fingerprint: lines[5] || 'Unavailable',
-      vendorFingerprint: lines[6] || lines[5] || 'Unavailable',
-      buildId: lines[7] || 'Unknown',
-      securityPatch: lines[8] || 'Unknown',
-      serial: lines[9] || 'Unknown',
-      socPlatform: lines[10] || 'Unknown',
-      hardware: lines[11] || 'Unknown',
-      androidVersion: lines[12] || '?',
-      sdkInt: lines[13] || '?',
+      model: snap.MODEL || lines[0] || 'Unknown',
+      brand: snap.BRAND || lines[1] || 'Unknown',
+      manufacturer: snap.MANUFACTURER || lines[2] || 'Unknown',
+      device: snap.DEVICE || lines[3] || 'Unknown',
+      name: snap.NAME || lines[4] || 'Unknown',
+      fingerprint: fp,
+      vendorFingerprint: snap.VENDOR_FINGERPRINT || lines[6] || fp,
+      buildId: snap.BUILD_ID || lines[7] || 'Unknown',
+      securityPatch: snap.SECURITY_PATCH || lines[8] || 'Unknown',
+      serial: snap.SERIAL || lines[9] || 'Unknown',
+      socPlatform: snap.SOC_PLATFORM || lines[10] || 'Unknown',
+      hardware: snap.HARDWARE || lines[11] || 'Unknown',
+      androidVersion: snap.ANDROID_VERSION || lines[12] || '?',
+      sdkInt: snap.SDK_INT || lines[13] || '?',
       androidId: lines[14] || 'Unavailable',
     }
   } catch {
     cachedHardware = {
-      model: 'Unknown',
-      brand: 'Unknown',
-      manufacturer: 'Unknown',
-      device: 'Unknown',
-      name: 'Unknown',
-      fingerprint: 'Unavailable',
-      vendorFingerprint: 'Unavailable',
-      buildId: 'Unknown',
-      securityPatch: 'Unknown',
-      serial: 'Unknown',
-      socPlatform: 'Unknown',
-      hardware: 'Unknown',
-      androidVersion: '?',
-      sdkInt: '?',
+      model: snap.MODEL || 'Unknown',
+      brand: snap.BRAND || 'Unknown',
+      manufacturer: snap.MANUFACTURER || 'Unknown',
+      device: snap.DEVICE || 'Unknown',
+      name: snap.NAME || 'Unknown',
+      fingerprint: snap.FINGERPRINT || 'Unavailable',
+      vendorFingerprint: snap.VENDOR_FINGERPRINT || snap.FINGERPRINT || 'Unavailable',
+      buildId: snap.BUILD_ID || 'Unknown',
+      securityPatch: snap.SECURITY_PATCH || 'Unknown',
+      serial: snap.SERIAL || 'Unknown',
+      socPlatform: snap.SOC_PLATFORM || 'Unknown',
+      hardware: snap.HARDWARE || 'Unknown',
+      androidVersion: snap.ANDROID_VERSION || '?',
+      sdkInt: snap.SDK_INT || '?',
       androidId: 'Unavailable',
     }
   }

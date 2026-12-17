@@ -1,8 +1,7 @@
 #!/system/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# HollowX Stealth & Anti-Detection Property Controller (Safe-Mode & Backup/Revert Aware)
+# HollowX Stealth & Anti-Detection Property Controller (Safe-Mode, Backup/Revert & -n Safe)
 
-MODDIR="${0%/*}/.."
 BASE_DIR="/data/adb/hollowx"
 CONFIG_FILE="${BASE_DIR}/config/config.toml"
 STATE_DIR="${BASE_DIR}/state"
@@ -11,7 +10,8 @@ BACKUP_FILE="${STATE_DIR}/stealth_backup.conf"
 BG_LOG_FILE="${BASE_DIR}/ssaid_bootguard.log"
 
 mkdir -p "$STATE_DIR" 2>/dev/null
-chmod 700 "$STATE_DIR" 2>/dev/null
+# Keep 755 so Zygisk app processes can stat() safe_mode reliably
+chmod 755 "$STATE_DIR" 2>/dev/null
 
 stealth_log() {
     printf "[%s] [stealth] %s\n" "$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo boot)" "$1" >> "$BG_LOG_FILE" 2>/dev/null
@@ -44,15 +44,34 @@ backup_prop_once() {
     fi
 }
 
+# Use -n (in-memory prop_area write without property_service triggers / persistent disk writes).
+# NEVER fall back to bare resetprop on persist.*, sys.*, or init.* props to prevent permanent
+# ADB/USB lockout across reboots.
+write_prop_safe() {
+    local prop="$1" val="$2"
+    [ -n "$RESETPROP_BIN" ] || return 0
+    if "$RESETPROP_BIN" -n "$prop" "$val" 2>/dev/null; then
+        return 0
+    fi
+    case "$prop" in
+        ro.*|vendor.boot.*)
+            "$RESETPROP_BIN" "$prop" "$val" 2>/dev/null
+            ;;
+        *)
+            return 0
+            ;;
+    esac
+}
+
 set_prop() {
     local cat="$1" prop="$2" val="$3"
     [ -n "$RESETPROP_BIN" ] || return 0
     backup_prop_once "$cat" "$prop"
-    "$RESETPROP_BIN" -n "$prop" "$val" 2>/dev/null || "$RESETPROP_BIN" "$prop" "$val" 2>/dev/null
+    write_prop_safe "$prop" "$val"
 }
 
 revert_category() {
-    local target_cat="$1" tmp line cat prop val
+    local target_cat="$1" tmp cat prop val
     [ -n "$RESETPROP_BIN" ] || return 0
     [ -f "$BACKUP_FILE" ] || return 0
     tmp="${BACKUP_FILE}.tmp.$$"
@@ -61,9 +80,9 @@ revert_category() {
         [ -n "$cat" ] && [ -n "$prop" ] || continue
         if [ "$target_cat" = "all" ] || [ "$cat" = "$target_cat" ]; then
             if [ "$val" = "__ABSENT__" ]; then
-                "$RESETPROP_BIN" --delete "$prop" 2>/dev/null || true
+                "$RESETPROP_BIN" -n --delete "$prop" 2>/dev/null || "$RESETPROP_BIN" --delete "$prop" 2>/dev/null || true
             else
-                "$RESETPROP_BIN" -n "$prop" "$val" 2>/dev/null || "$RESETPROP_BIN" "$prop" "$val" 2>/dev/null
+                write_prop_safe "$prop" "$val"
             fi
         else
             printf "%s|%s|%s\n" "$cat" "$prop" "$val" >> "$tmp"
@@ -75,12 +94,18 @@ revert_category() {
 
 read_bool() {
     [ -f "$CONFIG_FILE" ] || { echo "false"; return 0; }
-    local line
-    line=$(sed "/^[[:space:]]*\[/q" "$CONFIG_FILE" 2>/dev/null | grep -E "^[[:space:]]*$1[[:space:]]*=" | head -n 1)
-    case "$line" in
-        *true*) echo "true" ;;
-        *) echo "false" ;;
-    esac
+    local val
+    val=$(sed '/^[[:space:]]*\[/q' "$CONFIG_FILE" 2>/dev/null \
+        | sed 's/#.*$//' \
+        | grep -E "^[[:space:]]*$1[[:space:]]*=" \
+        | head -n 1 \
+        | sed 's/^[^=]*=//' \
+        | tr -d ' \t\r\n')
+    if [ "$val" = "true" ]; then
+        echo "true"
+    else
+        echo "false"
+    fi
 }
 
 apply_boot_state() {
@@ -127,6 +152,25 @@ apply_anti_emulator() {
 }
 
 case "$1" in
+    apply-early)
+        if [ -f "$SAFE_MODE_FILE" ]; then
+            stealth_log "Safe mode active - skipping early stealth apply"
+            exit 0
+        fi
+        [ -n "$RESETPROP_BIN" ] || exit 0
+        [ "$(read_bool stealth_boot_state)" = "true" ] && apply_boot_state
+        [ "$(read_bool stealth_selinux)" = "true" ] && apply_selinux
+        [ "$(read_bool stealth_anti_emulator)" = "true" ] && apply_anti_emulator
+        ;;
+    apply-late)
+        if [ -f "$SAFE_MODE_FILE" ]; then
+            stealth_log "Safe mode active - skipping late stealth apply"
+            exit 0
+        fi
+        [ -n "$RESETPROP_BIN" ] || exit 0
+        [ "$(read_bool stealth_adb_usb)" = "true" ] && apply_adb_usb
+        [ "$(read_bool stealth_boot_state)" = "true" ] && set_prop boot_state sys.oem_unlock_allowed 0
+        ;;
     apply)
         if [ -f "$SAFE_MODE_FILE" ]; then
             stealth_log "Safe mode active - skipping stealth prop apply"
@@ -158,7 +202,7 @@ case "$1" in
         revert_category "${2:-all}"
         ;;
     *)
-        echo "Usage: $0 {apply|revert [category|all]}" >&2
+        echo "Usage: $0 {apply-early|apply-late|apply|revert [category|all]}" >&2
         exit 1
         ;;
 esac

@@ -131,15 +131,22 @@ pub fn handle_companion_request(stream: &mut UnixStream) {
         }
     };
 
+    let safe_mode = std::path::Path::new(crate::SAFE_MODE_PATH).exists();
+
     match request {
         // `Apply` 的响应只报告成败。恢复不是请求：会话的失活恢复由前台事件驱动
         // （见 `session`），用的备份 companion 自己存在会话里，不需要回传给模块。
         CompanionRequest::Apply(request) => {
-            let response = match apply_resetprop_session(request) {
-                Ok(()) => CompanionResponse::ok(),
-                Err(err) => {
-                    error!("Companion failed to apply resetprop session: {err}");
-                    CompanionResponse::err(err.to_string())
+            let response = if safe_mode {
+                warn!("Boot-Guard safe_mode active; refusing companion Apply");
+                CompanionResponse::err("safe mode active")
+            } else {
+                match apply_resetprop_session(request) {
+                    Ok(()) => CompanionResponse::ok(),
+                    Err(err) => {
+                        error!("Companion failed to apply resetprop session: {err}");
+                        CompanionResponse::err(err.to_string())
+                    }
                 }
             };
             if let Err(e) = write_companion_response(stream, &response) {
@@ -153,9 +160,8 @@ pub fn handle_companion_request(stream: &mut UnixStream) {
         }
         CompanionRequest::GetSpec(request) => {
             let mut response = CompanionResponse::ok();
-            if std::path::Path::new("/data/adb/hollowx/state/safe_mode").exists() {
+            if safe_mode {
                 warn!("Boot-Guard safe_mode active: withholding Zygisk spec for {:?}", request.keys);
-                response.spec = None;
             } else {
                 response.spec = crate::spec::lookup_first(&request.keys);
             }

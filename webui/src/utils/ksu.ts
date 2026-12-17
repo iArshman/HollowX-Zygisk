@@ -628,6 +628,48 @@ export function getModuleInfo(): KsuModuleInfo | null {
   }
 }
 
+export function getModuleDir(): string {
+  const dir = getModuleInfo()?.moduleDir?.trim()
+  if (dir) {
+    return dir.replace(/\/+$/, '')
+  }
+  return '/data/adb/modules/hollowx'
+}
+
+export async function checkFileExistsStrictly(
+  path: string
+): Promise<'exists' | 'missing' | 'error'> {
+  if (import.meta.env?.DEV) {
+    return 'exists'
+  }
+
+  if (io.support) {
+    try {
+      const f = io.File(path)
+      if (f.isFile()) return 'exists'
+      // Verify parent directory or filesystem is actually accessible via io before trusting false
+      const dir = path.slice(0, path.lastIndexOf('/'))
+      if (dir && io.File(dir).exists()) {
+        return 'missing'
+      }
+    } catch {
+      // fall through to shell probe
+    }
+  }
+
+  try {
+    const out = await execCommand(
+      `if [ -f ${shellQuotePath(path)} ]; then echo EXISTS; elif [ -e ${shellQuotePath(path)} ]; then echo OTHER; else echo MISSING; fi`
+    )
+    const token = out.trim()
+    if (token === 'EXISTS') return 'exists'
+    if (token === 'MISSING') return 'missing'
+    return 'error'
+  } catch {
+    return 'error'
+  }
+}
+
 export async function fileExists(path: string): Promise<boolean> {
   if (io.support) {
     try {
@@ -662,11 +704,39 @@ export async function mkdir(path: string): Promise<void> {
   await execCommand(`mkdir -p ${shellQuotePath(path)}`)
 }
 
+export async function saveExportFile(
+  filename: string,
+  content: string,
+  mimeType = 'application/json'
+): Promise<string> {
+  const safeName = filename.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+/, '') || 'export.json'
+
+  if (!import.meta.env?.DEV) {
+    const downloadDir = '/sdcard/Download'
+    const fullPath = `${downloadDir}/${safeName}`
+    await mkdir(downloadDir)
+    await writeFile(fullPath, content)
+    return fullPath
+  }
+
+  const blob = new Blob([content], { type: mimeType })
+  const url = globalThis.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = safeName
+  a.click()
+  globalThis.URL.revokeObjectURL(url)
+  return safeName
+}
+
 export default {
   execCommand,
   readFile,
   writeFile,
   getInstalledApps,
+  getModuleDir,
+  checkFileExistsStrictly,
   fileExists,
   mkdir,
+  saveExportFile,
 }

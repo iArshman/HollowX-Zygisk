@@ -39,6 +39,7 @@ use zygisk_api::{
 };
 
 pub(crate) const CONFIG_PATH: &str = "/data/adb/hollowx/config/config.toml";
+pub(crate) const SAFE_MODE_PATH: &str = "/data/adb/hollowx/state/safe_mode";
 static KEEP_RESIDENT: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn build_ident() -> String {
@@ -132,6 +133,11 @@ impl MyModule {
         env: &mut EnvUnowned,
         args: &mut <V4 as ZygiskRaw>::AppSpecializeArgs,
     ) -> anyhow::Result<()> {
+        if std::path::Path::new(SAFE_MODE_PATH).exists() {
+            api.set_option(ZygiskOption::DlCloseModuleLibrary);
+            return Ok(());
+        }
+
         let (package_name, is_isolated) = Self::extract_process_identity(env, args)?;
         let user_id = Self::extract_android_user_id(args);
         let package_with_user = format!("{package_name}@{user_id}");

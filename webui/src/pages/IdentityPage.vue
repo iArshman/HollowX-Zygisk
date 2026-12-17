@@ -269,6 +269,8 @@ import {
   convertPropertyTextToTemplate,
   convertZipEntriesToTemplate,
 } from '../utils/propsToTemplate'
+import { parsePersonaText } from '../utils/personaParser'
+import { saveExportFile } from '../utils/ksu'
 import { readZipEntries } from '../utils/zipReader'
 import { showToast } from '../utils/toast'
 
@@ -448,7 +450,7 @@ async function saveAssignApps() {
   }
 }
 
-function exportPersona(name: string, tpl: Template) {
+async function exportPersona(name: string, tpl: Template) {
   try {
     const ssaidMap: Record<string, string> = { ...(tpl.ssaid_targets || {}) }
     const pkgSet = new Set(tpl.packages || [])
@@ -462,16 +464,11 @@ function exportPersona(name: string, tpl: Template) {
         ? { name, ...tpl, ssaid_targets: ssaidMap }
         : { name, ...tpl }
     const payload = JSON.stringify(payloadObj, null, 2)
-    const blob = new Blob([payload], { type: 'application/json' })
-    const url = globalThis.URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${name.replace(/[^a-zA-Z0-9_-]+/g, '_')}.persona`
-    a.click()
-    globalThis.URL.revokeObjectURL(url)
-    showToast(`Exported ${name}.persona`, 'success')
-  } catch {
-    showToast('Export failed', 'error')
+    const filename = `${name.replace(/[^a-zA-Z0-9_-]+/g, '_')}.persona`
+    const saved = await saveExportFile(filename, payload, 'application/json')
+    showToast(`Exported to ${saved}`, 'success')
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Export failed', 'error')
   }
 }
 
@@ -495,11 +492,9 @@ async function onImportFile(e: Event) {
       importedTpl = res.template
       if (res.name) importedName = res.name
     } else if (lower.endsWith('.persona') || lower.endsWith('.json')) {
-      const parsed = JSON.parse(await file.text()) as Template & { name?: string }
-      if (parsed.name) importedName = parsed.name
-      const { name: _omit, ...rest } = parsed
-      void _omit
-      importedTpl = rest
+      const res = parsePersonaText(await file.text(), importedName)
+      importedTpl = res.template
+      if (res.name) importedName = res.name
     } else {
       const res = convertPropertyTextToTemplate(await file.text())
       importedTpl = res.template

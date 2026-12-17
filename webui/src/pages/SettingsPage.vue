@@ -286,7 +286,7 @@
         <div class="set-copy">
           <h2 class="t-headline-md set-heading">HollowX</h2>
           <p class="t-body-sm set-sub">
-            {{ configStore.moduleVersion || 'v2.0.0' }} • Per-Process COW Zygisk Engine
+            {{ configStore.moduleVersion || 'v2.0.2' }} • Per-Process COW Zygisk Engine
           </p>
         </div>
       </div>
@@ -344,6 +344,7 @@ import {
   convertPropertyTextToTemplate,
   convertZipEntriesToTemplate,
 } from '../utils/propsToTemplate'
+import { saveExportFile } from '../utils/ksu'
 import { readZipEntries } from '../utils/zipReader'
 import { showToast } from '../utils/toast'
 
@@ -458,7 +459,7 @@ async function onConvertFile(e: Event) {
   }
 }
 
-function exportFullBackup() {
+async function exportFullBackup() {
   try {
     const payload = JSON.stringify(
       {
@@ -471,17 +472,11 @@ function exportFullBackup() {
       null,
       2
     )
-    const blob = new Blob([payload], { type: 'application/json' })
-    const url = globalThis.URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
     const day = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-    a.download = `hollowx-backup-${day}.json`
-    a.click()
-    globalThis.URL.revokeObjectURL(url)
-    showToast('Backup exported', 'success')
-  } catch {
-    showToast('Failed to export backup', 'error')
+    const saved = await saveExportFile(`hollowx-backup-${day}.json`, payload, 'application/json')
+    showToast(`Backup saved to ${saved}`, 'success')
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Failed to export backup', 'error')
   }
 }
 

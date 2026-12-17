@@ -132,10 +132,12 @@
           <p class="t-body-sm identity-sub">
             {{
               identityView === 'spoofed'
-                ? configStore.isGlobalEnabled
-                  ? `Active spoofed device (${spoofedFieldCount}/${liveRows.length} fields overridden)`
-                  : 'Main Profile off — tap Original or enable Main Profile'
-                : 'Real hardware values from device'
+                ? ssaidStore.safeMode
+                  ? 'Paused — Boot-Guard Safe Mode active'
+                  : configStore.isGlobalEnabled
+                    ? `Configured Main Profile overrides (${spoofedFieldCount}/${liveRows.length} fields)`
+                    : 'Main Profile off — tap Original or enable Main Profile'
+                : 'Pre-spoof hardware snapshot from device'
             }}
           </p>
         </div>
@@ -402,7 +404,9 @@ const healthSubtitle = computed(() => {
     return `${totalAuditIssues.value} prop safety notice${totalAuditIssues.value === 1 ? '' : 's'} • Tap to inspect`
   }
   if (ssaidStore.pendingReboot) return 'Reboot recommended to apply Android ID changes'
-  return 'All hooks OK • Zygisk running'
+  return ssaidStore.bootGuardEnabled
+    ? 'Config loaded • Boot-Guard armed'
+    : 'Config loaded • No warnings'
 })
 
 interface LiveRow {
@@ -414,7 +418,7 @@ interface LiveRow {
 }
 
 const liveRows = computed<LiveRow[]>(() => {
-  const active = configStore.isGlobalEnabled
+  const active = configStore.isGlobalEnabled && !ssaidStore.safeMode
   const g = effectiveGlobalProps.value
   const cp = g?.custom_props || {}
   const hw = realHardware.value

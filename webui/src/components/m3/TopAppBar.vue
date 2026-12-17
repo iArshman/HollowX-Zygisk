@@ -13,7 +13,7 @@
       <div class="st-brand-text">
         <h1 class="t-headline-md st-brand-title">HollowX</h1>
         <p class="t-body-sm st-brand-sub">
-          {{ configStore.moduleVersion || 'v2.0.0' }} • KernelSU Zygisk
+          {{ configStore.moduleVersion || 'v2.0.2' }} • KernelSU Zygisk
         </p>
       </div>
     </div>

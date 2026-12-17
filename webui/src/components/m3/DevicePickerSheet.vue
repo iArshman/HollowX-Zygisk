@@ -135,7 +135,9 @@
       <template v-else>
         <div class="catalog-count t-body-sm">
           Showing {{ catalogResults.items.length }} of
-          {{ catalogResults.totalMatches.toLocaleString() }} certified models
+          {{ catalogResults.totalMatches.toLocaleString() }} certified models • Sets Brand, Model
+          &amp; Codename (add a Build Fingerprint in the editor if needed; Flagships include Full
+          FP)
         </div>
         <div class="picker-list">
           <button
@@ -158,9 +160,7 @@
                 {{ entry.brand }} • {{ entry.model }} • {{ entry.codename }}
               </div>
             </div>
-            <span class="material-symbols-outlined chevron-ico" style="font-size: 18px">
-              chevron_right
-            </span>
+            <span class="picker-tag t-label-md">Model Only</span>
           </button>
         </div>
       </template>

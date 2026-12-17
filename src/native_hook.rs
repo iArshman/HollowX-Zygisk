@@ -74,9 +74,13 @@ static ORIG_GETIFADDRS: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut()
 static ORIG_FREEIFADDRS: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_UNAME: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_OPENAT: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
-static ORIG_OPENAT2: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static ORIG_OPENAT64: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static ORIG_OPENAT_2: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_OPEN: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static ORIG_OPEN64: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static ORIG_OPEN_2: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_FOPEN: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static ORIG_FOPEN64: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_SYSINFO: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_STATFS: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_STATFS64: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
@@ -127,7 +131,25 @@ fn is_vpn_iface_name(name_ptr: *const c_char) -> bool {
         .any(|prefix| name.starts_with(prefix))
 }
 
-fn contains_vpn_iface_token(line: &[u8]) -> bool {
+fn contains_vpn_iface_token(line: &[u8], check_last_token: bool) -> bool {
+    if check_last_token {
+        // `/proc/net/ipv6_route` puts the interface name in the last whitespace-delimited column.
+        let end = match line.iter().rposition(|&b| !b.is_ascii_whitespace()) {
+            Some(idx) => idx + 1,
+            None => return false,
+        };
+        let trimmed = &line[..end];
+        let start = trimmed
+            .iter()
+            .rposition(|&b| b.is_ascii_whitespace())
+            .map(|idx| idx + 1)
+            .unwrap_or(0);
+        let iface = &trimmed[start..];
+        return VPN_IFACE_PREFIXES
+            .iter()
+            .any(|prefix| iface.starts_with(prefix));
+    }
+
     let trimmed = match line.iter().position(|&b| !b.is_ascii_whitespace()) {
         Some(idx) => &line[idx..],
         None => return false,
@@ -716,10 +738,10 @@ unsafe extern "C" fn hooked_freeifaddrs(ifa: *mut libc::ifaddrs) {
 
 // ── Native `/proc/*` & `/sys/*` VFS Virtualization ───────────────────────────
 
-fn filter_proc_net_lines(raw: &[u8]) -> Vec<u8> {
+fn filter_proc_net_lines(raw: &[u8], check_last_token: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len());
     for line in raw.split_inclusive(|&b| b == b'\n') {
-        if !contains_vpn_iface_token(line) {
+        if !contains_vpn_iface_token(line, check_last_token) {
             out.extend_from_slice(line);
         }
     }
@@ -819,20 +841,22 @@ fn maybe_virtual_fs_fd(
         if real_fd >= 0 {
             let raw = unsafe { read_all_fd(real_fd) };
             unsafe { libc::close(real_fd) };
-            let filtered = filter_proc_net_lines(&raw);
+            let is_ipv6_route = path_bytes == b"/proc/net/ipv6_route";
+            let filtered = filter_proc_net_lines(&raw, is_ipv6_route);
             return sys::memfd_create_bytes(c"net_proc", &filtered);
         }
     }
     None
 }
 
-unsafe extern "C" fn hooked_openat(
+unsafe fn openat_impl(
+    orig_atomic: &AtomicPtr<c_void>,
     dirfd: c_int,
     pathname: *const c_char,
     flags: c_int,
     mode: c_uint,
 ) -> c_int {
-    let orig_ptr = ORIG_OPENAT.load(Ordering::Acquire);
+    let orig_ptr = orig_atomic.load(Ordering::Acquire);
     let call_orig = |d: c_int, p: *const c_char, f: c_int, m: c_uint| -> c_int {
         if !orig_ptr.is_null() {
             let orig: unsafe extern "C" fn(c_int, *const c_char, c_int, c_uint) -> c_int =
@@ -856,40 +880,63 @@ unsafe extern "C" fn hooked_openat(
     call_orig(dirfd, pathname, flags, mode)
 }
 
-unsafe extern "C" fn hooked_openat2(
+unsafe extern "C" fn hooked_openat(
+    dirfd: c_int,
+    pathname: *const c_char,
+    flags: c_int,
+    mode: c_uint,
+) -> c_int {
+    unsafe { openat_impl(&ORIG_OPENAT, dirfd, pathname, flags, mode) }
+}
+
+unsafe extern "C" fn hooked_openat64(
+    dirfd: c_int,
+    pathname: *const c_char,
+    flags: c_int,
+    mode: c_uint,
+) -> c_int {
+    unsafe { openat_impl(&ORIG_OPENAT64, dirfd, pathname, flags, mode) }
+}
+
+unsafe extern "C" fn hooked_openat_2(
     dirfd: c_int,
     pathname: *const c_char,
     flags: c_int,
 ) -> c_int {
-    let orig_ptr = ORIG_OPENAT2.load(Ordering::Acquire);
+    let orig_ptr = ORIG_OPENAT_2.load(Ordering::Acquire);
     let call_orig = |d: c_int, p: *const c_char, f: c_int| -> c_int {
         if !orig_ptr.is_null() {
             let orig: unsafe extern "C" fn(c_int, *const c_char, c_int) -> c_int =
                 unsafe { core::mem::transmute(orig_ptr) };
             unsafe { orig(d, p, f) }
         } else {
-            unsafe { libc::openat(d, p, f, 0) }
+            unsafe { libc::openat(d, p, f, 0 as c_uint) }
         }
     };
+
     if pathname.is_null() {
         return call_orig(dirfd, pathname, flags);
     }
+
     let Some(_guard) = FsGuard::enter() else {
         return call_orig(dirfd, pathname, flags);
     };
+
     let bytes = unsafe { CStr::from_ptr(pathname) }.to_bytes();
     if let Some(vfd) = maybe_virtual_fs_fd(bytes, flags, || call_orig(dirfd, pathname, flags)) {
         return vfd;
     }
+
     call_orig(dirfd, pathname, flags)
 }
 
-unsafe extern "C" fn hooked_open(
+unsafe fn open_impl(
+    orig_atomic: &AtomicPtr<c_void>,
     pathname: *const c_char,
     flags: c_int,
     mode: c_uint,
 ) -> c_int {
-    let orig_ptr = ORIG_OPEN.load(Ordering::Acquire);
+    let orig_ptr = orig_atomic.load(Ordering::Acquire);
     let call_orig = |p: *const c_char, f: c_int, m: c_uint| -> c_int {
         if !orig_ptr.is_null() {
             let orig: unsafe extern "C" fn(*const c_char, c_int, c_uint) -> c_int =
@@ -912,8 +959,56 @@ unsafe extern "C" fn hooked_open(
     call_orig(pathname, flags, mode)
 }
 
-unsafe extern "C" fn hooked_fopen(pathname: *const c_char, mode: *const c_char) -> *mut libc::FILE {
-    let orig_ptr = ORIG_FOPEN.load(Ordering::Acquire);
+unsafe extern "C" fn hooked_open(
+    pathname: *const c_char,
+    flags: c_int,
+    mode: c_uint,
+) -> c_int {
+    unsafe { open_impl(&ORIG_OPEN, pathname, flags, mode) }
+}
+
+unsafe extern "C" fn hooked_open64(
+    pathname: *const c_char,
+    flags: c_int,
+    mode: c_uint,
+) -> c_int {
+    unsafe { open_impl(&ORIG_OPEN64, pathname, flags, mode) }
+}
+
+unsafe extern "C" fn hooked_open_2(pathname: *const c_char, flags: c_int) -> c_int {
+    let orig_ptr = ORIG_OPEN_2.load(Ordering::Acquire);
+    let call_orig = |p: *const c_char, f: c_int| -> c_int {
+        if !orig_ptr.is_null() {
+            let orig: unsafe extern "C" fn(*const c_char, c_int) -> c_int =
+                unsafe { core::mem::transmute(orig_ptr) };
+            unsafe { orig(p, f) }
+        } else {
+            unsafe { libc::open(p, f, 0 as c_uint) }
+        }
+    };
+
+    if pathname.is_null() {
+        return call_orig(pathname, flags);
+    }
+
+    let Some(_guard) = FsGuard::enter() else {
+        return call_orig(pathname, flags);
+    };
+
+    let bytes = unsafe { CStr::from_ptr(pathname) }.to_bytes();
+    if let Some(vfd) = maybe_virtual_fs_fd(bytes, flags, || call_orig(pathname, flags)) {
+        return vfd;
+    }
+
+    call_orig(pathname, flags)
+}
+
+unsafe fn fopen_impl(
+    orig_atomic: &AtomicPtr<c_void>,
+    pathname: *const c_char,
+    mode: *const c_char,
+) -> *mut libc::FILE {
+    let orig_ptr = orig_atomic.load(Ordering::Acquire);
     let call_orig = |p: *const c_char, m: *const c_char| -> *mut libc::FILE {
         if !orig_ptr.is_null() {
             let orig: unsafe extern "C" fn(*const c_char, *const c_char) -> *mut libc::FILE =
@@ -944,6 +1039,17 @@ unsafe extern "C" fn hooked_fopen(pathname: *const c_char, mode: *const c_char) 
         unsafe { libc::close(vfd) };
     }
     call_orig(pathname, mode)
+}
+
+unsafe extern "C" fn hooked_fopen(pathname: *const c_char, mode: *const c_char) -> *mut libc::FILE {
+    unsafe { fopen_impl(&ORIG_FOPEN, pathname, mode) }
+}
+
+unsafe extern "C" fn hooked_fopen64(
+    pathname: *const c_char,
+    mode: *const c_char,
+) -> *mut libc::FILE {
+    unsafe { fopen_impl(&ORIG_FOPEN64, pathname, mode) }
 }
 
 // ── Setup & Helpers ──────────────────────────────────────────────────────────
@@ -1015,16 +1121,18 @@ fn build_cpuinfo(merged: &MergedAppConfig) -> Vec<u8> {
         .unwrap_or("qcom");
     let mut out = String::with_capacity(1024);
     for idx in 0..cores {
-        out.push_str(&format!(
-            "processor\t: {idx}\n\
-             BogoMIPS\t: 38.40\n\
-             Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp\n\
-             CPU implementer\t: 0x41\n\
-             CPU architecture: 8\n\
-             CPU variant\t: 0x1\n\
-             CPU part\t: 0xd40\n\
-             CPU revision\t: 1\n\n"
-        ));
+        #[cfg(target_arch = "arm")]
+        {
+            out.push_str(&format!(
+                "processor\t: {idx}\nmodel name\t: ARMv7 Processor rev 1 (v7l)\nBogoMIPS\t: 38.40\nFeatures\t: half thumb fastmult vfp edsp neon vfpv3 tls vfpv4 idiva idivt vfpd32 lpae\nCPU implementer\t: 0x41\nCPU architecture: 7\nCPU variant\t: 0x1\nCPU part\t: 0xd05\nCPU revision\t: 1\n\n"
+            ));
+        }
+        #[cfg(not(target_arch = "arm"))]
+        {
+            out.push_str(&format!(
+                "processor\t: {idx}\nBogoMIPS\t: 38.40\nFeatures\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x1\nCPU part\t: 0xd40\nCPU revision\t: 1\n\n"
+            ));
+        }
     }
     out.push_str(&format!("Hardware\t: {hw}\n"));
     out.into_bytes()
@@ -1114,14 +1222,18 @@ fn build_battery_nodes(battery_mah: u32) -> HashMap<&'static str, Vec<u8>> {
 }
 
 fn preload_origin_symbols() {
-    let map: [(&CStr, &AtomicPtr<c_void>); 15] = [
+    let map: [(&CStr, &AtomicPtr<c_void>); 22] = [
         (c"getifaddrs", &ORIG_GETIFADDRS),
         (c"freeifaddrs", &ORIG_FREEIFADDRS),
         (c"uname", &ORIG_UNAME),
         (c"openat", &ORIG_OPENAT),
-        (c"__openat_2", &ORIG_OPENAT2),
+        (c"openat64", &ORIG_OPENAT64),
+        (c"__openat_2", &ORIG_OPENAT_2),
         (c"open", &ORIG_OPEN),
+        (c"open64", &ORIG_OPEN64),
+        (c"__open_2", &ORIG_OPEN_2),
         (c"fopen", &ORIG_FOPEN),
+        (c"fopen64", &ORIG_FOPEN64),
         (c"sysinfo", &ORIG_SYSINFO),
         (c"statfs", &ORIG_STATFS),
         (c"statfs64", &ORIG_STATFS64),
@@ -1130,19 +1242,11 @@ fn preload_origin_symbols() {
         (c"dlsym", &ORIG_DLSYM),
         (c"eglGetProcAddress", &ORIG_EGL_GET_PROC_ADDR),
         (c"vkGetInstanceProcAddr", &ORIG_VK_GET_INSTANCE_PROC_ADDR),
-    ];
-    for (sym, atomic) in &map {
-        if atomic.load(Ordering::Acquire).is_null()
-            && let Some(ptr) = unsafe { sys::dlsym_default(sym) }
-        {
-            atomic.store(ptr, Ordering::Release);
-        }
-    }
-    for (sym, atomic) in [
         (c"glGetString", &ORIG_GL_GET_STRING),
         (c"vkGetPhysicalDeviceProperties", &ORIG_VK_GET_PROPS),
         (c"vkGetPhysicalDeviceProperties2", &ORIG_VK_GET_PROPS2),
-    ] {
+    ];
+    for (sym, atomic) in map {
         if atomic.load(Ordering::Acquire).is_null()
             && let Some(ptr) = unsafe { sys::dlsym_default(sym) }
         {
@@ -1245,7 +1349,8 @@ pub fn install_native_hooks(
     let _ = NATIVE_CFG.set(cfg);
     preload_origin_symbols();
 
-    // 1) Hook Java android.opengl.GLES20.glGetString(I)
+    // 1) Hook Java android.opengl.GLES20.glGetString(I) if GPU spoofing enabled
+    let mut gles_hooked = false;
     if spoof_gpu {
         let mut gles_present = false;
         let mut env_probe = unsafe { EnvUnowned::from_raw(env.as_raw()) };
@@ -1277,6 +1382,7 @@ pub fn install_native_hooks(
                 && methods[0].fnPtr != (hooked_jni_gl_get_string as *mut c_void)
             {
                 ORIG_GLES20_GLGETSTRING.store(methods[0].fnPtr, Ordering::Release);
+                gles_hooked = true;
             }
         }
     }
@@ -1284,15 +1390,15 @@ pub fn install_native_hooks(
     // 2) Register PLT hooks on mapped shared libraries in /proc/self/maps
     let Ok(maps_text) = std::fs::read_to_string(procmaps::SELF_MAPS) else {
         warn!("native_hook: unable to read /proc/self/maps for PLT registration");
-        return spoof_gpu;
+        return gles_hooked;
     };
     let self_addr = install_native_hooks as *const () as usize;
     let parsed: Vec<procmaps::Region<'_>> = procmaps::regions(&maps_text).collect();
     let self_file = parsed.iter().copied().find(|r| r.contains(self_addr));
 
     let mut seen_files: HashSet<(u64, u64)> = HashSet::new();
-    let mut slots: Vec<(&'static AtomicPtr<c_void>, *const (), &'static mut *const ())> =
-        Vec::new();
+    // Heap-boxed slots keep stable addresses across Vec growth and drop cleanly after commit.
+    let mut slots: Vec<(&'static AtomicPtr<c_void>, *const (), Box<*const ()>)> = Vec::new();
 
     for region in &parsed {
         if region.inode == 0 || !region.exec() {
@@ -1341,9 +1447,9 @@ pub fn install_native_hooks(
                     hooked_freeifaddrs as *const (),
                 ),
             ] {
-                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let mut slot = Box::new(core::ptr::null::<()>());
                 unsafe {
-                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
+                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot.as_mut());
                 }
                 slots.push((atomic, hook_fn, slot));
             }
@@ -1352,30 +1458,46 @@ pub fn install_native_hooks(
         if need_vfs {
             for (sym, atomic, hook_fn) in [
                 (c"openat", &ORIG_OPENAT, hooked_openat as *const ()),
-                (c"__openat_2", &ORIG_OPENAT2, hooked_openat2 as *const ()),
+                (c"openat64", &ORIG_OPENAT64, hooked_openat64 as *const ()),
+                (c"__openat_2", &ORIG_OPENAT_2, hooked_openat_2 as *const ()),
                 (c"open", &ORIG_OPEN, hooked_open as *const ()),
+                (c"open64", &ORIG_OPEN64, hooked_open64 as *const ()),
+                (c"__open_2", &ORIG_OPEN_2, hooked_open_2 as *const ()),
                 (c"fopen", &ORIG_FOPEN, hooked_fopen as *const ()),
+                (c"fopen64", &ORIG_FOPEN64, hooked_fopen64 as *const ()),
             ] {
-                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let mut slot = Box::new(core::ptr::null::<()>());
                 unsafe {
-                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
+                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot.as_mut());
                 }
                 slots.push((atomic, hook_fn, slot));
             }
         }
 
         if merged.browser_spoof {
-            let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
+            let mut slot = Box::new(core::ptr::null::<()>());
             unsafe {
-                api.plt_hook_register(dev_t_val, ino_t_val, c"uname", hooked_uname as *const (), slot);
+                api.plt_hook_register(
+                    dev_t_val,
+                    ino_t_val,
+                    c"uname",
+                    hooked_uname as *const (),
+                    slot.as_mut(),
+                );
             }
             slots.push((&ORIG_UNAME, hooked_uname as *const (), slot));
         }
 
         if need_sysinfo {
-            let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
+            let mut slot = Box::new(core::ptr::null::<()>());
             unsafe {
-                api.plt_hook_register(dev_t_val, ino_t_val, c"sysinfo", hooked_sysinfo as *const (), slot);
+                api.plt_hook_register(
+                    dev_t_val,
+                    ino_t_val,
+                    c"sysinfo",
+                    hooked_sysinfo as *const (),
+                    slot.as_mut(),
+                );
             }
             slots.push((&ORIG_SYSINFO, hooked_sysinfo as *const (), slot));
         }
@@ -1387,9 +1509,9 @@ pub fn install_native_hooks(
                 (c"statvfs", &ORIG_STATVFS, hooked_statvfs as *const ()),
                 (c"statvfs64", &ORIG_STATVFS64, hooked_statvfs64 as *const ()),
             ] {
-                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let mut slot = Box::new(core::ptr::null::<()>());
                 unsafe {
-                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
+                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot.as_mut());
                 }
                 slots.push((atomic, hook_fn, slot));
             }
@@ -1429,21 +1551,23 @@ pub fn install_native_hooks(
                 ),
                 (c"dlsym", &ORIG_DLSYM, hooked_dlsym as *const ()),
             ] {
-                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let mut slot = Box::new(core::ptr::null::<()>());
                 unsafe {
-                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
+                    api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot.as_mut());
                 }
                 slots.push((atomic, hook_fn, slot));
             }
         }
     }
 
+    let mut plt_hooked = 0usize;
     if let Err(err) = api.plt_hook_commit() {
         warn!("native_hook plt_hook_commit failed: {err:?}");
     } else {
         for (atomic, hook_fn, slot) in slots {
             let orig = *slot;
             if !orig.is_null() && orig != hook_fn {
+                plt_hooked += 1;
                 let _ = atomic.compare_exchange(
                     core::ptr::null_mut(),
                     orig as *mut c_void,
@@ -1453,14 +1577,19 @@ pub fn install_native_hooks(
             }
         }
         debug!(
-            "native_hook PLT committed across {} mapped libraries",
+            "native_hook PLT committed ({plt_hooked} symbols across {} mapped libraries)",
             seen_files.len()
         );
     }
 
-    info!(
-        "Installed native shield (vpn={}, browser={}, gpu='{} / {}', ram={:?}GB, storage={:?}GB, bat={:?}mAh)",
-        merged.hide_vpn, merged.browser_spoof, gpu.vendor, gpu.renderer, ram_gb, storage_gb, battery_mah
-    );
-    true
+    let any_installed = gles_hooked || plt_hooked > 0;
+    if any_installed {
+        info!(
+            "Installed native shield (hide_vpn={}, browser_spoof={}, gles={}, plt={plt_hooked}, gpu='{} / {}', uname='{uname_release}', ram={ram_gb:?}GB, storage={storage_gb:?}GB, bat={battery_mah:?}mAh)",
+            merged.hide_vpn, merged.browser_spoof, gles_hooked, gpu.vendor, gpu.renderer
+        );
+    } else {
+        warn!("native_hook: no GLES or PLT hooks succeeded; module will not stay resident for native shield");
+    }
+    any_installed
 }

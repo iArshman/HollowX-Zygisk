@@ -624,8 +624,8 @@ async function onSave() {
     const uptimeNum = parseInt(String(uptimeInput.value || '').trim(), 10)
     const latNum = parseFloat(String(latInput.value || '').trim())
     const lonNum = parseFloat(String(lonInput.value || '').trim())
-    if (form.locale.trim()) carrier.locale = form.locale.trim()
-    if (form.timezone.trim()) carrier.timezone = form.timezone.trim()
+    carrier.locale = form.locale.trim()
+    carrier.timezone = form.timezone.trim()
     const customProps = mergeCarrierAndRawProps(carrier, rawProps.value)
     const next: Template = {
       ...(props.templateData || {}),
@@ -667,9 +667,10 @@ async function onSave() {
       custom_props: customProps,
     }
     if (props.templateName && props.templateName !== cleanName) {
-      await configStore.deleteTemplate(props.templateName)
+      await configStore.renameTemplate(props.templateName, cleanName, next)
+    } else {
+      await configStore.setTemplate(cleanName, next)
     }
-    await configStore.setTemplate(cleanName, next)
     showToast(`Saved "${cleanName}"`, 'success')
     emit('update:modelValue', false)
   } catch (err) {

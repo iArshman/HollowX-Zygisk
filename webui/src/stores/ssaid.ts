@@ -4,7 +4,7 @@
 
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { execCommand } from '../utils/ksu'
+import { execCommand, getModuleDir } from '../utils/ksu'
 import { generateRandomSsaid, isValidSsaid } from '../utils/offlinePresets'
 
 export interface SsaidTarget {
@@ -24,11 +24,14 @@ export interface SsaidStatusPayload {
   targets: SsaidTarget[]
 }
 
-const SCRIPT_PATH = '/data/adb/modules/hollowx/common/ssaid.sh'
 const DEV_STORAGE_KEY = 'hollowx_ssaid_dev_state'
 
+function getScriptPath(): string {
+  return `${getModuleDir()}/common/ssaid.sh`
+}
+
 function isValidPkg(pkg: string): boolean {
-  return /^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$/.test(pkg.trim())
+  return /^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+(@\d+)?$/.test(pkg.trim())
 }
 
 function shellArg(val: string): string {
@@ -120,7 +123,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
         loaded.value = true
         return
       }
-      const out = await execCommand(`sh ${shellArg(SCRIPT_PATH)} status`)
+      const out = await execCommand(`sh ${shellArg(getScriptPath())} status`)
       const parsed = JSON.parse(out.trim()) as SsaidStatusPayload
       applyPayload(parsed)
       loaded.value = true
@@ -139,7 +142,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
       saveDevState(snapshotDev())
       return
     }
-    await execCommand(`sh ${shellArg(SCRIPT_PATH)} toggle ${next ? '1' : '0'}`)
+    await execCommand(`sh ${shellArg(getScriptPath())} toggle ${next ? '1' : '0'}`)
     enabled.value = next
     pendingReboot.value = true
   }
@@ -157,14 +160,18 @@ export const useSsaidStore = defineStore('ssaid', () => {
       const nextList = targets.value.filter((t) => t.package !== cleanPkg)
       nextList.unshift({ package: cleanPkg, ssaid: cleanHex })
       targets.value = nextList
+      enabled.value = true
       pendingReboot.value = true
       saveDevState(snapshotDev())
       return
     }
-    await execCommand(`sh ${shellArg(SCRIPT_PATH)} set ${shellArg(cleanPkg)} ${shellArg(cleanHex)}`)
+    await execCommand(
+      `sh ${shellArg(getScriptPath())} set ${shellArg(cleanPkg)} ${shellArg(cleanHex)}`
+    )
     const nextList = targets.value.filter((t) => t.package !== cleanPkg)
     nextList.unshift({ package: cleanPkg, ssaid: cleanHex })
     targets.value = nextList
+    enabled.value = true
     pendingReboot.value = true
   }
 
@@ -173,12 +180,14 @@ export const useSsaidStore = defineStore('ssaid', () => {
     if (!isValidPkg(cleanPkg)) return
     if (import.meta.env?.DEV) {
       targets.value = targets.value.filter((t) => t.package !== cleanPkg)
+      if (targets.value.length === 0) enabled.value = false
       pendingReboot.value = true
       saveDevState(snapshotDev())
       return
     }
-    await execCommand(`sh ${shellArg(SCRIPT_PATH)} remove ${shellArg(cleanPkg)}`)
+    await execCommand(`sh ${shellArg(getScriptPath())} remove ${shellArg(cleanPkg)}`)
     targets.value = targets.value.filter((t) => t.package !== cleanPkg)
+    if (targets.value.length === 0) enabled.value = false
     pendingReboot.value = true
   }
 
@@ -194,7 +203,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
       saveDevState(snapshotDev())
       return
     }
-    await execCommand(`sh ${shellArg(SCRIPT_PATH)} toggle-boot-guard ${next ? '1' : '0'}`)
+    await execCommand(`sh ${shellArg(getScriptPath())} toggle-boot-guard ${next ? '1' : '0'}`)
     bootGuardEnabled.value = next
   }
 
@@ -205,7 +214,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
       saveDevState(snapshotDev())
       return
     }
-    await execCommand(`sh ${shellArg(SCRIPT_PATH)} clear-safe-mode`)
+    await execCommand(`sh ${shellArg(getScriptPath())} clear-safe-mode`)
     safeMode.value = false
     bootAttempts.value = 0
   }
@@ -218,8 +227,8 @@ export const useSsaidStore = defineStore('ssaid', () => {
       saveDevState(snapshotDev())
       return
     }
-    await execCommand(`sh ${shellArg(SCRIPT_PATH)} restore-all`)
-    await execCommand(`sh ${shellArg(SCRIPT_PATH)} toggle 0`)
+    await execCommand(`sh ${shellArg(getScriptPath())} restore-all`)
+    await execCommand(`sh ${shellArg(getScriptPath())} toggle 0`)
     enabled.value = false
     appliedCount.value = 0
     pendingReboot.value = true
@@ -234,7 +243,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
     }
     try {
       const out = await execCommand(
-        `sh ${shellArg(SCRIPT_PATH)} read-current ${shellArg(cleanPkg)}`
+        `sh ${shellArg(getScriptPath())} read-current ${shellArg(cleanPkg)}`
       )
       return out.trim()
     } catch {

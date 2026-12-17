@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use jni::errors::ThrowRuntimeExAndDefault;
-use jni::objects::{JByteArray, JObject, JString, JValue};
+use jni::objects::{JObject, JString, JValue};
 use jni::sys::{JNIEnv, JNINativeMethod, jboolean, jint, jobject};
 use jni::strings::JNIStr;
 use jni::{Env, EnvUnowned, jni_sig, jni_str};
@@ -97,9 +97,10 @@ enum MethodAction {
 
 static BINDER_CFG: OnceLock<BinderConfig> = OnceLock::new();
 static ORIG_TRANSACT_NATIVE: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
-static PROXY_CACHE: OnceLock<Mutex<HashMap<i32, ServiceKind>>> = OnceLock::new();
+static PROXY_CACHE: OnceLock<Mutex<HashMap<(i64, i32), ServiceKind>>> = OnceLock::new();
 static TX_CACHE: OnceLock<Mutex<HashMap<(u8, i32), MethodAction>>> = OnceLock::new();
 static CALL_TX_CODE: OnceLock<i32> = OnceLock::new();
+static HAS_ATTRIBUTION_SOURCE: OnceLock<bool> = OnceLock::new();
 
 thread_local! {
     static IN_HOOK: Cell<bool> = const { Cell::new(false) };
@@ -301,12 +302,29 @@ unsafe extern "C" fn hooked_transact_native(
     orig_ret
 }
 
-fn classify_proxy(jenv: &mut Env, proxy: &JObject) -> ServiceKind {
+fn proxy_cache_key(jenv: &mut Env, proxy: &JObject) -> Option<(i64, i32)> {
+    // Pair the unique native C++ BinderProxy pointer (`mNativeData` on API 28+, `mObject` on older)
+    // with Java `identityHashCode` so live proxies never collide and GC-reused native pointers
+    // do not serve stale service classifications.
+    let native_ptr = jenv
+        .get_field(proxy, jni_str!("mNativeData"), jni_sig!("J"))
+        .and_then(|v| v.j())
+        .or_else(|_| {
+            let _ = jenv.exception_clear();
+            jenv.get_field(proxy, jni_str!("mObject"), jni_sig!("J"))
+                .and_then(|v| v.j())
+        })
+        .ok()?;
+    let _ = jenv.exception_clear();
+    if native_ptr == 0 {
+        return None;
+    }
+
     let sys_cls = match jenv.find_class(jni_str!("java/lang/System")) {
         Ok(c) => c,
         Err(_) => {
             let _ = jenv.exception_clear();
-            return ServiceKind::Other;
+            return None;
         }
     };
     let hash = match jenv
@@ -321,13 +339,19 @@ fn classify_proxy(jenv: &mut Env, proxy: &JObject) -> ServiceKind {
         Ok(h) => h,
         Err(_) => {
             let _ = jenv.exception_clear();
-            return ServiceKind::Other;
+            return None;
         }
     };
 
+    Some((native_ptr, hash))
+}
+
+fn classify_proxy(jenv: &mut Env, proxy: &JObject) -> ServiceKind {
+    let cache_key = proxy_cache_key(jenv, proxy);
     let cache = PROXY_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(guard) = cache.lock()
-        && let Some(kind) = guard.get(&hash)
+    if let Some(key) = cache_key
+        && let Ok(guard) = cache.lock()
+        && let Some(kind) = guard.get(&key)
     {
         return *kind;
     }
@@ -364,11 +388,13 @@ fn classify_proxy(jenv: &mut Env, proxy: &JObject) -> ServiceKind {
         _ => ServiceKind::Other,
     };
 
-    if let Ok(mut guard) = cache.lock() {
-        if guard.len() > 4096 {
+    if let Some(key) = cache_key
+        && let Ok(mut guard) = cache.lock()
+    {
+        if guard.len() > 512 {
             guard.clear();
         }
-        guard.insert(hash, kind);
+        guard.insert(key, kind);
     }
 
     kind
@@ -659,65 +685,214 @@ fn resolve_action(
     action
 }
 
-fn contains_utf16le(haystack: &[u8], ascii_needle: &str) -> bool {
-    let needle_bytes: Vec<u8> = ascii_needle
-        .as_bytes()
-        .iter()
-        .flat_map(|&b| [b, 0u8])
-        .collect();
-    if needle_bytes.is_empty() || haystack.len() < needle_bytes.len() {
-        return false;
-    }
-    haystack
-        .windows(needle_bytes.len())
-        .any(|w| w == needle_bytes.as_slice())
+fn has_attribution_source_class(jenv: &mut Env) -> bool {
+    *HAS_ATTRIBUTION_SOURCE.get_or_init(|| {
+        let ok = jenv
+            .find_class(jni_str!("android/content/AttributionSource"))
+            .is_ok();
+        let _ = jenv.exception_clear();
+        ok
+    })
 }
 
-fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig) -> ContentCallKind {
-    let Ok(arr_obj) = jenv
-        .call_method(data_obj, jni_str!("marshall"), jni_sig!("()[B"), &[])
+fn read_parcel_string(jenv: &mut Env, parcel: &JObject) -> Option<String> {
+    let obj = match jenv
+        .call_method(
+            parcel,
+            jni_str!("readString"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )
         .and_then(|v| v.l())
-    else {
-        let _ = jenv.exception_clear();
-        return ContentCallKind::None;
+    {
+        Ok(o) => o,
+        Err(_) => {
+            let _ = jenv.exception_clear();
+            return None;
+        }
     };
-    if arr_obj.is_null() {
-        return ContentCallKind::None;
+    if obj.is_null() {
+        return Some(String::new());
     }
-    let jba = unsafe { JByteArray::from_raw(jenv, arr_obj.into_raw()) };
-    let Ok(bytes) = jenv.convert_byte_array(&jba) else {
-        let _ = jenv.exception_clear();
-        return ContentCallKind::None;
-    };
-    if !contains_utf16le(&bytes, "settings") {
-        return ContentCallKind::None;
-    }
-    if contains_utf16le(&bytes, "GET_global") {
+    let jstr = unsafe { JString::from_raw(jenv, obj.into_raw()) };
+    Some(jstr.try_to_string(jenv).unwrap_or_default())
+}
+
+fn match_settings_method_arg(method: &str, arg: &str, cfg: &BinderConfig) -> ContentCallKind {
+    if method == "GET_global" {
         if cfg.hide_adb
-            && (contains_utf16le(&bytes, "adb_enabled")
-                || contains_utf16le(&bytes, "adb_wifi_enabled")
-                || contains_utf16le(&bytes, "development_settings_enabled"))
+            && matches!(
+                arg,
+                "adb_enabled" | "adb_wifi_enabled" | "development_settings_enabled"
+            )
         {
             return ContentCallKind::ZeroSetting;
         }
-        if cfg.browser_spoof
-            && cfg.device_name.is_some()
-            && contains_utf16le(&bytes, "device_name")
-        {
+        if cfg.browser_spoof && cfg.device_name.is_some() && arg == "device_name" {
             return ContentCallKind::DeviceName;
         }
-    } else if contains_utf16le(&bytes, "GET_secure") {
-        if cfg.hide_adb
-            && (contains_utf16le(&bytes, "adb_enabled")
-                || contains_utf16le(&bytes, "development_settings_enabled"))
-        {
+    } else if method == "GET_secure" {
+        if cfg.hide_adb && matches!(arg, "adb_enabled" | "development_settings_enabled") {
             return ContentCallKind::ZeroSetting;
         }
-        if cfg.android_id.is_some() && contains_utf16le(&bytes, "android_id") {
+        if cfg.android_id.is_some() && arg == "android_id" {
             return ContentCallKind::AndroidId;
         }
     }
     ContentCallKind::None
+}
+
+/// Non-destructively parses `IContentProvider.call` request `Parcel` across Android 10–16
+/// without calling `Parcel.marshall()` (which throws on Android 12+ because `AttributionSource`
+/// carries a live `IBinder` token).
+fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig) -> ContentCallKind {
+    let orig_pos = match jenv
+        .call_method(data_obj, jni_str!("dataPosition"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+    {
+        Ok(pos) => pos,
+        Err(_) => {
+            let _ = jenv.exception_clear();
+            return ContentCallKind::None;
+        }
+    };
+
+    let restore_pos = |jenv: &mut Env| {
+        let _ = jenv.exception_clear();
+        let _ = jenv.call_method(
+            data_obj,
+            jni_str!("setDataPosition"),
+            jni_sig!("(I)V"),
+            &[JValue::Int(orig_pos)],
+        );
+        let _ = jenv.exception_clear();
+    };
+
+    let _ = jenv.call_method(
+        data_obj,
+        jni_str!("setDataPosition"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
+    let _ = jenv.exception_clear();
+
+    let Ok(iface_str) = jenv.new_string("android.content.IContentProvider") else {
+        restore_pos(jenv);
+        return ContentCallKind::None;
+    };
+    if jenv
+        .call_method(
+            data_obj,
+            jni_str!("enforceInterface"),
+            jni_sig!("(Ljava/lang/String;)V"),
+            &[JValue::Object(&iface_str)],
+        )
+        .is_err()
+    {
+        restore_pos(jenv);
+        return ContentCallKind::None;
+    }
+
+    let after_iface_pos = jenv
+        .call_method(data_obj, jni_str!("dataPosition"), jni_sig!("()I"), &[])
+        .and_then(|v| v.i())
+        .unwrap_or(0);
+    let _ = jenv.exception_clear();
+
+    let mut result = ContentCallKind::None;
+
+    if has_attribution_source_class(jenv) {
+        // Android 12–16 (API 31+): AttributionSource followed by (authority, method, arg, extras)
+        if let Ok(attr_cls) = jenv.find_class(jni_str!("android/content/AttributionSource"))
+            && let Ok(creator_obj) = jenv
+                .get_static_field(
+                    &attr_cls,
+                    jni_str!("CREATOR"),
+                    jni_sig!("Landroid/os/Parcelable$Creator;"),
+                )
+                .and_then(|v| v.l())
+        {
+            // Standard AOSP ContentProviderProxy.call writes AttributionSource directly without a presence int.
+            if jenv
+                .call_method(
+                    &creator_obj,
+                    jni_str!("createFromParcel"),
+                    jni_sig!("(Landroid/os/Parcel;)Ljava/lang/Object;"),
+                    &[JValue::Object(data_obj)],
+                )
+                .is_ok()
+            {
+                if let (Some(authority), Some(method), Some(arg)) = (
+                    read_parcel_string(jenv, data_obj),
+                    read_parcel_string(jenv, data_obj),
+                    read_parcel_string(jenv, data_obj),
+                ) && authority == "settings"
+                {
+                    result = match_settings_method_arg(&method, &arg, cfg);
+                }
+            } else {
+                let _ = jenv.exception_clear();
+            }
+
+            // Fallback in case a ROM serialized AttributionSource with a leading nullability int (writeTypedObject).
+            if result == ContentCallKind::None {
+                let _ = jenv.call_method(
+                    data_obj,
+                    jni_str!("setDataPosition"),
+                    jni_sig!("(I)V"),
+                    &[JValue::Int(after_iface_pos)],
+                );
+                let _ = jenv.exception_clear();
+                if jenv
+                    .call_method(
+                        data_obj,
+                        jni_str!("readTypedObject"),
+                        jni_sig!("(Landroid/os/Parcelable$Creator;)Ljava/lang/Object;"),
+                        &[JValue::Object(&creator_obj)],
+                    )
+                    .is_ok()
+                {
+                    if let (Some(authority), Some(method), Some(arg)) = (
+                        read_parcel_string(jenv, data_obj),
+                        read_parcel_string(jenv, data_obj),
+                        read_parcel_string(jenv, data_obj),
+                    ) && authority == "settings"
+                    {
+                        result = match_settings_method_arg(&method, &arg, cfg);
+                    }
+                } else {
+                    let _ = jenv.exception_clear();
+                }
+            }
+        } else {
+            let _ = jenv.exception_clear();
+        }
+    } else {
+        // Android 10 (API 29): callingPkg, authority, method, arg
+        // Android 11 (API 30): callingPkg, attributionTag, authority, method, arg
+        let _calling_pkg = read_parcel_string(jenv, data_obj);
+        if let Some(s1) = read_parcel_string(jenv, data_obj) {
+            if s1 == "settings" {
+                if let (Some(method), Some(arg)) = (
+                    read_parcel_string(jenv, data_obj),
+                    read_parcel_string(jenv, data_obj),
+                ) {
+                    result = match_settings_method_arg(&method, &arg, cfg);
+                }
+            } else if let Some(s2) = read_parcel_string(jenv, data_obj)
+                && s2 == "settings"
+                && let (Some(method), Some(arg)) = (
+                    read_parcel_string(jenv, data_obj),
+                    read_parcel_string(jenv, data_obj),
+                )
+            {
+                result = match_settings_method_arg(&method, &arg, cfg);
+            }
+        }
+    }
+
+    restore_pos(jenv);
+    result
 }
 
 fn reset_reply_cursor(jenv: &mut Env, reply: &JObject) {

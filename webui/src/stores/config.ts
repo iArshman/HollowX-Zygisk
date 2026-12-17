@@ -1,7 +1,15 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Config, Template, AppConfig, GlobalConfig } from '../types'
-import { readFile, writeFile, fileExists, mkdir, getModuleInfo, execCommand } from '../utils/ksu'
+import {
+  readFile,
+  writeFile,
+  checkFileExistsStrictly,
+  mkdir,
+  getModuleInfo,
+  getModuleDir,
+  execCommand,
+} from '../utils/ksu'
 import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
 import {
   mergeAppConfigWithExisting,
@@ -9,6 +17,14 @@ import {
   sanitizeConfigForSave,
   sanitizeGlobalConfig,
 } from '../utils/config'
+import {
+  configWriteKey,
+  filterOutOwnConfigKeys,
+  ownConfigKeys,
+  resolveAppConfig,
+  resolvePackageConfig,
+  resolveTemplateConfig,
+} from '../utils/package'
 import { showToast } from '../utils/toast'
 import { useI18n } from '../utils/i18n'
 
@@ -29,7 +45,7 @@ function parseModulePropValue(content: string, key: string): string {
 
 export const useConfigStore = defineStore('config', () => {
   const config = ref<Config>({})
-  const moduleVersion = ref('v2.0.0')
+  const moduleVersion = ref('v2.0.2')
   const moduleAuthor = ref('Arshman')
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -72,8 +88,9 @@ export const useConfigStore = defineStore('config', () => {
         return
       }
 
-      const exists = await fileExists(CONFIG_PATH)
-      if (!exists && (!content || content.trim().length === 0)) {
+      const fileStatus = await checkFileExistsStrictly(CONFIG_PATH)
+      const backup = loadConfigBackup()
+      if (fileStatus === 'missing' && !backup) {
         await mkdir(CONFIG_DIR)
         config.value = {}
         rebuildTemplateOrder()
@@ -306,9 +323,9 @@ export const useConfigStore = defineStore('config', () => {
     if (excluded) {
       list.add(pkg)
     } else {
-      list.delete(pkg)
-      const bare = pkg.split('@')[0]
-      list.delete(bare)
+      for (const key of ownConfigKeys(pkg)) {
+        list.delete(key)
+      }
     }
     config.value.global = {
       ...(config.value.global || { enabled: false }),
@@ -333,6 +350,21 @@ export const useConfigStore = defineStore('config', () => {
     await saveConfig()
   }
 
+  async function renameTemplate(oldName: string, newName: string, template: Template) {
+    if (!config.value.templates) config.value.templates = {}
+    const existing = config.value.templates[oldName]
+    const merged = mergeTemplateWithExisting(template, existing)
+    if (oldName !== newName) {
+      delete config.value.templates[oldName]
+      if (config.value.global?.template === oldName) {
+        config.value.global.template = newName
+      }
+    }
+    config.value.templates[newName] = merged
+    rebuildTemplateOrder()
+    await saveConfig()
+  }
+
   async function deleteTemplate(name: string) {
     if (!config.value.templates) return
     delete config.value.templates[name]
@@ -343,23 +375,26 @@ export const useConfigStore = defineStore('config', () => {
     await saveConfig()
   }
 
+  function getTemplateEntries() {
+    return Object.entries(config.value.templates || {}).map(([name, template]) => ({
+      name,
+      template,
+    }))
+  }
+
   // --- Per-App ---
   function getApps(): AppConfig[] {
     return config.value.apps || []
   }
 
   function getAppConfig(packageName: string): AppConfig | undefined {
-    return config.value.apps?.find((a) => a.package === packageName)
+    const resolved = resolveAppConfig(packageName, config.value.apps || [])
+    return resolved?.app
   }
 
   function getAppTemplate(packageName: string): string | null {
-    const templates = config.value.templates || {}
-    for (const [name, template] of Object.entries(templates)) {
-      if (template.packages?.includes(packageName)) {
-        return name
-      }
-    }
-    return null
+    const resolved = resolveTemplateConfig(packageName, getTemplateEntries())
+    return resolved?.templateName ?? null
   }
 
   function getEffectiveDeviceForApp(packageName: string): {
@@ -369,8 +404,13 @@ export const useConfigStore = defineStore('config', () => {
     country?: string
     templateName?: string
   } {
-    const direct = getAppConfig(packageName)
-    if (direct) {
+    const resolved = resolvePackageConfig(
+      packageName,
+      config.value.apps || [],
+      getTemplateEntries()
+    )
+    if (resolved?.kind === 'app') {
+      const direct = resolved.app
       const label =
         direct.marketname ||
         direct.model ||
@@ -383,14 +423,13 @@ export const useConfigStore = defineStore('config', () => {
       }
     }
 
-    const tplName = getAppTemplate(packageName)
-    if (tplName && config.value.templates?.[tplName]) {
-      const tpl = config.value.templates[tplName]
-      const label = tpl.marketname || tpl.model || tplName
+    if (resolved?.kind === 'template') {
+      const tpl = resolved.template
+      const label = tpl.marketname || tpl.model || resolved.templateName
       return {
         mode: 'template',
         label,
-        templateName: tplName,
+        templateName: resolved.templateName,
         carrier: tpl.custom_props?.['gsm.sim.operator.alpha'],
         country: tpl.custom_props?.['gsm.sim.operator.iso-country']?.toUpperCase(),
       }
@@ -414,49 +453,58 @@ export const useConfigStore = defineStore('config', () => {
 
   async function setAppConfig(appConfig: AppConfig) {
     if (!config.value.apps) config.value.apps = []
-    // Remove from template packages if moving to direct config
+    const ownKeys = new Set(ownConfigKeys(appConfig.package))
+    const existingOwn = config.value.apps.find((a) => ownKeys.has(a.package))
+    const writeKey = configWriteKey(appConfig.package, existingOwn?.package)
+
+    // Remove this instance's own keys from template packages (never touching user 0 from a clone)
     if (config.value.templates) {
       for (const tpl of Object.values(config.value.templates)) {
         if (tpl.packages) {
-          tpl.packages = tpl.packages.filter((p) => p !== appConfig.package)
+          tpl.packages = filterOutOwnConfigKeys(tpl.packages, appConfig.package)
         }
       }
     }
-    // Also un-exclude from global if explicitly setting per-app config
+    // Also un-exclude this instance's own keys from global
     if (config.value.global?.exclude_packages) {
-      config.value.global.exclude_packages = config.value.global.exclude_packages.filter(
-        (p) => p !== appConfig.package
+      config.value.global.exclude_packages = filterOutOwnConfigKeys(
+        config.value.global.exclude_packages,
+        appConfig.package
       )
     }
 
-    const idx = config.value.apps.findIndex((a) => a.package === appConfig.package)
-    const merged = mergeAppConfigWithExisting(appConfig, idx >= 0 ? config.value.apps[idx] : null)
-    if (idx >= 0) {
-      config.value.apps[idx] = merged
-    } else {
-      config.value.apps.push(merged)
-    }
+    const merged = mergeAppConfigWithExisting(
+      { ...appConfig, package: writeKey },
+      existingOwn || null
+    )
+    const remaining = config.value.apps.filter((a) => !ownKeys.has(a.package))
+    remaining.push(merged)
+    config.value.apps = remaining
     await saveConfig()
   }
 
   async function assignAppToTemplate(packageName: string, templateName: string) {
     if (!config.value.templates?.[templateName]) return
-    // Remove direct config if switching to template
+    const ownKeys = new Set(ownConfigKeys(packageName))
+    const writeKey = configWriteKey(packageName)
+
     if (config.value.apps) {
-      config.value.apps = config.value.apps.filter((a) => a.package !== packageName)
+      config.value.apps = config.value.apps.filter((a) => !ownKeys.has(a.package))
     }
     for (const [name, tpl] of Object.entries(config.value.templates)) {
+      const cleaned = tpl.packages ? filterOutOwnConfigKeys(tpl.packages, packageName) : []
       if (name === templateName) {
-        const set = new Set(tpl.packages || [])
-        set.add(packageName)
+        const set = new Set(cleaned)
+        set.add(writeKey)
         tpl.packages = Array.from(set)
       } else if (tpl.packages) {
-        tpl.packages = tpl.packages.filter((p) => p !== packageName)
+        tpl.packages = cleaned
       }
     }
     if (config.value.global?.exclude_packages) {
-      config.value.global.exclude_packages = config.value.global.exclude_packages.filter(
-        (p) => p !== packageName
+      config.value.global.exclude_packages = filterOutOwnConfigKeys(
+        config.value.global.exclude_packages,
+        packageName
       )
     }
     await saveConfig()
@@ -484,13 +532,14 @@ export const useConfigStore = defineStore('config', () => {
   }
 
   async function clearAppConfig(packageName: string) {
+    const ownKeys = new Set(ownConfigKeys(packageName))
     if (config.value.apps) {
-      config.value.apps = config.value.apps.filter((a) => a.package !== packageName)
+      config.value.apps = config.value.apps.filter((a) => !ownKeys.has(a.package))
     }
     if (config.value.templates) {
       for (const tpl of Object.values(config.value.templates)) {
         if (tpl.packages) {
-          tpl.packages = tpl.packages.filter((p) => p !== packageName)
+          tpl.packages = filterOutOwnConfigKeys(tpl.packages, packageName)
         }
       }
     }
@@ -515,7 +564,8 @@ export const useConfigStore = defineStore('config', () => {
     await saveConfig()
     if (!import.meta.env?.DEV) {
       try {
-        await execCommand('sh /data/adb/modules/hollowx/common/stealth.sh apply')
+        const script = `${getModuleDir()}/common/stealth.sh`.replace(/'/g, "'\\''")
+        await execCommand(`sh '${script}' apply`)
       } catch {
         // Applies cleanly on next reboot if live resetprop is unavailable
       }
@@ -621,6 +671,7 @@ export const useConfigStore = defineStore('config', () => {
     getTemplates,
     getTemplate,
     setTemplate,
+    renameTemplate,
     deleteTemplate,
     getApps,
     getAppConfig,

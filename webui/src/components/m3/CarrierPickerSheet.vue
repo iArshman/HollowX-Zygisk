@@ -37,6 +37,7 @@
       </div>
 
       <div v-if="loading" class="cp-empty t-body-md">Loading carriers...</div>
+      <div v-else-if="loadError" class="cp-empty t-body-md">{{ loadError }}</div>
       <div v-else class="cp-list">
         <button
           v-for="(op, idx) in filteredOperators"
@@ -80,6 +81,7 @@ const emit = defineEmits<{
 
 const operators = ref<GuiseOperatorEntry[]>([])
 const loading = ref(false)
+const loadError = ref('')
 const searchQuery = ref('')
 
 const filteredOperators = computed(() => {
@@ -102,8 +104,11 @@ watch(
     searchQuery.value = ''
     if (operators.value.length > 0 || loading.value) return
     loading.value = true
+    loadError.value = ''
     try {
       operators.value = await loadGuiseOperators()
+    } catch (err) {
+      loadError.value = err instanceof Error ? err.message : 'Failed to load carrier catalog'
     } finally {
       loading.value = false
     }

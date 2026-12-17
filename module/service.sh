@@ -3,6 +3,7 @@
 # HollowX Module Script
 #
 # Post-Boot CLI Path Setup, Safe-Mode Guarded Stealth Props & Stability Watcher (Boot-Guard)
+# Adapted from DeviceSpoofLab-Magisk (MIT License, yubunus)
 
 MODDIR="${0%/*}"
 BASE_DIR="/data/adb/hollowx"
@@ -15,7 +16,7 @@ LOG_FILE="${BASE_DIR}/ssaid_bootguard.log"
 [ -f "${MODDIR}/disable" ] && exit 0
 
 mkdir -p "$STATE_DIR" 2>/dev/null
-chmod 700 "$STATE_DIR" 2>/dev/null
+chmod 755 "$STATE_DIR" 2>/dev/null
 
 ensure_cli_in_path() {
     local LAUNCHER="${MODDIR}/system/bin/hollowx"
@@ -45,6 +46,7 @@ boot_snapshot() {
         sleep 5
     done
     touch "$BOOT_READY_FILE" 2>/dev/null
+    chmod 644 "$BOOT_READY_FILE" 2>/dev/null
 
     SEEN_UI=0
     while :; do

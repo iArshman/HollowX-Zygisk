@@ -51,6 +51,7 @@ export interface DeviceInfo {
   custom_props?: CustomProps
   force_denylist_unmount?: boolean
   companion_resetprop?: boolean
+  hide_maps?: string[]
 }
 
 export interface GlobalConfig extends DeviceInfo {
@@ -81,6 +82,7 @@ export interface TemplateMeta {
 
 export interface Config {
   default_force_denylist_unmount?: boolean
+  default_hide_maps?: string[]
   debug?: boolean
   stealth_boot_state?: boolean
   stealth_selinux?: boolean

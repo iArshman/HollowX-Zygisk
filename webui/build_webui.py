@@ -10,6 +10,7 @@ Device Faker WebUI 构建脚本
 
 import os
 import sys
+import shutil
 import subprocess
 import argparse
 import logging
@@ -65,42 +66,44 @@ class WebUIBuilder:
             self.dist_dir = self.project_dir / "dist"
         self.node_modules = self.project_dir / "node_modules"
         self.package_json = self.project_dir / "package.json"
-        self.node_path = None  # Node.js 路径
+        self.node_exe: Optional[str] = None
+        self.npm_exe: Optional[str] = None
         
         if not self.package_json.exists():
             raise FileNotFoundError(f"在 {self.project_dir} 中找不到 package.json")
     
     def check_node_npm(self) -> bool:
-        """检查 Node.js 和 npm 是否已安装"""
-        # 直接使用 D:\nodejs 路径
-        node_path = r"D:\nodejs"
-        node_exe = os.path.join(node_path, "node.exe")
-        npm_exe = os.path.join(node_path, "npm.cmd")  # Windows 下 npm 是 cmd 文件
-        
-        if os.path.exists(node_exe) and os.path.exists(npm_exe):
-            logger.info(f"在 {node_path} 找到 Node.js")
+        """检查 Node.js 和 npm 是否已安装（跨平台从 PATH 查找）"""
+        node_exe = shutil.which("node")
+        npm_exe = shutil.which("npm.cmd") if os.name == "nt" else shutil.which("npm")
+        if not npm_exe:
+            npm_exe = shutil.which("npm")
+
+        if node_exe and npm_exe:
+            logger.info(f"找到 Node.js: {node_exe}")
             try:
                 node_version = subprocess.run(
-                    [node_exe, "--version"], 
-                    capture_output=True, 
-                    text=True, 
-                    check=True
+                    [node_exe, "--version"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
                 ).stdout.strip()
                 npm_version = subprocess.run(
-                    [npm_exe, "--version"], 
-                    capture_output=True, 
-                    text=True, 
-                    check=True
+                    [npm_exe, "--version"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
                 ).stdout.strip()
                 logger.info(f"Node.js 版本: {node_version}")
                 logger.info(f"npm 版本: {npm_version}")
-                self.node_path = node_path  # 保存 Node.js 路径
+                self.node_exe = node_exe
+                self.npm_exe = npm_exe
                 return True
             except subprocess.CalledProcessError as e:
                 logger.error(f"检查 Node.js 版本失败: {e}")
                 return False
-        
-        logger.error(f"未找到 Node.js 或 npm，请确保 Node.js 已正确安装在：{node_path}")
+
+        logger.error("未在 PATH 中找到 Node.js 或 npm，请先安装 Node.js 并加入环境变量 PATH")
         return False
     
     def install_dependencies(self) -> bool:
@@ -121,12 +124,11 @@ class WebUIBuilder:
             use_npm: 是否使用npm路径
         """
         logger.info(f"正在执行: {description}")
-        
-        # 如果需要使用 npm 且有指定的 node_path，则使用完整路径
-        if use_npm and self.node_path:
-            npm_path = os.path.join(self.node_path, "npm.cmd")
-            if command[0] == "npm":
-                command[0] = npm_path
+        command = list(command)
+
+        if use_npm and command and command[0] == "npm":
+            resolved_npm = self.npm_exe or (shutil.which("npm.cmd") if os.name == "nt" else shutil.which("npm")) or "npm"
+            command[0] = resolved_npm
         
         try:
             # 使用 Popen 实现实时输出
@@ -182,12 +184,8 @@ class WebUIBuilder:
             return
         logger.info("启动开发服务器...")
         
-        # 使用正确的 npm 路径
-        if self.node_path:
-            npm_path = os.path.join(self.node_path, "npm.cmd")
-            command = [npm_path, "run", "dev"]
-        else:
-            command = ["npm", "run", "dev"]
+        npm_cmd = self.npm_exe or (shutil.which("npm.cmd") if os.name == "nt" else shutil.which("npm")) or "npm"
+        command = [npm_cmd, "run", "dev"]
         
         try:
             subprocess.run(command, cwd=self.project_dir)

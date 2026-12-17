@@ -887,6 +887,12 @@ const uptimeInput = ref('')
 const latInput = ref('')
 const lonInput = ref('')
 const rawCustomProps = ref('')
+const preservedExtras = ref<{
+  hide_maps?: string[]
+  name?: string
+  characteristics?: string
+  sdkDelete?: boolean
+}>({})
 
 const carrier = reactive<CarrierState>({
   carrierName: '',
@@ -1080,6 +1086,16 @@ function applyDeviceInfoToForm(info?: DeviceInfo | null, preserveUserChoices = f
   carrier.locale = usePrevCarrier ? prevCarrier.locale : c.locale
   const nextRaw = extractNonCarrierPropsText(info?.custom_props)
   rawCustomProps.value = nextRaw || (preserveUserChoices ? prevRawProps : '')
+  preservedExtras.value = {
+    hide_maps: info?.hide_maps
+      ? [...info.hide_maps]
+      : preserveUserChoices
+        ? preservedExtras.value.hide_maps
+        : undefined,
+    name: info?.name,
+    characteristics: info?.characteristics,
+    sdkDelete: info?.sdk_int === '__DELETE__',
+  }
 }
 
 function hydrateFromStore(pkg: string) {
@@ -1197,8 +1213,8 @@ function buildDeviceInfoPayload(): DeviceInfo {
   const dpiNum = parseInt(String(dpiInput.value || '').trim(), 10)
   const sdkNum = parseInt(String(sdkInput.value || '').trim(), 10)
   const firstApiNum = parseInt(String(firstApiInput.value || '').trim(), 10)
-  if (form.locale.trim()) carrier.locale = form.locale.trim()
-  if (form.timezone.trim()) carrier.timezone = form.timezone.trim()
+  carrier.locale = form.locale.trim()
+  carrier.timezone = form.timezone.trim()
   const customProps = mergeCarrierAndRawProps(carrier, rawCustomProps.value)
 
   const info: DeviceInfo = {}
@@ -1207,6 +1223,10 @@ function buildDeviceInfoPayload(): DeviceInfo {
   if (form.model.trim()) info.model = form.model.trim()
   if (form.device.trim()) info.device = form.device.trim()
   if (form.product.trim()) info.product = form.product.trim()
+  if (preservedExtras.value.name) info.name = preservedExtras.value.name
+  if (preservedExtras.value.characteristics) {
+    info.characteristics = preservedExtras.value.characteristics
+  }
   if (hardware) info.hardware = hardware
   if (board) info.board = board
   if (form.fingerprint.trim()) info.fingerprint = form.fingerprint.trim()
@@ -1225,7 +1245,11 @@ function buildDeviceInfoPayload(): DeviceInfo {
   if (form.incremental.trim()) info.incremental = form.incremental.trim()
   if (form.marketname.trim()) info.marketname = form.marketname.trim()
   if (!Number.isNaN(dpiNum) && dpiNum > 0) info.dpi = dpiNum
-  if (!Number.isNaN(sdkNum) && sdkNum > 0) info.sdk_int = sdkNum
+  if (!Number.isNaN(sdkNum) && sdkNum > 0) {
+    info.sdk_int = sdkNum
+  } else if (preservedExtras.value.sdkDelete && !String(sdkInput.value || '').trim()) {
+    info.sdk_int = '__DELETE__'
+  }
   if (form.locale.trim()) info.locale = form.locale.trim()
   if (form.timezone.trim()) info.timezone = form.timezone.trim()
   if (form.hide_vpn) info.hide_vpn = true
@@ -1254,6 +1278,9 @@ function buildDeviceInfoPayload(): DeviceInfo {
   if (spoofInstallerPlay.value) info.spoof_installer = 'com.android.vending'
   if (form.force_denylist_unmount) info.force_denylist_unmount = true
   if (form.companion_resetprop) info.companion_resetprop = true
+  if (preservedExtras.value.hide_maps && preservedExtras.value.hide_maps.length > 0) {
+    info.hide_maps = [...preservedExtras.value.hide_maps]
+  }
   if (customProps) info.custom_props = customProps
   return info
 }
@@ -1333,8 +1360,7 @@ async function onSaveAndApply() {
       return
     }
 
-    // Remove from template assignment so direct customized props take effect cleanly
-    await configStore.clearAppConfig(pkg)
+    // Atomically move from any template/exclusion to direct AppConfig
     await configStore.setAppConfig(payload)
 
     if (ssaidEnabled.value) {
