@@ -275,12 +275,13 @@ async function onResumeSafeMode() {
 
 <style scoped>
 .hl-card {
-  border-radius: 16px;
+  border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
-  padding: 16px;
+  border: 1px solid var(--md-outline-subtle);
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .hl-head {
@@ -300,7 +301,7 @@ async function onResumeSafeMode() {
 .hl-title-wrap {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   flex: 1;
 }
@@ -329,8 +330,8 @@ async function onResumeSafeMode() {
 }
 
 .hl-banner {
-  border-radius: 12px;
-  padding: 10px 12px;
+  border-radius: var(--md-shape-md);
+  padding: 12px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -349,12 +350,12 @@ async function onResumeSafeMode() {
 }
 
 .hl-metric {
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--md-surface-container);
-  padding: 10px 12px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .hl-val {
@@ -362,8 +363,8 @@ async function onResumeSafeMode() {
 }
 
 .hl-badge {
-  padding: 3px 10px;
-  border-radius: 9999px;
+  padding: 4px 11px;
+  border-radius: var(--md-shape-full);
   flex-shrink: 0;
 }
 
@@ -384,8 +385,8 @@ async function onResumeSafeMode() {
 }
 
 .audit-row {
-  border-radius: 12px;
-  padding: 10px 12px;
+  border-radius: 14px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -415,12 +416,13 @@ async function onResumeSafeMode() {
 
 .log-box {
   margin: 0;
-  padding: 12px;
-  border-radius: 12px;
+  padding: 14px;
+  border-radius: 16px;
   background: var(--md-surface-container-lowest);
+  border: 1px solid var(--md-outline-subtle);
   color: var(--md-on-surface-variant);
   overflow-x: auto;
-  max-height: 220px;
+  max-height: 240px;
   white-space: pre-wrap;
   word-break: break-word;
 }

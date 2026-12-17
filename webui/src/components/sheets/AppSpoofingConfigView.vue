@@ -1394,20 +1394,22 @@ async function onRelaunch() {
 <style scoped>
 .cfg-page {
   width: 100%;
-  max-width: 460px;
+  max-width: 640px;
   min-height: 100dvh;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(82px + var(--safe-bottom));
+  padding-bottom: calc(88px + var(--safe-bottom));
 }
 
 .cfg-header {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--md-surface);
-  padding: calc(16px + var(--safe-top)) 16px 12px;
+  background: var(--md-surface-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: calc(14px + var(--safe-top)) 16px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1441,21 +1443,24 @@ async function onRelaunch() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
-  border-radius: 9999px;
-  background: var(--md-surface-container-high);
-  color: var(--md-primary);
+  min-height: 40px;
+  padding: 8px 15px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
   flex-shrink: 0;
-  transition: background var(--dur-state) var(--ease-state);
+  transition:
+    transform var(--dur-state) var(--ease-state),
+    opacity var(--dur-state) var(--ease-state);
 }
 
 .relaunch-btn:active {
-  background: var(--md-surface-container-highest);
+  transform: scale(0.96);
 }
 
 .cfg-main {
   flex: 1;
-  padding: 4px 16px 16px;
+  padding: 6px 16px 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1468,33 +1473,38 @@ async function onRelaunch() {
 }
 
 .cfg-kicker {
-  color: var(--md-on-surface-variant);
-  padding: 0 4px;
+  color: var(--md-primary);
+  padding: 0 6px;
 }
 
 .src-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .src-card {
-  border-radius: 12px;
+  border-radius: var(--md-shape-md);
   background: var(--md-surface-container-low);
-  padding: 10px 12px;
+  padding: 13px 14px;
   display: flex;
   align-items: center;
   gap: 10px;
   text-align: left;
-  border: 1px solid transparent;
+  border: 1.5px solid var(--md-outline-subtle);
   transition:
-    background var(--dur-state) var(--ease-state),
-    border-color var(--dur-state) var(--ease-state);
+    background var(--dur-spring) var(--ease-spring),
+    border-color var(--dur-state) var(--ease-state),
+    transform var(--dur-state) var(--ease-state);
+}
+
+.src-card:active {
+  transform: scale(0.97);
 }
 
 .src-card.is-selected {
-  background: var(--md-secondary-container);
-  border-color: var(--md-primary);
+  background: var(--md-primary-container);
+  border-color: transparent;
 }
 
 .src-ico {
@@ -1503,7 +1513,7 @@ async function onRelaunch() {
 }
 
 .src-card.is-selected .src-ico {
-  color: var(--md-primary);
+  color: var(--md-on-primary-container);
 }
 
 .src-text {
@@ -1521,16 +1531,17 @@ async function onRelaunch() {
 
 .src-card.is-selected .src-title,
 .src-card.is-selected .src-sub {
-  color: var(--md-on-secondary-container);
+  color: var(--md-on-primary-container);
 }
 
 .cfg-card {
-  border-radius: 16px;
+  border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
-  padding: 16px;
+  border: 1px solid var(--md-outline-subtle);
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .bypass-card {
@@ -1553,9 +1564,9 @@ async function onRelaunch() {
 }
 
 .selected-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 16px 16px 16px 6px;
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
   display: flex;
@@ -1626,7 +1637,7 @@ async function onRelaunch() {
 }
 
 .serial-gen-btn {
-  padding: 8px 10px;
+  padding: 8px 12px;
   flex-shrink: 0;
 }
 
@@ -1662,6 +1673,11 @@ async function onRelaunch() {
   color: var(--md-on-surface);
 }
 
+.card-sub {
+  margin: 2px 0 0;
+  color: var(--md-on-surface-variant);
+}
+
 .card-head-actions {
   display: flex;
   align-items: center;
@@ -1680,25 +1696,25 @@ async function onRelaunch() {
 }
 
 .carrier-pill {
-  padding: 4px 10px;
-  border-radius: 9999px;
+  padding: 6px 12px;
+  border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
 }
 
 .fields-badge {
-  padding: 2px 10px;
-  border-radius: 9999px;
+  padding: 3px 10px;
+  border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-primary);
   flex-shrink: 0;
 }
 
 .safety-banner {
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--md-warning-container);
   color: var(--md-on-warning-container);
-  padding: 10px 12px;
+  padding: 11px 14px;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1713,7 +1729,7 @@ async function onRelaunch() {
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -1725,7 +1741,8 @@ async function onRelaunch() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 4px 2px;
+  min-height: 44px;
+  padding: 10px 4px 2px;
   border-top: 1px solid var(--md-outline-subtle);
   color: var(--md-primary);
 }
@@ -1748,8 +1765,10 @@ async function onRelaunch() {
   transform: translateX(-50%);
   z-index: 30;
   width: 100%;
-  max-width: 460px;
-  background: var(--md-surface-container-low);
+  max-width: 640px;
+  background: var(--md-nav-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--md-outline-subtle);
   padding: 12px 16px calc(12px + var(--safe-bottom));
   display: flex;

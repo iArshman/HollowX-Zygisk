@@ -863,12 +863,13 @@ async function onSave() {
 
 <style scoped>
 .gp-card {
-  border-radius: 16px;
+  border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
-  padding: 16px;
+  border: 1px solid var(--md-outline-subtle);
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .gp-row {
@@ -887,9 +888,9 @@ async function onSave() {
 }
 
 .gp-phone-ico {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 16px 16px 16px 6px;
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
   display: flex;
@@ -936,7 +937,7 @@ async function onSave() {
 .gp-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .gp-label {
@@ -952,9 +953,10 @@ async function onSave() {
 .excl-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
-  border-radius: 9999px;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
 }
@@ -971,7 +973,7 @@ async function onSave() {
 }
 
 .gp-gen-btn {
-  padding: 8px 10px;
+  padding: 8px 12px;
   flex-shrink: 0;
 }
 

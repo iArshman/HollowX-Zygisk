@@ -21,7 +21,7 @@
             </button>
             <div class="m3-sheet-titles">
               <h2 class="t-headline-md m3-sheet-title truncate">{{ title }}</h2>
-              <p v-if="subtitle" class="t-mono-sm m3-sheet-sub truncate">{{ subtitle }}</p>
+              <p v-if="subtitle" class="t-body-sm m3-sheet-sub truncate">{{ subtitle }}</p>
             </div>
             <div class="m3-sheet-header-right">
               <slot name="header-actions" />
@@ -105,7 +105,9 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(8, 12, 13, 0.65);
+  background: rgba(6, 10, 12, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -113,10 +115,11 @@ onUnmounted(() => {
 
 .m3-sheet-panel {
   width: 100%;
-  max-width: 460px;
+  max-width: 560px;
   max-height: 92dvh;
   background: var(--md-surface);
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
+  box-shadow: var(--md-shadow-elev);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -129,6 +132,25 @@ onUnmounted(() => {
   padding-top: var(--safe-top);
 }
 
+@media (min-width: 840px) {
+  .m3-sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .m3-sheet-panel {
+    max-width: 620px;
+    border-radius: var(--md-shape-xl);
+  }
+
+  .m3-sheet-panel--full {
+    height: min(88dvh, 840px);
+    max-height: 88dvh;
+    border-radius: var(--md-shape-xl);
+    padding-top: 0;
+  }
+}
+
 .m3-sheet-handle-wrap {
   display: flex;
   justify-content: center;
@@ -137,18 +159,18 @@ onUnmounted(() => {
 }
 
 .m3-sheet-handle {
-  width: 36px;
+  width: 40px;
   height: 4px;
-  border-radius: 9999px;
+  border-radius: var(--md-shape-full);
   background: var(--md-outline);
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .m3-sheet-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px 12px;
+  padding: 10px 16px 14px;
   border-bottom: 1px solid var(--md-outline-subtle);
   flex-shrink: 0;
 }
@@ -197,7 +219,7 @@ onUnmounted(() => {
 }
 
 .m3-sheet-enter-active {
-  transition: opacity 200ms ease;
+  transition: opacity 220ms ease;
 }
 
 .m3-sheet-leave-active {
@@ -219,6 +241,13 @@ onUnmounted(() => {
 
 .m3-sheet-enter-from .m3-sheet-panel,
 .m3-sheet-leave-to .m3-sheet-panel {
-  transform: translateY(100%);
+  transform: translateY(36px);
+}
+
+@media (max-width: 839px) {
+  .m3-sheet-enter-from .m3-sheet-panel,
+  .m3-sheet-leave-to .m3-sheet-panel {
+    transform: translateY(100%);
+  }
 }
 </style>

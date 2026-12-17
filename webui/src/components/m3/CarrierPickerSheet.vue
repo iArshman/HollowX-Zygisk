@@ -148,8 +148,8 @@ function pickOperator(op: GuiseOperatorEntry) {
 }
 
 .cp-label {
-  color: var(--md-on-surface-variant);
-  padding: 0 4px;
+  color: var(--md-primary);
+  padding: 0 6px;
 }
 
 .cp-region-grid {
@@ -159,18 +159,26 @@ function pickOperator(op: GuiseOperatorEntry) {
 }
 
 .cp-region-card {
-  border-radius: 14px;
+  border-radius: var(--md-shape-md);
   background: var(--md-surface-container-low);
-  padding: 12px;
+  border: 1px solid var(--md-outline-subtle);
+  padding: 13px 14px;
   display: flex;
   flex-direction: column;
   gap: 3px;
   text-align: left;
-  transition: background var(--dur-state) var(--ease-state);
+  transition:
+    background var(--dur-state) var(--ease-state),
+    transform var(--dur-state) var(--ease-state);
+}
+
+.cp-region-card:hover {
+  background: var(--md-surface-container);
 }
 
 .cp-region-card:active {
   background: var(--md-secondary-container);
+  transform: scale(0.97);
 }
 
 .cp-region-title {
@@ -189,7 +197,7 @@ function pickOperator(op: GuiseOperatorEntry) {
 .cp-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
 }
 
 .cp-op-row {
@@ -197,10 +205,29 @@ function pickOperator(op: GuiseOperatorEntry) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: 13px 15px;
+  border-radius: var(--md-shape-xs);
   background: var(--md-surface-container-low);
   text-align: left;
+  transition: background var(--dur-state) var(--ease-state);
+}
+
+.cp-op-row:first-child {
+  border-top-left-radius: var(--md-shape-lg);
+  border-top-right-radius: var(--md-shape-lg);
+}
+
+.cp-op-row:last-child {
+  border-bottom-left-radius: var(--md-shape-lg);
+  border-bottom-right-radius: var(--md-shape-lg);
+}
+
+.cp-op-row:only-child {
+  border-radius: var(--md-shape-lg);
+}
+
+.cp-op-row:hover {
+  background: var(--md-surface-container);
 }
 
 .cp-op-row:active {
@@ -223,14 +250,16 @@ function pickOperator(op: GuiseOperatorEntry) {
 
 .cp-iso-badge {
   padding: 4px 10px;
-  border-radius: 9999px;
+  border-radius: var(--md-shape-full);
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
   flex-shrink: 0;
 }
 
 .cp-empty {
-  padding: 24px;
+  padding: 28px;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container-low);
   text-align: center;
   color: var(--md-on-surface-variant);
 }

@@ -3,7 +3,10 @@
     type="button"
     role="switch"
     class="st-switch"
-    :class="[size === 'lg' ? 'st-switch--lg' : 'st-switch--md', { 'is-on': modelValue }]"
+    :class="[
+      size === 'lg' ? 'st-switch--lg' : 'st-switch--md',
+      { 'is-on': modelValue, 'is-on-container': tone === 'on-container' },
+    ]"
     :aria-checked="modelValue"
     :aria-label="ariaLabel"
     :disabled="disabled"
@@ -11,9 +14,9 @@
   >
     <span class="st-switch-thumb" :class="{ 'is-on': modelValue }">
       <span
-        v-if="size === 'lg' && modelValue"
-        class="material-symbols-outlined"
-        style="font-size: 14px"
+        v-if="modelValue"
+        class="material-symbols-outlined st-switch-ico"
+        :style="{ fontSize: size === 'lg' ? '15px' : '13px' }"
         aria-hidden="true"
       >
         check
@@ -27,10 +30,11 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean
     size?: 'md' | 'lg'
+    tone?: 'default' | 'on-container'
     disabled?: boolean
     ariaLabel?: string
   }>(),
-  { size: 'md', ariaLabel: '' }
+  { size: 'md', tone: 'default', ariaLabel: '' }
 )
 
 const emit = defineEmits<{
@@ -52,7 +56,7 @@ function toggle() {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  border-radius: 9999px;
+  border-radius: var(--md-shape-full);
   background: var(--md-surface-container-highest);
   border: 2px solid var(--md-outline);
   transition:
@@ -61,18 +65,23 @@ function toggle() {
 }
 
 .st-switch--md {
-  width: 48px;
-  height: 28px;
+  width: 52px;
+  height: 30px;
 }
 
 .st-switch--lg {
-  width: 56px;
-  height: 32px;
+  width: 60px;
+  height: 34px;
 }
 
 .st-switch.is-on {
   background: var(--md-primary);
   border-color: var(--md-primary);
+}
+
+.st-switch.is-on-container:not(.is-on) {
+  background: var(--md-surface-container-high);
+  border-color: var(--md-outline);
 }
 
 .st-switch:disabled {
@@ -81,42 +90,51 @@ function toggle() {
 }
 
 .st-switch-thumb {
-  border-radius: 9999px;
+  border-radius: var(--md-shape-full);
   background: var(--md-outline);
   display: flex;
   align-items: center;
   justify-content: center;
   transition:
-    transform var(--dur-state) var(--ease-state),
-    width var(--dur-state) var(--ease-state),
-    height var(--dur-state) var(--ease-state),
+    transform var(--dur-spring) var(--ease-spring),
+    width var(--dur-spring) var(--ease-spring),
+    height var(--dur-spring) var(--ease-spring),
     background var(--dur-state) var(--ease-state);
 }
 
 .st-switch--md .st-switch-thumb {
   width: 16px;
   height: 16px;
-  transform: translateX(4px);
+  transform: translateX(5px);
 }
 
 .st-switch--md .st-switch-thumb.is-on {
-  width: 20px;
-  height: 20px;
-  transform: translateX(22px);
+  width: 22px;
+  height: 22px;
+  transform: translateX(24px);
   background: var(--md-on-primary);
+  color: var(--md-primary);
 }
 
 .st-switch--lg .st-switch-thumb {
   width: 18px;
   height: 18px;
-  transform: translateX(5px);
+  transform: translateX(6px);
 }
 
 .st-switch--lg .st-switch-thumb.is-on {
-  width: 24px;
-  height: 24px;
-  transform: translateX(26px);
+  width: 26px;
+  height: 26px;
+  transform: translateX(28px);
   background: var(--md-on-primary);
   color: var(--md-primary);
+}
+
+.st-switch-ico {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 700,
+    'GRAD' 0,
+    'opsz' 20;
 }
 </style>

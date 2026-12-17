@@ -1,38 +1,38 @@
 <template>
-  <TopAppBar title="Profiles" subtitle="Reusable devices for Main Profile or individual apps" />
+  <TopAppBar title="Profiles" subtitle="Reusable device identities for Global or per-app use" />
 
   <main class="st-main">
-    <!-- Unified Action Toolbar -->
+    <!-- Expressive Primary + Tonal Action Strip -->
     <div class="action-bar">
       <button
         type="button"
-        class="st-pill-btn st-pill-btn--primary add-btn"
+        class="st-pill-btn st-pill-btn--primary st-pill-btn--lg add-btn"
         @click="openAddPicker('curated')"
       >
-        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+        <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
           add
         </span>
         <span>Add Device</span>
       </button>
       <button
         type="button"
-        class="st-pill-btn st-pill-btn--secondary"
+        class="st-pill-btn st-pill-btn--tonal st-pill-btn--lg"
         @click="openAddPicker('catalog')"
       >
-        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+        <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
           search
         </span>
-        <span>54k+ Catalog</span>
+        <span>54k+</span>
       </button>
-      <button type="button" class="import-chip t-label-md" @click="triggerImport">
-        <span
-          class="material-symbols-outlined import-ico"
-          style="font-size: 16px"
-          aria-hidden="true"
-        >
+      <button
+        type="button"
+        class="st-icon-circle import-btn"
+        aria-label="Import device profile"
+        @click="triggerImport"
+      >
+        <span class="material-symbols-outlined" style="font-size: 21px" aria-hidden="true">
           upload_file
         </span>
-        <span>Import</span>
       </button>
       <input
         ref="importInput"
@@ -55,123 +55,137 @@
         Add any flagship or Play-certified device to use as your Main Profile or assign to specific
         apps.
       </p>
+      <button
+        type="button"
+        class="st-pill-btn st-pill-btn--tonal"
+        @click="openAddPicker('curated')"
+      >
+        Browse Flagships
+      </button>
     </div>
 
     <!-- Unified Device Profile Cards -->
-    <article
-      v-for="[name, tpl] in personaEntries"
-      :key="name"
-      class="persona-card"
-      :class="{ 'is-active': isActiveGlobalPersona(name) }"
-    >
-      <header class="persona-head">
-        <div class="persona-left">
-          <div class="persona-ico" :class="{ 'is-active': isActiveGlobalPersona(name) }">
-            <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
-              smartphone
-            </span>
-          </div>
-          <div class="persona-info">
-            <div class="persona-title-row">
-              <h2 class="t-title-md persona-name truncate">
-                {{ tpl.marketname || name }}
-              </h2>
-              <span v-if="isActiveGlobalPersona(name)" class="status-badge status-badge--main">
-                Main Active
-              </span>
-              <span v-if="templateAppCount(tpl) > 0" class="status-badge status-badge--apps">
-                {{ templateAppCount(tpl) }} {{ templateAppCount(tpl) === 1 ? 'App' : 'Apps' }}
+    <div v-else class="persona-list">
+      <article
+        v-for="[name, tpl] in personaEntries"
+        :key="name"
+        class="persona-card"
+        :class="{ 'is-active': isActiveGlobalPersona(name) }"
+      >
+        <header class="persona-head">
+          <div class="persona-left">
+            <div class="persona-ico" :class="{ 'is-active': isActiveGlobalPersona(name) }">
+              <span
+                class="material-symbols-outlined"
+                :class="{ 'is-filled': isActiveGlobalPersona(name) }"
+                style="font-size: 22px"
+                aria-hidden="true"
+              >
+                smartphone
               </span>
             </div>
-            <p class="t-mono-sm persona-spec truncate">{{ formatPrimaryLine(tpl, name) }}</p>
+            <div class="persona-info">
+              <div class="persona-title-row">
+                <h2 class="t-title-md persona-name truncate">
+                  {{ tpl.marketname || name }}
+                </h2>
+                <span v-if="isActiveGlobalPersona(name)" class="status-badge status-badge--main">
+                  Main Active
+                </span>
+                <span v-if="templateAppCount(tpl) > 0" class="status-badge status-badge--apps">
+                  {{ templateAppCount(tpl) }} {{ templateAppCount(tpl) === 1 ? 'App' : 'Apps' }}
+                </span>
+              </div>
+              <p class="t-mono-sm persona-spec truncate">{{ formatPrimaryLine(tpl, name) }}</p>
+            </div>
           </div>
-        </div>
 
-        <div class="persona-head-actions">
-          <button
-            type="button"
-            class="icon-action-btn"
-            aria-label="Edit device profile"
-            @click="openEditor(name, tpl)"
-          >
-            <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
-              edit
-            </span>
-          </button>
-          <button
-            type="button"
-            class="icon-action-btn"
-            aria-label="Export device profile"
-            @click="exportPersona(name, tpl)"
-          >
-            <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
-              ios_share
-            </span>
-          </button>
-        </div>
-      </header>
+          <div class="persona-head-actions">
+            <button
+              type="button"
+              class="icon-action-btn"
+              aria-label="Edit device profile"
+              @click="openEditor(name, tpl)"
+            >
+              <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
+                edit
+              </span>
+            </button>
+            <button
+              type="button"
+              class="icon-action-btn"
+              aria-label="Export device profile"
+              @click="exportPersona(name, tpl)"
+            >
+              <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
+                ios_share
+              </span>
+            </button>
+          </div>
+        </header>
 
-      <!-- Hardware Spec Chips -->
-      <div class="spec-chips">
-        <span v-if="tpl.android_version" class="spec-chip t-label-md">
-          Android {{ tpl.android_version }}{{ tpl.sdk_int ? ` • SDK ${tpl.sdk_int}` : '' }}
-        </span>
-        <span v-if="tpl.soc_model" class="spec-chip t-label-md">
-          {{ tpl.soc_model }}
-        </span>
-        <span v-if="tpl.soc_platform" class="spec-chip t-label-md">
-          {{ tpl.soc_platform }}
-        </span>
-        <span v-if="tpl.ram_gb || tpl.storage_gb" class="spec-chip t-label-md">
-          {{
-            [tpl.ram_gb ? `${tpl.ram_gb}GB RAM` : '', tpl.storage_gb ? `${tpl.storage_gb}GB` : '']
-              .filter(Boolean)
-              .join(' • ')
-          }}
-        </span>
-        <span v-if="tpl.drm_security_level" class="spec-chip spec-chip--drm t-label-md">
-          DRM {{ tpl.drm_security_level }}
-        </span>
-        <span v-if="personaSsaidCount(tpl) > 0" class="spec-chip spec-chip--drm t-label-md">
-          {{ personaSsaidCount(tpl) }} SSAID
-        </span>
-      </div>
-
-      <p v-if="templateAppCount(tpl) > 0" class="t-body-sm assigned-line truncate">
-        Apps: {{ formatAssignedApps(tpl) }}
-      </p>
-
-      <!-- Dual Global + Per-App Actions -->
-      <footer class="persona-footer">
-        <button
-          v-if="isActiveGlobalPersona(name)"
-          type="button"
-          class="st-pill-btn st-pill-btn--error-text footer-btn"
-          @click="deactivateGlobal"
-        >
-          Pause Main
-        </button>
-        <button
-          v-else
-          type="button"
-          class="st-pill-btn st-pill-btn--secondary footer-btn"
-          @click="activateGlobal(name)"
-        >
-          Set as Main
-        </button>
-
-        <button
-          type="button"
-          class="st-pill-btn st-pill-btn--primary footer-btn"
-          @click="openAssignSheet(name, tpl)"
-        >
-          <span class="material-symbols-outlined" style="font-size: 16px" aria-hidden="true">
-            apps
+        <!-- Hardware Spec Chips -->
+        <div class="spec-chips">
+          <span v-if="tpl.android_version" class="spec-chip t-label-md">
+            Android {{ tpl.android_version }}{{ tpl.sdk_int ? ` • SDK ${tpl.sdk_int}` : '' }}
           </span>
-          <span>Assign to Apps</span>
-        </button>
-      </footer>
-    </article>
+          <span v-if="tpl.soc_model" class="spec-chip t-label-md">
+            {{ tpl.soc_model }}
+          </span>
+          <span v-if="tpl.soc_platform" class="spec-chip t-label-md">
+            {{ tpl.soc_platform }}
+          </span>
+          <span v-if="tpl.ram_gb || tpl.storage_gb" class="spec-chip t-label-md">
+            {{
+              [tpl.ram_gb ? `${tpl.ram_gb}GB RAM` : '', tpl.storage_gb ? `${tpl.storage_gb}GB` : '']
+                .filter(Boolean)
+                .join(' • ')
+            }}
+          </span>
+          <span v-if="tpl.drm_security_level" class="spec-chip spec-chip--drm t-label-md">
+            DRM {{ tpl.drm_security_level }}
+          </span>
+          <span v-if="personaSsaidCount(tpl) > 0" class="spec-chip spec-chip--drm t-label-md">
+            {{ personaSsaidCount(tpl) }} SSAID
+          </span>
+        </div>
+
+        <p v-if="templateAppCount(tpl) > 0" class="t-body-sm assigned-line truncate">
+          Assigned: {{ formatAssignedApps(tpl) }}
+        </p>
+
+        <!-- Dual Global + Per-App Actions -->
+        <footer class="persona-footer">
+          <button
+            v-if="isActiveGlobalPersona(name)"
+            type="button"
+            class="st-pill-btn st-pill-btn--error footer-btn"
+            @click="deactivateGlobal"
+          >
+            Pause Main
+          </button>
+          <button
+            v-else
+            type="button"
+            class="st-pill-btn st-pill-btn--secondary footer-btn"
+            @click="activateGlobal(name)"
+          >
+            Set as Main
+          </button>
+
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--primary footer-btn"
+            @click="openAssignSheet(name, tpl)"
+          >
+            <span class="material-symbols-outlined" style="font-size: 17px" aria-hidden="true">
+              apps
+            </span>
+            <span>Assign Apps</span>
+          </button>
+        </footer>
+      </article>
+    </div>
 
     <DevicePickerSheet
       v-model="pickerOpen"
@@ -209,12 +223,12 @@
         />
       </div>
 
-      <div class="assign-list">
+      <div class="m3-group">
         <button
           v-for="app in filteredAssignApps"
           :key="app.packageName"
           type="button"
-          class="assign-row"
+          class="m3-group-item assign-row"
           :class="{ 'is-selected': selectedPackages.has(app.packageName) }"
           @click="toggleAssignPkg(app.packageName)"
         >
@@ -224,7 +238,10 @@
           </div>
           <span
             class="material-symbols-outlined assign-check"
-            :class="{ 'is-checked': selectedPackages.has(app.packageName) }"
+            :class="{
+              'is-checked': selectedPackages.has(app.packageName),
+              'is-filled': selectedPackages.has(app.packageName),
+            }"
             style="font-size: 22px"
             aria-hidden="true"
           >
@@ -517,45 +534,38 @@ async function onImportFile(e: Event) {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .add-btn {
   flex: 1;
-  min-width: 130px;
 }
 
-.import-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 14px;
-  border-radius: 9999px;
-  background: var(--md-surface-container-low);
-  color: var(--md-on-surface);
-  transition: background var(--dur-state) var(--ease-state);
-}
-
-.import-chip:active {
-  background: var(--md-surface-container);
-}
-
-.import-ico {
-  color: var(--md-primary);
+.import-btn {
+  width: 48px;
+  height: 48px;
 }
 
 .sr-hidden {
   display: none;
 }
 
-.persona-card {
-  border-radius: 18px;
-  background: var(--md-surface-container-low);
-  border: 1px solid transparent;
-  padding: 16px;
+.persona-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.persona-card {
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container-low);
+  border: 1.5px solid var(--md-outline-subtle);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition:
+    background var(--dur-state) var(--ease-state),
+    border-color var(--dur-state) var(--ease-state);
 }
 
 .persona-card.is-active {
@@ -567,7 +577,7 @@ async function onImportFile(e: Event) {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .persona-left {
@@ -579,18 +589,20 @@ async function onImportFile(e: Event) {
 }
 
 .persona-ico {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: border-radius var(--dur-spring) var(--ease-spring);
 }
 
 .persona-ico.is-active {
+  border-radius: 22px 22px 22px 8px;
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
 }
@@ -613,10 +625,10 @@ async function onImportFile(e: Event) {
 }
 
 .status-badge {
-  padding: 2px 8px;
-  border-radius: 9999px;
+  padding: 2px 9px;
+  border-radius: var(--md-shape-full);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 16px;
   flex-shrink: 0;
 }
@@ -644,9 +656,9 @@ async function onImportFile(e: Event) {
 }
 
 .icon-action-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 9999px;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--md-shape-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -654,8 +666,13 @@ async function onImportFile(e: Event) {
   transition: background var(--dur-state) var(--ease-state);
 }
 
-.icon-action-btn:active {
+.icon-action-btn:hover {
   background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+
+.icon-action-btn:active {
+  background: var(--md-surface-container-highest);
 }
 
 .spec-chips {
@@ -665,15 +682,15 @@ async function onImportFile(e: Event) {
 }
 
 .spec-chip {
-  padding: 3px 10px;
-  border-radius: 9999px;
+  padding: 4px 11px;
+  border-radius: var(--md-shape-full);
   background: var(--md-surface-container);
   color: var(--md-on-surface-variant);
 }
 
 .spec-chip--drm {
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
 }
 
 .assigned-line {
@@ -685,18 +702,19 @@ async function onImportFile(e: Event) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  padding-top: 4px;
-  border-top: 1px solid rgba(63, 72, 74, 0.2);
+  padding-top: 8px;
+  border-top: 1px solid var(--md-outline-subtle);
 }
 
 .footer-btn {
   width: 100%;
+  min-height: 44px;
   justify-content: center;
 }
 
 .id-empty {
-  padding: 40px 20px;
-  border-radius: 20px;
+  padding: 44px 20px;
+  border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
   display: flex;
   flex-direction: column;
@@ -707,9 +725,9 @@ async function onImportFile(e: Event) {
 }
 
 .empty-ico-box {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
   background: var(--md-surface-container-high);
   color: var(--md-primary);
   display: flex;
@@ -718,7 +736,7 @@ async function onImportFile(e: Event) {
 }
 
 .empty-title {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--md-on-surface);
 }
 
@@ -732,29 +750,18 @@ async function onImportFile(e: Event) {
   flex-shrink: 0;
 }
 
-.assign-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .assign-row {
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--md-surface-container-low);
-  border: 1px solid transparent;
+  padding: 13px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   text-align: left;
-  transition: background var(--dur-state) var(--ease-state);
 }
 
 .assign-row.is-selected {
   background: var(--md-primary-container-soft);
-  border-color: var(--md-primary);
 }
 
 .assign-copy {

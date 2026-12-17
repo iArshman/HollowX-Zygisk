@@ -1,8 +1,8 @@
 <template>
-  <TopAppBar title="Apps" subtitle="Per-app spoofing & overrides" />
+  <TopAppBar title="Apps" subtitle="Per-app identity & shield overrides" />
 
   <main class="st-main">
-    <!-- Native M3 Expressive Search Pill -->
+    <!-- Expressive Pill Search Bar -->
     <div class="st-search-pill">
       <span class="material-symbols-outlined search-ico" style="font-size: 20px" aria-hidden="true">
         search
@@ -26,8 +26,8 @@
       </button>
     </div>
 
-    <!-- Expressive Filter Chips -->
-    <div class="st-chip-row">
+    <!-- Expressive Filter Chips (corner-morph on selection) -->
+    <div class="st-chip-row" role="group" aria-label="Filter apps">
       <button
         type="button"
         class="st-chip"
@@ -97,7 +97,7 @@
         >
           check
         </span>
-        <span>System Apps</span>
+        <span>System</span>
       </button>
 
       <button
@@ -121,127 +121,138 @@
 
     <!-- Loading State -->
     <div v-if="appsStore.loading && displayedApps.length === 0" class="apps-empty">
-      <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
-        hourglass_top
-      </span>
-      <p class="t-body-md">Loading installed apps...</p>
+      <div class="empty-ico-box">
+        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+          hourglass_top
+        </span>
+      </div>
+      <h2 class="t-title-md empty-title">Loading installed apps</h2>
+      <p class="t-body-sm">Scanning packages and resolving active profiles...</p>
     </div>
 
     <!-- Empty State -->
     <div v-else-if="displayedApps.length === 0" class="apps-empty">
-      <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
-        apps
-      </span>
-      <p class="t-body-md">
+      <div class="empty-ico-box">
+        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+          apps
+        </span>
+      </div>
+      <h2 class="t-title-md empty-title">
+        {{ activeFilter === 'active' ? 'No custom app overrides yet' : 'No matching apps' }}
+      </h2>
+      <p class="t-body-sm">
         {{
           activeFilter === 'active'
-            ? 'No custom per-app overrides yet. Switch to User Apps to configure any app.'
-            : 'No apps match your search.'
+            ? 'Switch to User Apps to give any app its own phone identity or unique Android ID.'
+            : 'Try a different app name, package ID, or filter.'
         }}
       </p>
       <button
         v-if="activeFilter === 'active'"
         type="button"
-        class="st-pill-btn st-pill-btn--secondary"
+        class="st-pill-btn st-pill-btn--tonal"
         @click="selectFilter('user')"
       >
         Browse User Apps
       </button>
     </div>
 
-    <!-- Expressive Per-App Cards -->
-    <div v-else class="apps-list">
-      <div
-        v-for="app in visibleApps"
-        :key="app.packageName"
-        role="button"
-        tabindex="0"
-        class="app-card"
-        @click="navStore.openAppConfig(app)"
-        @keydown.enter.prevent="navStore.openAppConfig(app)"
-      >
-        <div class="app-card-top">
-          <div class="app-ident">
-            <div class="app-icon-box" :class="iconToneClass(app)">
-              <img
-                v-if="appIcons[app.packageName] && appIcons[app.packageName] !== 'fallback'"
-                :src="appIcons[app.packageName]"
-                :alt="app.appName"
-                class="app-icon-img"
-                @error="onIconError(app.packageName)"
-              />
-              <span
-                v-else
-                class="material-symbols-outlined"
-                style="font-size: 22px"
-                aria-hidden="true"
-              >
-                {{ fallbackIconFor(app) }}
-              </span>
+    <!-- Material 3 Expressive Segmented App List -->
+    <div v-else class="apps-wrap">
+      <div class="m3-group">
+        <div
+          v-for="app in visibleApps"
+          :key="app.packageName"
+          role="button"
+          tabindex="0"
+          class="m3-group-item app-row"
+          :class="{ 'is-overridden': hasCustomOverride(app.packageName) }"
+          @click="navStore.openAppConfig(app)"
+          @keydown.enter.prevent="navStore.openAppConfig(app)"
+          @keydown.space.prevent="navStore.openAppConfig(app)"
+        >
+          <div class="app-row-top">
+            <div class="app-ident">
+              <div class="app-icon-box" :class="iconToneClass(app)">
+                <img
+                  v-if="appIcons[app.packageName] && appIcons[app.packageName] !== 'fallback'"
+                  :src="appIcons[app.packageName]"
+                  :alt="app.appName"
+                  class="app-icon-img"
+                  @error="onIconError(app.packageName)"
+                />
+                <span
+                  v-else
+                  class="material-symbols-outlined"
+                  style="font-size: 22px"
+                  aria-hidden="true"
+                >
+                  {{ fallbackIconFor(app) }}
+                </span>
+              </div>
+              <div class="app-titles">
+                <h3 class="t-title-md app-name truncate">{{ app.appName }}</h3>
+                <p class="t-mono-sm app-pkg truncate">{{ app.packageName }}</p>
+              </div>
             </div>
-            <div class="app-titles">
-              <h3 class="t-title-md app-name truncate">{{ app.appName }}</h3>
-              <p class="t-mono-md app-pkg truncate">{{ app.packageName }}</p>
-            </div>
+
+            <M3Switch
+              size="md"
+              :model-value="hasCustomOverride(app.packageName)"
+              :aria-label="`Toggle ${app.appName} override`"
+              @click.stop
+              @update:model-value="onToggleAppSwitch(app, $event)"
+            />
           </div>
 
-          <M3Switch
-            size="md"
-            :model-value="hasCustomOverride(app.packageName)"
-            :aria-label="`Toggle ${app.appName} override`"
-            @click.stop
-            @update:model-value="onToggleAppSwitch(app, $event)"
-          />
-        </div>
+          <!-- Active Override Strip -->
+          <div v-if="hasCustomOverride(app.packageName)" class="app-strip app-strip--pills">
+            <span
+              v-if="appDeviceLabel(app.packageName)"
+              class="mode-pill mode-pill--primary t-label-md"
+            >
+              {{ appDeviceLabel(app.packageName) }}
+            </span>
+            <span
+              v-if="hasSsaidOverride(app.packageName)"
+              class="mode-pill mode-pill--tertiary t-label-md"
+            >
+              Unique ID
+            </span>
+            <span
+              v-if="appDrmTag(app.packageName)"
+              class="mode-pill mode-pill--secondary t-label-md"
+            >
+              {{ appDrmTag(app.packageName) }}
+            </span>
+            <span
+              v-if="hasBrowserShield(app.packageName)"
+              class="mode-pill mode-pill--tertiary t-label-md"
+            >
+              Browser Shield
+            </span>
+            <span
+              v-if="appCarrierTag(app.packageName)"
+              class="mode-pill mode-pill--surface t-label-md"
+            >
+              {{ appCarrierTag(app.packageName) }}
+            </span>
+          </div>
 
-        <!-- Active Model & Mode Strip -->
-        <div v-if="hasCustomOverride(app.packageName)" class="app-card-strip app-card-strip--pills">
-          <span
-            v-if="appDeviceLabel(app.packageName)"
-            class="mode-pill mode-pill--secondary t-label-md"
-          >
-            {{ appDeviceLabel(app.packageName) }}
-          </span>
-          <span
-            v-if="hasDeviceOverride(app.packageName)"
-            class="mode-pill mode-pill--primary t-label-md"
-          >
-            Full
-          </span>
-          <span
-            v-if="hasSsaidOverride(app.packageName)"
-            class="mode-pill mode-pill--tertiary t-label-md"
-          >
-            Device ID
-          </span>
-          <span v-if="appDrmTag(app.packageName)" class="mode-pill mode-pill--primary t-label-md">
-            {{ appDrmTag(app.packageName) }}
-          </span>
-          <span
-            v-if="hasBrowserShield(app.packageName)"
-            class="mode-pill mode-pill--tertiary t-label-md"
-          >
-            Browser Shield
-          </span>
-          <span
-            v-if="appCarrierTag(app.packageName)"
-            class="mode-pill mode-pill--surface t-label-md"
-          >
-            {{ appCarrierTag(app.packageName) }}
-          </span>
-        </div>
-
-        <!-- Global / Default Strip -->
-        <div v-else class="app-card-strip app-card-strip--inherit">
-          <span class="t-body-sm inherit-text truncate">{{ inheritTextFor(app.packageName) }}</span>
-          <span class="t-label-md customize-link">Customize</span>
+          <!-- Inherited Strip -->
+          <div v-else class="app-strip app-strip--inherit">
+            <span class="t-body-sm inherit-text truncate">{{
+              inheritTextFor(app.packageName)
+            }}</span>
+            <span class="t-label-md customize-link">Configure</span>
+          </div>
         </div>
       </div>
 
       <button
         v-if="displayedApps.length > renderLimit"
         type="button"
-        class="st-pill-btn st-pill-btn--surface load-more-btn"
+        class="st-pill-btn st-pill-btn--surface st-pill-btn--lg load-more-btn"
         @click="renderLimit += 60"
       >
         Show More ({{ displayedApps.length - renderLimit }} remaining)
@@ -450,7 +461,7 @@ function inheritTextFor(pkg: string): string {
     return 'Excluded from Global (Real hardware)'
   }
   if (configStore.isGlobalEnabled) {
-    return `Using Global Persona (${globalLabel.value})`
+    return `Using Main Profile (${globalLabel.value})`
   }
   return 'Using Original Hardware'
 }
@@ -492,7 +503,6 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
       return
     }
 
-    // Turning ON: assign existing saved template or flagship preset immediately
     const savedNames = Object.keys(configStore.getTemplates())
     const globalTpl = configStore.globalConfig?.template
     const pickName = savedNames.find((n) => n !== globalTpl) || savedNames[0] || ''
@@ -519,34 +529,42 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
 }
 
 .clear-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--md-shape-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--md-on-surface-variant);
 }
 
-.apps-list {
+.apps-wrap {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.app-card {
-  border-radius: 16px;
-  background: var(--md-surface-container-low);
-  padding: 16px;
+.app-row {
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   cursor: pointer;
-  transition: background var(--dur-state) var(--ease-state);
 }
 
-.app-card:active {
+.app-row:hover {
   background: var(--md-surface-container);
 }
 
-.app-card-top {
+.app-row:active {
+  background: var(--md-surface-container-high);
+}
+
+.app-row.is-overridden {
+  background: var(--md-surface-container);
+}
+
+.app-row-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -562,9 +580,9 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
 }
 
 .app-icon-box {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -609,23 +627,23 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
 }
 
 .app-pkg {
-  margin: 0;
+  margin: 1px 0 0;
   color: var(--md-on-surface-variant);
 }
 
-.app-card-strip {
-  padding-top: 8px;
-  border-top: 1px solid rgba(63, 72, 74, 0.3);
+.app-strip {
+  padding-top: 9px;
+  border-top: 1px solid var(--md-outline-subtle);
 }
 
-.app-card-strip--pills {
+.app-strip--pills {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 
-.app-card-strip--inherit {
+.app-strip--inherit {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -634,17 +652,17 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
 
 .mode-pill {
   padding: 4px 10px;
-  border-radius: 9999px;
-}
-
-.mode-pill--secondary {
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
+  border-radius: var(--md-shape-full);
 }
 
 .mode-pill--primary {
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
+}
+
+.mode-pill--secondary {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
 }
 
 .mode-pill--tertiary {
@@ -667,7 +685,9 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
 }
 
 .apps-empty {
-  padding: 44px 16px;
+  padding: 44px 20px;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container-low);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -676,13 +696,28 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
   color: var(--md-on-surface-variant);
 }
 
+.empty-ico-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--md-surface-container-high);
+  color: var(--md-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-title {
+  margin: 2px 0 0;
+  color: var(--md-on-surface);
+}
+
 .apps-empty p {
   margin: 0;
-  max-width: 280px;
+  max-width: 290px;
 }
 
 .load-more-btn {
-  align-self: center;
-  margin-top: 4px;
+  width: 100%;
 }
 </style>

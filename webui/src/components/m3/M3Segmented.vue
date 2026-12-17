@@ -16,6 +16,7 @@
       <span
         v-if="opt.icon"
         class="material-symbols-outlined"
+        :class="{ 'is-filled': modelValue === opt.value }"
         style="font-size: 18px"
         aria-hidden="true"
       >
@@ -49,7 +50,7 @@ defineEmits<{ 'update:modelValue': [value: string] }>()
   grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 4px;
-  border-radius: 9999px;
+  border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
 }
 
@@ -58,12 +59,18 @@ defineEmits<{ 'update:modelValue': [value: string] }>()
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 14px;
-  border-radius: 9999px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: var(--md-shape-full);
   color: var(--md-on-surface-variant);
   transition:
-    background var(--dur-state) var(--ease-state),
-    color var(--dur-state) var(--ease-state);
+    background var(--dur-spring) var(--ease-spring),
+    color var(--dur-state) var(--ease-state),
+    transform var(--dur-state) var(--ease-state);
+}
+
+.st-seg-btn:active {
+  transform: scale(0.97);
 }
 
 .st-seg-btn.is-active {

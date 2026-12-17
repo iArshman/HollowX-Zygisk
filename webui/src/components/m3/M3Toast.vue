@@ -7,9 +7,19 @@
         class="m3-toast t-body-md"
         :class="`m3-toast--${activeToast.tone}`"
         role="status"
+        aria-live="polite"
         @click="dismissToast"
       >
-        <span>{{ activeToast.text }}</span>
+        <span class="material-symbols-outlined is-filled m3-toast-ico" aria-hidden="true">
+          {{
+            activeToast.tone === 'success'
+              ? 'check_circle'
+              : activeToast.tone === 'error'
+                ? 'error'
+                : 'info'
+          }}
+        </span>
+        <span class="m3-toast-msg">{{ activeToast.text }}</span>
       </div>
     </Transition>
   </Teleport>
@@ -25,40 +35,50 @@ import { activeToast, dismissToast } from '../../utils/toast'
   left: 16px;
   right: 16px;
   bottom: calc(var(--nav-height) + var(--safe-bottom) + 12px);
-  max-width: 420px;
+  max-width: 440px;
   margin: 0 auto;
   z-index: 2000;
-  padding: 12px 18px;
-  border-radius: 14px;
-  background: var(--md-surface-container-highest);
-  color: var(--md-on-surface);
-  border: 1px solid var(--md-outline-subtle);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  padding: 13px 18px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+  box-shadow: var(--md-shadow-elev);
+  display: flex;
+  align-items: center;
+  gap: 10px;
   cursor: pointer;
+}
+
+.m3-toast-ico {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.m3-toast-msg {
+  min-width: 0;
+  flex: 1;
 }
 
 .m3-toast--error {
   background: var(--md-error-container);
   color: var(--md-on-error-container);
-  border-color: transparent;
 }
 
 .m3-toast--success {
   background: var(--md-success-container);
   color: var(--md-on-success-container);
-  border-color: transparent;
 }
 
 .m3-toast-enter-active,
 .m3-toast-leave-active {
   transition:
     opacity 180ms ease,
-    transform 240ms var(--ease-enter);
+    transform 260ms var(--ease-spring);
 }
 
 .m3-toast-enter-from,
 .m3-toast-leave-to {
   opacity: 0;
-  transform: translateY(14px);
+  transform: translateY(16px) scale(0.96);
 }
 </style>

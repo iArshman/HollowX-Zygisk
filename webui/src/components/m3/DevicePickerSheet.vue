@@ -329,6 +329,9 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
 }
 
 .clear-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--md-shape-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -349,7 +352,7 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
 .picker-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 3px;
 }
 
 .picker-item {
@@ -357,11 +360,29 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 13px 15px;
+  border-radius: var(--md-shape-xs);
   background: var(--md-surface-container-low);
   text-align: left;
   transition: background var(--dur-state) var(--ease-state);
+}
+
+.picker-item:first-child {
+  border-top-left-radius: var(--md-shape-lg);
+  border-top-right-radius: var(--md-shape-lg);
+}
+
+.picker-item:last-child {
+  border-bottom-left-radius: var(--md-shape-lg);
+  border-bottom-right-radius: var(--md-shape-lg);
+}
+
+.picker-item:only-child {
+  border-radius: var(--md-shape-lg);
+}
+
+.picker-item:hover {
+  background: var(--md-surface-container);
 }
 
 .picker-item:active {
@@ -369,9 +390,9 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
 }
 
 .picker-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
   display: flex;
@@ -406,7 +427,7 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
 
 .picker-tag {
   padding: 4px 10px;
-  border-radius: 9999px;
+  border-radius: var(--md-shape-full);
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
   flex-shrink: 0;
@@ -417,13 +438,10 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
   color: var(--md-on-success-container);
 }
 
-.chevron-ico {
-  color: var(--md-on-surface-variant);
-  flex-shrink: 0;
-}
-
 .picker-empty {
   padding: 36px 16px;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container-low);
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -2,284 +2,309 @@
   <TopAppBar title="Settings" subtitle="Appearance, stealth & recovery" hide-reboot />
 
   <main class="st-main">
-    <!-- 1. Appearance Card -->
-    <article class="set-card">
-      <div class="set-card-head">
-        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
-          palette
-        </span>
-        <h2 class="t-title-md set-heading">Appearance</h2>
+    <!-- 1. Appearance Section -->
+    <section class="m3-section" aria-labelledby="sec-appearance">
+      <div class="m3-section-header">
+        <span id="sec-appearance" class="t-label-sm m3-section-kicker">Appearance</span>
       </div>
 
-      <div class="set-block">
-        <span class="t-label-md set-label">Theme</span>
-        <M3Segmented
-          :model-value="settingsStore.theme"
-          :options="[
-            { value: 'dark', label: 'Dark' },
-            { value: 'light', label: 'Light' },
-            { value: 'system', label: 'System' },
-          ]"
-          @update:model-value="onThemeChange"
-        />
-      </div>
+      <div class="m3-group">
+        <div class="m3-group-item set-block-row">
+          <span class="t-title-sm set-title">Theme</span>
+          <M3Segmented
+            :model-value="settingsStore.theme"
+            :options="[
+              { value: 'dark', label: 'Dark', icon: 'dark_mode' },
+              { value: 'light', label: 'Light', icon: 'light_mode' },
+              { value: 'system', label: 'Auto', icon: 'contrast' },
+            ]"
+            @update:model-value="onThemeChange"
+          />
+        </div>
 
-      <div class="set-block">
-        <span class="t-label-md set-label">Accent Seed</span>
-        <div class="seed-row">
-          <button
-            v-for="seed in accentSeeds"
-            :key="seed.id"
-            type="button"
-            class="seed-dot"
-            :class="{ 'is-selected': settingsStore.accentSeed === seed.id }"
-            :style="{ background: seed.swatch }"
-            :aria-label="seed.label"
-            @click="settingsStore.setAccentSeed(seed.id)"
-          >
-            <span
-              v-if="settingsStore.accentSeed === seed.id"
-              class="material-symbols-outlined seed-check"
-              style="font-size: 16px"
+        <div class="m3-group-item set-block-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Color Palette</span>
+            <span class="t-body-sm set-sub">Applies semantic tones across Light &amp; Dark</span>
+          </div>
+          <div class="seed-row" role="radiogroup" aria-label="Color palette">
+            <button
+              v-for="seed in accentSeeds"
+              :key="seed.id"
+              type="button"
+              role="radio"
+              :aria-checked="settingsStore.accentSeed === seed.id"
+              class="seed-dot"
+              :class="{ 'is-selected': settingsStore.accentSeed === seed.id }"
+              :style="{ background: seed.swatch }"
+              :aria-label="seed.label"
+              @click="settingsStore.setAccentSeed(seed.id)"
             >
-              check
+              <span
+                v-if="settingsStore.accentSeed === seed.id"
+                class="material-symbols-outlined seed-check"
+                style="font-size: 18px"
+                aria-hidden="true"
+              >
+                check
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Stealth & Anti-Detection -->
+    <section class="m3-section" aria-labelledby="sec-stealth">
+      <div class="m3-section-header">
+        <span id="sec-stealth" class="t-label-sm m3-section-kicker">Stealth &amp; Hardening</span>
+      </div>
+
+      <div class="set-callout t-body-sm">
+        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+          info
+        </span>
+        <span>
+          Applied via resetprop on boot and live-reverted when toggled OFF. Leave OFF if TrickyStore
+          or Play Integrity Fix already manages them.
+        </span>
+      </div>
+
+      <div class="m3-group">
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Verified Boot &amp; Locked State</span>
+            <span class="t-body-sm set-sub">
+              Reports green verified boot &amp; locked bootloader (vbmeta/flash) for banking apps.
             </span>
-          </button>
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="Verified Boot and Locked State"
+            :model-value="Boolean(configStore.config.stealth_boot_state)"
+            @update:model-value="onToggleStealth('stealth_boot_state', $event)"
+          />
         </div>
-      </div>
-    </article>
 
-    <!-- 2. Stealth & Anti-Detection (HollowX Hardening) -->
-    <article class="set-card">
-      <div class="set-card-head">
-        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
-          shield_lock
-        </span>
-        <h2 class="t-title-md set-heading">Stealth &amp; Hardening</h2>
-      </div>
-
-      <div class="set-note t-body-sm">
-        Applied via resetprop on boot and live-reverted immediately when toggled OFF. Keep toggles
-        OFF if TrickyStore or Play Integrity Fix already handles them.
-      </div>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Verified Boot &amp; Locked State</span>
-          <span class="t-body-sm set-sub">
-            Reports green verified boot &amp; locked bootloader (vbmeta/flash) for banking apps.
-            Leave OFF if using TrickyStore or PIF.
-          </span>
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">SELinux Enforcing Props</span>
+            <span class="t-body-sm set-sub">
+              Masks abnormal bootmode flags &amp; reports enforcing SELinux state.
+            </span>
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="SELinux Enforcing Props"
+            :model-value="Boolean(configStore.config.stealth_selinux)"
+            @update:model-value="onToggleStealth('stealth_selinux', $event)"
+          />
         </div>
-        <M3Switch
-          size="md"
-          :model-value="Boolean(configStore.config.stealth_boot_state)"
-          @update:model-value="onToggleStealth('stealth_boot_state', $event)"
-        />
-      </div>
 
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">SELinux Enforcing Props</span>
-          <span class="t-body-sm set-sub">
-            Masks abnormal bootmode flags &amp; reports enforcing SELinux state. Safe to keep ON for
-            anti-cheat and banking checks.
-          </span>
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Hide ADB &amp; USB Debug Props</span>
+            <span class="t-body-sm set-sub">
+              Reports MTP-only state so apps ignore developer options. Turn OFF for PC ADB/scrcpy.
+            </span>
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="Hide ADB and USB Debug Props"
+            :model-value="Boolean(configStore.config.stealth_adb_usb)"
+            @update:model-value="onToggleStealth('stealth_adb_usb', $event)"
+          />
         </div>
-        <M3Switch
-          size="md"
-          :model-value="Boolean(configStore.config.stealth_selinux)"
-          @update:model-value="onToggleStealth('stealth_selinux', $event)"
-        />
-      </div>
 
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Hide ADB &amp; USB Debug Props</span>
-          <span class="t-body-sm set-sub">
-            Hides USB debugging &amp; reports MTP-only state so apps don't block developer options.
-            Turn OFF while using PC ADB or scrcpy.
-          </span>
-        </div>
-        <M3Switch
-          size="md"
-          :model-value="Boolean(configStore.config.stealth_adb_usb)"
-          @update:model-value="onToggleStealth('stealth_adb_usb', $event)"
-        />
-      </div>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Anti-Emulator &amp; Debuggable</span>
-          <span class="t-body-sm set-sub">
-            Forces ro.debuggable=0 &amp; clears QEMU emulator flags so custom ROMs aren't flagged as
-            emulators or debug builds.
-          </span>
-        </div>
-        <M3Switch
-          size="md"
-          :model-value="Boolean(configStore.config.stealth_anti_emulator)"
-          @update:model-value="onToggleStealth('stealth_anti_emulator', $event)"
-        />
-      </div>
-    </article>
-
-    <!-- 3. Safety & Recovery Card -->
-    <article class="set-card">
-      <div class="set-card-head">
-        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
-          verified_user
-        </span>
-        <h2 class="t-title-md set-heading">Safety &amp; Recovery</h2>
-      </div>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Boot-Guard Auto-Recovery</span>
-          <span class="t-body-sm set-sub"
-            >Auto-pauses SSAID, Stealth Props & Zygisk after 2 failed boots</span
-          >
-        </div>
-        <M3Switch
-          size="md"
-          :model-value="ssaidStore.bootGuardEnabled"
-          @update:model-value="onToggleBootGuard"
-        />
-      </div>
-
-      <button type="button" class="set-action-row" @click="navStore.requestHealthSheet()">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Prop Safety Auditor &amp; Logs</span>
-          <span class="t-body-sm set-sub">Inspect active hooks, warnings &amp; Zygisk logs</span>
-        </div>
-        <span class="material-symbols-outlined set-chev" style="font-size: 20px"
-          >chevron_right</span
-        >
-      </button>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Restore All Original Android IDs</span>
-          <span class="t-body-sm set-sub"
-            >Revert all per-app SSAID overrides to hardware defaults</span
-          >
-        </div>
-        <button
-          type="button"
-          class="st-pill-btn st-pill-btn--error"
-          :disabled="restoringSsaid"
-          @click="onRestoreSsaid"
-        >
-          {{ restoringSsaid ? 'Restoring...' : 'Restore' }}
-        </button>
-      </div>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Reset Config to Default</span>
-          <span class="t-body-sm set-sub">Clear all apps &amp; reset config.toml cleanly</span>
-        </div>
-        <button
-          type="button"
-          class="st-pill-btn st-pill-btn--error"
-          @click="resetConfirmOpen = true"
-        >
-          Reset
-        </button>
-      </div>
-    </article>
-
-    <!-- 4. Engine & Tools Card -->
-    <article class="set-card">
-      <div class="set-card-head">
-        <span class="material-symbols-outlined set-ico" style="font-size: 20px" aria-hidden="true">
-          tune
-        </span>
-        <h2 class="t-title-md set-heading">Engine &amp; Tools</h2>
-      </div>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Default Force Denylist Unmount</span>
-          <span class="t-body-sm set-sub"
-            >Apply mount-namespace stealth to all configured apps</span
-          >
-        </div>
-        <M3Switch
-          size="md"
-          :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
-          @update:model-value="onToggleDefaultUnmount"
-        />
-      </div>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Debug Logging</span>
-          <span class="t-body-sm set-sub">Write verbose hook trace to /data/adb/hollowx/logs</span>
-        </div>
-        <M3Switch
-          size="md"
-          :model-value="Boolean(configStore.config.debug)"
-          @update:model-value="onToggleDebug"
-        />
-      </div>
-
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Convert build.prop / ROM ZIP</span>
-          <span class="t-body-sm set-sub"
-            >Extract a complete device persona from any firmware file</span
-          >
-        </div>
-        <button
-          type="button"
-          class="st-pill-btn st-pill-btn--secondary"
-          @click="triggerConvertFile"
-        >
-          Import File
-        </button>
-        <input
-          ref="convertInput"
-          type="file"
-          accept=".prop,.txt,.zip"
-          class="sr-hidden"
-          @change="onConvertFile"
-        />
-      </div>
-      <div class="set-row">
-        <div class="set-copy">
-          <span class="t-title-sm set-title">Backup &amp; Restore Config</span>
-          <span class="t-body-sm set-sub"
-            >Export or restore all profiles, per-app shields, and SSAID targets</span
-          >
-        </div>
-        <div class="backup-actions">
-          <button type="button" class="st-pill-btn st-pill-btn--surface" @click="exportFullBackup">
-            Export
-          </button>
-          <button
-            type="button"
-            class="st-pill-btn st-pill-btn--secondary"
-            @click="triggerBackupImport"
-          >
-            Restore
-          </button>
-          <input
-            ref="backupInput"
-            type="file"
-            accept=".json"
-            class="sr-hidden"
-            @change="onRestoreBackupFile"
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Anti-Emulator &amp; Debuggable</span>
+            <span class="t-body-sm set-sub">
+              Forces ro.debuggable=0 &amp; clears QEMU flags on custom ROMs.
+            </span>
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="Anti-Emulator and Debuggable"
+            :model-value="Boolean(configStore.config.stealth_anti_emulator)"
+            @update:model-value="onToggleStealth('stealth_anti_emulator', $event)"
           />
         </div>
       </div>
-    </article>
+    </section>
+
+    <!-- 3. Safety & Recovery -->
+    <section class="m3-section" aria-labelledby="sec-safety">
+      <div class="m3-section-header">
+        <span id="sec-safety" class="t-label-sm m3-section-kicker">Safety &amp; Recovery</span>
+      </div>
+
+      <div class="m3-group">
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Boot-Guard Auto-Recovery</span>
+            <span class="t-body-sm set-sub">
+              Auto-pauses SSAID, Stealth Props &amp; Zygisk after 2 failed boots
+            </span>
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="Boot-Guard Auto-Recovery"
+            :model-value="ssaidStore.bootGuardEnabled"
+            @update:model-value="onToggleBootGuard"
+          />
+        </div>
+
+        <button
+          type="button"
+          class="m3-group-item set-action-row"
+          @click="navStore.requestHealthSheet()"
+        >
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Prop Safety Auditor &amp; Logs</span>
+            <span class="t-body-sm set-sub">Inspect active hooks, warnings &amp; Zygisk logs</span>
+          </div>
+          <span
+            class="material-symbols-outlined set-chev"
+            style="font-size: 20px"
+            aria-hidden="true"
+          >
+            chevron_right
+          </span>
+        </button>
+
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Restore Original Android IDs</span>
+            <span class="t-body-sm set-sub">
+              Revert all per-app SSAID overrides to hardware defaults
+            </span>
+          </div>
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--error"
+            :disabled="restoringSsaid"
+            @click="onRestoreSsaid"
+          >
+            {{ restoringSsaid ? 'Restoring...' : 'Restore' }}
+          </button>
+        </div>
+
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Reset Config to Default</span>
+            <span class="t-body-sm set-sub">Clear all apps &amp; reset config.toml cleanly</span>
+          </div>
+          <button
+            type="button"
+            class="st-pill-btn st-pill-btn--error"
+            @click="resetConfirmOpen = true"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Engine & Backup Tools -->
+    <section class="m3-section" aria-labelledby="sec-engine">
+      <div class="m3-section-header">
+        <span id="sec-engine" class="t-label-sm m3-section-kicker">Engine &amp; Backup</span>
+      </div>
+
+      <div class="m3-group">
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Default Force Denylist Unmount</span>
+            <span class="t-body-sm set-sub">
+              Apply mount-namespace stealth to all configured apps
+            </span>
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="Default Force Denylist Unmount"
+            :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
+            @update:model-value="onToggleDefaultUnmount"
+          />
+        </div>
+
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Debug Logging</span>
+            <span class="t-body-sm set-sub"
+              >Write verbose hook trace to /data/adb/hollowx/logs</span
+            >
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="Debug Logging"
+            :model-value="Boolean(configStore.config.debug)"
+            @update:model-value="onToggleDebug"
+          />
+        </div>
+
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Convert build.prop / ROM ZIP</span>
+            <span class="t-body-sm set-sub">
+              Extract a complete device profile from firmware files
+            </span>
+          </div>
+          <button type="button" class="st-pill-btn st-pill-btn--tonal" @click="triggerConvertFile">
+            Import
+          </button>
+          <input
+            ref="convertInput"
+            type="file"
+            accept=".prop,.txt,.zip"
+            class="sr-hidden"
+            @change="onConvertFile"
+          />
+        </div>
+
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Backup &amp; Restore Config</span>
+            <span class="t-body-sm set-sub">
+              Save or restore profiles, per-app shields, and SSAID targets
+            </span>
+          </div>
+          <div class="backup-actions">
+            <button
+              type="button"
+              class="st-pill-btn st-pill-btn--surface"
+              @click="exportFullBackup"
+            >
+              Export
+            </button>
+            <button
+              type="button"
+              class="st-pill-btn st-pill-btn--tonal"
+              @click="triggerBackupImport"
+            >
+              Restore
+            </button>
+            <input
+              ref="backupInput"
+              type="file"
+              accept=".json"
+              class="sr-hidden"
+              @change="onRestoreBackupFile"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- 5. About HollowX Card -->
-    <article class="set-card about-card">
+    <article class="about-card">
       <div class="about-top">
         <div class="about-badge">
-          <span class="material-symbols-outlined is-filled" style="font-size: 24px">
+          <span
+            class="material-symbols-outlined is-filled"
+            style="font-size: 24px"
+            aria-hidden="true"
+          >
             shield_person
           </span>
         </div>
@@ -291,13 +316,11 @@
         </div>
       </div>
       <div class="about-pills">
-        <span class="about-pill t-mono-sm">54,827 Certified Devices</span>
+        <span class="about-pill t-mono-sm">54,827 Devices</span>
         <span class="about-pill t-mono-sm">1,670 Carriers</span>
         <span class="about-pill t-mono-sm">Widevine DRM</span>
-        <span class="about-pill t-mono-sm">BinderProxy Shields</span>
-        <span class="about-pill t-mono-sm">Browser &amp; GPU Shield</span>
-        <span class="about-pill t-mono-sm">Native PLT Hooks</span>
-        <span class="about-pill t-mono-sm">Locale &amp; TimeZone</span>
+        <span class="about-pill t-mono-sm">BinderProxy</span>
+        <span class="about-pill t-mono-sm">VFS &amp; PLT Hooks</span>
         <span class="about-pill t-mono-sm">Global + Per-App</span>
       </div>
     </article>
@@ -311,14 +334,14 @@
       <template #footer>
         <button
           type="button"
-          class="st-pill-btn st-pill-btn--surface"
+          class="st-pill-btn st-pill-btn--surface st-pill-btn--lg"
           @click="resetConfirmOpen = false"
         >
           Cancel
         </button>
         <button
           type="button"
-          class="st-pill-btn st-pill-btn--error"
+          class="st-pill-btn st-pill-btn--error st-pill-btn--lg"
           :disabled="resettingConfig"
           @click="confirmResetConfig"
         >
@@ -360,10 +383,10 @@ const convertInput = ref<{ click: () => void; value: string } | null>(null)
 const backupInput = ref<{ click: () => void; value: string } | null>(null)
 
 const accentSeeds: { id: AccentSeed; label: string; swatch: string }[] = [
-  { id: 'emerald', label: 'Cyan (Default)', swatch: '#85D2E0' },
-  { id: 'cobalt', label: 'Cobalt Blue', swatch: '#8AB4F8' },
-  { id: 'violet', label: 'Violet', swatch: '#CFBCFF' },
-  { id: 'amber', label: 'Copper Amber', swatch: '#FDB87C' },
+  { id: 'emerald', label: 'Cyan (Default)', swatch: '#7CD8E6' },
+  { id: 'cobalt', label: 'Cobalt Blue', swatch: '#9BC0FF' },
+  { id: 'violet', label: 'Violet', swatch: '#D0BCFF' },
+  { id: 'amber', label: 'Copper Amber', swatch: '#FFB876' },
   { id: 'crimson', label: 'Rose Crimson', swatch: '#FFB1C8' },
 ]
 
@@ -518,81 +541,67 @@ async function onRestoreBackupFile(e: Event) {
 </script>
 
 <style scoped>
-.set-card {
-  border-radius: 16px;
-  background: var(--md-surface-container-low);
-  padding: 16px;
+.set-block-row {
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.set-card-head {
-  display: flex;
-  align-items: center;
   gap: 10px;
 }
 
-.set-ico {
-  color: var(--md-primary);
-}
-
-.set-note {
-  padding: 10px 12px;
-  border-radius: 12px;
+.set-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--md-shape-md);
   background: var(--md-surface-container);
   color: var(--md-on-surface-variant);
   line-height: 1.45;
 }
 
-.set-heading {
-  margin: 0;
-  color: var(--md-on-surface);
-}
-
-.set-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.set-label {
-  color: var(--md-on-surface-variant);
+.set-callout .material-symbols-outlined {
+  color: var(--md-primary);
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .seed-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .seed-dot {
-  width: 36px;
-  height: 36px;
-  border-radius: 9999px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--md-shape-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid transparent;
-  transition: transform var(--dur-state) var(--ease-state);
+  border: 2.5px solid transparent;
+  transition:
+    transform var(--dur-spring) var(--ease-spring),
+    border-color var(--dur-state) var(--ease-state),
+    border-radius var(--dur-spring) var(--ease-spring);
 }
 
 .seed-dot.is-selected {
   border-color: var(--md-on-surface);
+  border-radius: 15px;
   transform: scale(1.06);
 }
 
 .seed-check {
-  color: #0b0f10;
+  color: #0b1113;
 }
 
 .set-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(63, 72, 74, 0.25);
+  gap: 14px;
+  padding: 14px 16px;
 }
 
 .set-action-row {
@@ -601,9 +610,12 @@ async function onRestoreBackupFile(e: Event) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(63, 72, 74, 0.25);
+  padding: 14px 16px;
   text-align: left;
+}
+
+.set-action-row:hover {
+  background: var(--md-surface-container);
 }
 
 .set-copy {
@@ -612,6 +624,11 @@ async function onRestoreBackupFile(e: Event) {
   gap: 2px;
   min-width: 0;
   flex: 1;
+}
+
+.set-heading {
+  margin: 0;
+  color: var(--md-on-surface);
 }
 
 .set-title {
@@ -639,6 +656,16 @@ async function onRestoreBackupFile(e: Event) {
   display: none;
 }
 
+.about-card {
+  border-radius: var(--md-shape-lg);
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-subtle);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .about-top {
   display: flex;
   align-items: center;
@@ -646,9 +673,9 @@ async function onRestoreBackupFile(e: Event) {
 }
 
 .about-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 48px;
+  height: 48px;
+  border-radius: 18px 18px 18px 8px;
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
   display: flex;
@@ -664,8 +691,8 @@ async function onRestoreBackupFile(e: Event) {
 }
 
 .about-pill {
-  padding: 4px 10px;
-  border-radius: 9999px;
+  padding: 5px 11px;
+  border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
 }
