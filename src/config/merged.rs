@@ -624,6 +624,7 @@ impl MergedAppConfig {
     pub fn effective_device_name(&self) -> Option<&str> {
         field_str(&self.marketname).or_else(|| field_str(&self.model))
     }
+}
 
 /// Resolved GPU & Vulkan graphics parameters for GLES/Vulkan/WebGL hooks.
 #[derive(Debug, Clone)]

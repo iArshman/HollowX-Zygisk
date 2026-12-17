@@ -949,7 +949,7 @@ unsafe extern "C" fn hooked_fopen(pathname: *const c_char, mode: *const c_char) 
 // ── Setup & Helpers ──────────────────────────────────────────────────────────
 
 fn encode_dev(dev_str: &str) -> Option<u64> {
-    let (maj_s, min_s) = dev_str.split_once(\x27:\x27)?;
+    let (maj_s, min_s) = dev_str.split_once(':')?;
     let maj = u64::from_str_radix(maj_s, 16).ok()?;
     let min = u64::from_str_radix(min_s, 16).ok()?;
     Some(((maj & 0xfff) << 8) | (min & 0xff) | ((maj & !0xfff) << 32) | ((min & !0xff) << 12))
@@ -1287,11 +1287,11 @@ pub fn install_native_hooks(
         return spoof_gpu;
     };
     let self_addr = install_native_hooks as *const () as usize;
-    let parsed: Vec<procmaps::Region<\x27_>> = procmaps::regions(&maps_text).collect();
+    let parsed: Vec<procmaps::Region<'_>> = procmaps::regions(&maps_text).collect();
     let self_file = parsed.iter().copied().find(|r| r.contains(self_addr));
 
     let mut seen_files: HashSet<(u64, u64)> = HashSet::new();
-    let mut slots: Vec<(&\x27static AtomicPtr<c_void>, *const (), &\x27static mut *const ())> =
+    let mut slots: Vec<(&'static AtomicPtr<c_void>, *const (), &'static mut *const ())> =
         Vec::new();
 
     for region in &parsed {
@@ -1305,12 +1305,12 @@ pub fn install_native_hooks(
         }
         let path = region.path;
         if path.is_empty()
-            || path.starts_with(\x27[\x27)
+            || path.starts_with('[')
             || (!path.ends_with(".so") && !path.contains(".so "))
         {
             continue;
         }
-        let file_name = path.rsplit(\x27/\x27).next().unwrap_or(path);
+        let file_name = path.rsplit('/').next().unwrap_or(path);
         if file_name.starts_with("linker")
             || file_name.starts_with("libc.so")
             || file_name.starts_with("libdl.so")
@@ -1341,7 +1341,7 @@ pub fn install_native_hooks(
                     hooked_freeifaddrs as *const (),
                 ),
             ] {
-                let slot: &\x27static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
                 unsafe {
                     api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
                 }
@@ -1356,7 +1356,7 @@ pub fn install_native_hooks(
                 (c"open", &ORIG_OPEN, hooked_open as *const ()),
                 (c"fopen", &ORIG_FOPEN, hooked_fopen as *const ()),
             ] {
-                let slot: &\x27static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
                 unsafe {
                     api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
                 }
@@ -1365,7 +1365,7 @@ pub fn install_native_hooks(
         }
 
         if merged.browser_spoof {
-            let slot: &\x27static mut *const () = Box::leak(Box::new(core::ptr::null()));
+            let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
             unsafe {
                 api.plt_hook_register(dev_t_val, ino_t_val, c"uname", hooked_uname as *const (), slot);
             }
@@ -1373,7 +1373,7 @@ pub fn install_native_hooks(
         }
 
         if need_sysinfo {
-            let slot: &\x27static mut *const () = Box::leak(Box::new(core::ptr::null()));
+            let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
             unsafe {
                 api.plt_hook_register(dev_t_val, ino_t_val, c"sysinfo", hooked_sysinfo as *const (), slot);
             }
@@ -1387,7 +1387,7 @@ pub fn install_native_hooks(
                 (c"statvfs", &ORIG_STATVFS, hooked_statvfs as *const ()),
                 (c"statvfs64", &ORIG_STATVFS64, hooked_statvfs64 as *const ()),
             ] {
-                let slot: &\x27static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
                 unsafe {
                     api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
                 }
@@ -1429,7 +1429,7 @@ pub fn install_native_hooks(
                 ),
                 (c"dlsym", &ORIG_DLSYM, hooked_dlsym as *const ()),
             ] {
-                let slot: &\x27static mut *const () = Box::leak(Box::new(core::ptr::null()));
+                let slot: &'static mut *const () = Box::leak(Box::new(core::ptr::null()));
                 unsafe {
                     api.plt_hook_register(dev_t_val, ino_t_val, sym, hook_fn, slot);
                 }
@@ -1459,7 +1459,7 @@ pub fn install_native_hooks(
     }
 
     info!(
-        "Installed native shield (vpn={}, browser={}, gpu=\x27{} / {}\x27, ram={:?}GB, storage={:?}GB, bat={:?}mAh)",
+        "Installed native shield (vpn={}, browser={}, gpu='{} / {}', ram={:?}GB, storage={:?}GB, bat={:?}mAh)",
         merged.hide_vpn, merged.browser_spoof, gpu.vendor, gpu.renderer, ram_gb, storage_gb, battery_mah
     );
     true

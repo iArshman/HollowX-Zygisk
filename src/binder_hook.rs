@@ -1739,7 +1739,7 @@ fn patch_locale_list_reply(jenv: &mut Env, reply: &JObject, locale_tag: &str) {
         reset_reply_cursor(jenv, reply);
         return;
     }
-    let bcp47 = locale_tag.replace(\x27_\x27, "-");
+    let bcp47 = locale_tag.replace('_', "-");
     let Ok(ll_cls) = jenv.find_class(jni_str!("android/os/LocaleList")) else {
         let _ = jenv.exception_clear();
         reset_reply_cursor(jenv, reply);

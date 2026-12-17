@@ -65,9 +65,9 @@ fn apply_inner(
             let clean = tag.trim();
             if let Err(err) = set_java_locale(jenv, clean, mcc_mnc, update_resources) {
                 let _ = jenv.exception_clear();
-                debug!("Locale override skipped for \x27{clean}\x27: {err:?}");
+                debug!("Locale override skipped for '{clean}': {err:?}");
             } else {
-                info!("Java Locale + ULocale + LocaleList spoofed to \x27{clean}\x27");
+                info!("Java Locale + ULocale + LocaleList spoofed to '{clean}'");
             }
         } else if update_resources && let Some((mcc, mnc)) = mcc_mnc {
             update_resources_mcc_mnc(jenv, None, None, Some((mcc, mnc)));
@@ -80,9 +80,9 @@ fn apply_inner(
             crate::sys::setenv_tz(clean);
             if let Err(err) = set_java_timezone(jenv, clean) {
                 let _ = jenv.exception_clear();
-                debug!("TimeZone override skipped for \x27{clean}\x27: {err:?}");
+                debug!("TimeZone override skipped for '{clean}': {err:?}");
             } else {
-                info!("Java + Native TimeZone spoofed to \x27{clean}\x27");
+                info!("Java + Native TimeZone spoofed to '{clean}'");
             }
         }
 
@@ -215,7 +215,7 @@ fn set_java_locale(
     mcc_mnc: Option<(i32, i32)>,
     update_resources: bool,
 ) -> Result<(), jni::errors::Error> {
-    let bcp47 = language_tag.replace(\x27_\x27, "-");
+    let bcp47 = language_tag.replace('_', "-");
     let locale_cls = jenv.find_class(jni_str!("java/util/Locale"))?;
     let tag_jstr = jenv.new_string(&bcp47)?;
     let locale_obj = jenv
@@ -238,7 +238,7 @@ fn set_java_locale(
     )?;
     try_set_ulocale(jenv, &bcp47);
 
-    let mut parts = bcp47.split(\x27-\x27);
+    let mut parts = bcp47.split('-');
     if let Some(lang) = parts.next()
         && !lang.is_empty()
     {
