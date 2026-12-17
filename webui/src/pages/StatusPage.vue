@@ -126,7 +126,7 @@
           <div class="t-body-sm metric-sub truncate">
             {{
               ssaidStore.targetCount > 0
-                ? `${ssaidStore.appliedCount} applied • ${configStore.templateCount} profiles`
+                ? `${ssaidStore.appliedCount} applied • ${configStore.templateCount} ${configStore.templateCount === 1 ? 'profile' : 'profiles'}`
                 : `${configStore.templateCount} saved profile${configStore.templateCount === 1 ? '' : 's'}`
             }}
           </div>

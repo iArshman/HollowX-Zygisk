@@ -33,7 +33,7 @@
 
 ## Why HollowX?
 
-**HollowX** is a lightweight, zero-LSPosed Zygisk module paired with an Android-native **Material 3 WebUI**. Whether you want your entire phone to appear as a flagship Pixel, need a gaming tablet identity only for specific games, want Widevine L1/L3 control for media apps, or need isolated Android IDs and carrier regions per app — HollowX handles everything cleanly from one place with zero extra frameworks.
+**HollowX** is a lightweight, zero-LSPosed Zygisk module paired with an Android-native **Material 3 Expressive WebUI**. Whether you want your entire phone to appear as a flagship Pixel, need a gaming tablet identity only for specific games, want Widevine L1/L3 control for media apps, or need isolated Android IDs and carrier regions per app — HollowX handles everything cleanly from one place with zero extra frameworks.
 
 ---
 
@@ -42,7 +42,7 @@
 - **Global + Per-App Simultaneous Mode**  
   Run a **Main Profile** across your device while automatically protecting core Android services, **and** override specific apps with completely different phones at the same time — or switch to **Per-App Only** mode so the rest of your system stays untouched.
 - **Live 12-Field Identity Inspector**  
-  Verify **Model**, **Brand**, **Manufacturer**, **Device**, **Name**, **Build Fingerprint**, **Vendor Fingerprint**, **Build ID**, **Security Patch**, **Serial**, **SoC Platform**, and **Hardware** right from the Home tab with instant **`SPOOFED`** / **`NOT SPOOFED`** badges and a **`Spoofed` / `Original`** toggle.
+  Verify **Model**, **Brand**, **Manufacturer**, **Device**, **Name**, **Build Fingerprint**, **Vendor Fingerprint**, **Build ID**, **Security Patch**, **Serial**, **SoC Platform**, and **Hardware** right from the Home tab with live **Spoofed / Original** status indicators, a **`Spoofed` / `Original`** toggle, and 1-tap copy.
 - **54,827+ Certified Phones & 1,670 Global Carriers Offline**  
   Search over **54,800 Google Play certified devices**, pick from **16 ready-to-use flagship presets**, or apply **1,670 worldwide carrier, SIM, timezone, and locale profiles** completely offline — plus import/export shareable `.persona` files.
 - **Widevine DRM Level Control (`L1` / `L3`)**  
@@ -68,7 +68,7 @@
     <td align="center" width="33%">
       <img src="assets/screenshots/ui-inspector.png" alt="Live 12-Field Identity Inspector" width="240" /><br />
       <strong>12-Field Live Inspector</strong><br />
-      <sub>Instant SPOOFED / NOT SPOOFED & Original diff</sub>
+      <sub>Live Spoofed vs Original diff &amp; tap-to-copy</sub>
     </td>
     <td align="center" width="33%">
       <img src="assets/screenshots/ui-apps.png" alt="Per-App Spoofing List" width="240" /><br />

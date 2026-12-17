@@ -53,7 +53,7 @@
   --md-outline-variant: #bcc9cc;
   --md-outline-subtle: rgba(109, 123, 126, 0.22);
   --md-scrim-soft: rgba(21, 29, 31, 0.08);
-  --md-surface-glass: rgba(244, 249, 250, 0.84);
+  --md-surface-glass: rgba(244, 249, 250, 0.94);
   --md-nav-glass: rgba(236, 243, 245, 0.92);
   --md-shadow-elev: 0 8px 28px rgba(15, 28, 31, 0.1);
   --md-shadow-nav: 0 10px 32px rgba(15, 28, 31, 0.14);
@@ -184,7 +184,7 @@
   --md-outline-variant: #394447;
   --md-outline-subtle: rgba(130, 145, 148, 0.22);
   --md-scrim-soft: rgba(255, 255, 255, 0.08);
-  --md-surface-glass: rgba(14, 19, 20, 0.84);
+  --md-surface-glass: rgba(14, 19, 20, 0.94);
   --md-nav-glass: rgba(27, 34, 36, 0.92);
   --md-shadow-elev: 0 10px 30px rgba(0, 0, 0, 0.35);
   --md-shadow-nav: 0 12px 34px rgba(0, 0, 0, 0.5);

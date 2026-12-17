@@ -132,6 +132,13 @@ watch(
   }
 )
 
+watch(
+  () => [navStore.currentPage, Boolean(navStore.editingApp)],
+  () => {
+    window.scrollTo(0, 0)
+  }
+)
+
 onMounted(async () => {
   navStore.initHistoryBridge()
   settingsStore.loadSettings()
