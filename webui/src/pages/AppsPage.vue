@@ -115,23 +115,29 @@
     </div>
 
     <!-- Loading State -->
-    <div v-if="appsStore.loading && displayedApps.length === 0" class="apps-empty">
-      <div class="empty-ico-box">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
-          hourglass_top
-        </span>
-      </div>
+    <div v-if="appsStore.loading && displayedApps.length === 0" class="apps-empty m3-stagger">
+      <M3LoadingIndicator :size="60" contained label="Loading your apps" />
       <h2 class="t-title-md empty-title">Loading your apps</h2>
       <p class="t-body-sm">Checking installed apps and active profiles...</p>
     </div>
 
     <!-- Error State -->
-    <div v-else-if="appsStore.error && displayedApps.length === 0" class="apps-empty">
-      <div class="empty-ico-box">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+    <div v-else-if="appsStore.error && displayedApps.length === 0" class="apps-empty m3-stagger">
+      <M3ShapeBadge
+        shape="sunny"
+        :size="60"
+        bg="var(--md-error-container)"
+        fg="var(--md-on-error-container)"
+        animated
+      >
+        <span
+          class="material-symbols-outlined is-filled"
+          style="font-size: 28px"
+          aria-hidden="true"
+        >
           error_outline
         </span>
-      </div>
+      </M3ShapeBadge>
       <h2 class="t-title-md empty-title">Could not load installed apps</h2>
       <p class="t-body-sm">{{ appsStore.error }}</p>
       <button
@@ -148,12 +154,22 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="displayedApps.length === 0" class="apps-empty">
-      <div class="empty-ico-box">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+    <div v-else-if="displayedApps.length === 0" class="apps-empty m3-stagger">
+      <M3ShapeBadge
+        shape="cookie4"
+        :size="60"
+        bg="var(--md-primary-container)"
+        fg="var(--md-on-primary-container)"
+        animated
+      >
+        <span
+          class="material-symbols-outlined is-filled"
+          style="font-size: 28px"
+          aria-hidden="true"
+        >
           apps
         </span>
-      </div>
+      </M3ShapeBadge>
       <h2 class="t-title-md empty-title">
         {{ activeFilter === 'active' ? 'No custom apps yet' : 'No matching apps' }}
       </h2>
@@ -282,6 +298,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import TopAppBar from '../components/m3/TopAppBar.vue'
 import M3Switch from '../components/m3/M3Switch.vue'
+import M3LoadingIndicator from '../components/m3/M3LoadingIndicator.vue'
+import M3ShapeBadge from '../components/m3/M3ShapeBadge.vue'
 import { useAppsStore } from '../stores/apps'
 import { useConfigStore } from '../stores/config'
 import { useSsaidStore } from '../stores/ssaid'
@@ -565,6 +583,10 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
   gap: 12px;
 }
 
+.st-chip.is-active .material-symbols-outlined {
+  animation: m3-pop-in var(--dur-spring-fast) var(--ease-spring-fast) both;
+}
+
 .app-row {
   padding: 15px 16px;
   display: flex;
@@ -583,6 +605,7 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
 
 .app-row.is-overridden {
   background: var(--md-surface-container);
+  box-shadow: inset 3px 0 0 var(--md-primary);
 }
 
 .app-row-top {
@@ -609,6 +632,17 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
+  transition:
+    border-radius var(--dur-spring) var(--ease-spring),
+    transform var(--dur-spring) var(--ease-spring);
+}
+
+.app-row.is-overridden .app-icon-box {
+  border-radius: 22px 22px 22px 8px;
+}
+
+.app-row:hover .app-icon-box {
+  transform: scale(1.04);
 }
 
 .app-icon-box--primary {
@@ -709,23 +743,13 @@ async function onToggleAppSwitch(app: InstalledApp, next: boolean) {
   padding: 44px 20px;
   border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   text-align: center;
   color: var(--md-on-surface-variant);
-}
-
-.empty-ico-box {
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
-  background: var(--md-surface-container-high);
-  color: var(--md-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .empty-title {

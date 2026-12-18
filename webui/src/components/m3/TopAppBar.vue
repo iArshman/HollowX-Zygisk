@@ -1,15 +1,22 @@
 <template>
-  <header class="st-topbar">
+  <header class="st-topbar" :class="{ 'is-scrolled': isScrolled }">
     <div v-if="!title" class="st-topbar-brand">
-      <div class="st-brand-badge" :class="{ 'is-live': isEngineLive }">
+      <M3ShapeBadge
+        :shape="isEngineLive ? 'cookie9' : 'pentagon'"
+        :size="46"
+        :bg="isEngineLive ? 'var(--md-primary-container)' : 'var(--md-surface-container-high)'"
+        :fg="isEngineLive ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)'"
+        animated
+        :slow-spin="isEngineLive"
+      >
         <span
           class="material-symbols-outlined is-filled"
-          style="font-size: 22px"
+          style="font-size: 21px"
           aria-hidden="true"
         >
           shield_person
         </span>
-      </div>
+      </M3ShapeBadge>
       <div class="st-brand-text">
         <div class="st-brand-line">
           <h1 class="t-headline-md st-brand-title">HollowX</h1>
@@ -68,8 +75,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import M3Sheet from './M3Sheet.vue'
+import M3ShapeBadge from './M3ShapeBadge.vue'
 import { useConfigStore } from '../../stores/config'
 import { useSsaidStore } from '../../stores/ssaid'
 import { rebootAndroidDevice } from '../../utils/hardwareProps'
@@ -84,6 +92,7 @@ defineProps<{
 const configStore = useConfigStore()
 const ssaidStore = useSsaidStore()
 const rebootConfirmOpen = ref(false)
+const isScrolled = ref(false)
 
 const isEngineLive = computed(
   () =>
@@ -92,6 +101,19 @@ const isEngineLive = computed(
       configStore.configuredPackages.length > 0 ||
       ssaidStore.targetCount > 0)
 )
+
+function onScroll() {
+  isScrolled.value = window.scrollY > 10
+}
+
+onMounted(() => {
+  onScroll()
+  window.addEventListener('scroll', onScroll, { passive: true })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
+})
 
 async function confirmReboot() {
   rebootConfirmOpen.value = false
@@ -110,13 +132,23 @@ async function confirmReboot() {
   top: 0;
   z-index: 20;
   background: var(--md-surface-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid transparent;
   padding: calc(14px + var(--safe-top)) 16px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  transition:
+    background var(--dur-state) var(--ease-state),
+    border-color var(--dur-state) var(--ease-state),
+    box-shadow var(--dur-state) var(--ease-state);
+}
+
+.st-topbar.is-scrolled {
+  background: var(--md-nav-glass);
+  border-bottom-color: var(--md-outline-subtle);
 }
 
 @media (min-width: 840px) {
@@ -140,28 +172,6 @@ async function confirmReboot() {
   flex: 1;
 }
 
-.st-brand-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 15px;
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface-variant);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition:
-    background var(--dur-spring) var(--ease-spring),
-    color var(--dur-spring) var(--ease-spring),
-    border-radius var(--dur-spring) var(--ease-spring);
-}
-
-.st-brand-badge.is-live {
-  border-radius: 22px 14px 22px 14px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-}
-
 .st-brand-text {
   min-width: 0;
   display: flex;
@@ -182,10 +192,11 @@ async function confirmReboot() {
 }
 
 .st-ver-pill {
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: var(--md-shape-full);
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface-variant);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-weight: 600;
 }
 
 .st-page-title {
@@ -210,13 +221,22 @@ async function confirmReboot() {
 
 .reboot-dot {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 9px;
+  right: 9px;
   width: 8px;
   height: 8px;
   border-radius: 9999px;
   background: var(--md-warning);
   border: 1.5px solid var(--md-warning-container);
+}
+
+.reboot-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  background: var(--md-warning);
+  animation: m3-pulse-ring 2s var(--ease-enter) infinite;
 }
 
 .reboot-copy {

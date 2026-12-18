@@ -14,12 +14,12 @@
   >
     <span class="st-switch-thumb" :class="{ 'is-on': modelValue }">
       <span
-        v-if="modelValue"
         class="material-symbols-outlined st-switch-ico"
+        :class="modelValue ? 'st-switch-ico--on' : 'st-switch-ico--off'"
         :style="{ fontSize: size === 'lg' ? '15px' : '13px' }"
         aria-hidden="true"
       >
-        check
+        {{ modelValue ? 'check' : 'close' }}
       </span>
     </span>
   </button>
@@ -61,17 +61,18 @@ function toggle() {
   border: 2px solid var(--md-outline);
   transition:
     background var(--dur-state) var(--ease-state),
-    border-color var(--dur-state) var(--ease-state);
+    border-color var(--dur-state) var(--ease-state),
+    transform var(--dur-fast) var(--ease-state);
 }
 
 .st-switch--md {
   width: 52px;
-  height: 30px;
+  height: 32px;
 }
 
 .st-switch--lg {
   width: 60px;
-  height: 34px;
+  height: 36px;
 }
 
 .st-switch.is-on {
@@ -90,44 +91,73 @@ function toggle() {
 }
 
 .st-switch-thumb {
+  position: relative;
   border-radius: var(--md-shape-full);
   background: var(--md-outline);
+  color: var(--md-surface-container-highest);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition:
     transform var(--dur-spring) var(--ease-spring),
     width var(--dur-spring) var(--ease-spring),
     height var(--dur-spring) var(--ease-spring),
-    background var(--dur-state) var(--ease-state);
+    background var(--dur-state) var(--ease-state),
+    color var(--dur-state) var(--ease-state);
 }
 
 .st-switch--md .st-switch-thumb {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   transform: translateX(5px);
 }
 
 .st-switch--md .st-switch-thumb.is-on {
-  width: 22px;
-  height: 22px;
-  transform: translateX(24px);
+  width: 24px;
+  height: 24px;
+  transform: translateX(22px);
   background: var(--md-on-primary);
   color: var(--md-primary);
 }
 
+/* Signature M3 Expressive press squish */
+.st-switch--md:active:not(:disabled) .st-switch-thumb {
+  width: 24px;
+  height: 24px;
+  transform: translateX(2px);
+}
+
+.st-switch--md:active:not(:disabled) .st-switch-thumb.is-on {
+  width: 28px;
+  height: 26px;
+  transform: translateX(18px);
+}
+
 .st-switch--lg .st-switch-thumb {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   transform: translateX(6px);
 }
 
 .st-switch--lg .st-switch-thumb.is-on {
-  width: 26px;
-  height: 26px;
-  transform: translateX(28px);
+  width: 28px;
+  height: 28px;
+  transform: translateX(26px);
   background: var(--md-on-primary);
   color: var(--md-primary);
+}
+
+.st-switch--lg:active:not(:disabled) .st-switch-thumb {
+  width: 26px;
+  height: 26px;
+  transform: translateX(3px);
+}
+
+.st-switch--lg:active:not(:disabled) .st-switch-thumb.is-on {
+  width: 32px;
+  height: 28px;
+  transform: translateX(22px);
 }
 
 .st-switch-ico {
@@ -136,5 +166,18 @@ function toggle() {
     'wght' 700,
     'GRAD' 0,
     'opsz' 20;
+  transition:
+    transform var(--dur-spring) var(--ease-spring),
+    opacity var(--dur-fast) var(--ease-state);
+}
+
+.st-switch-ico--off {
+  opacity: 0.72;
+  transform: scale(0.85);
+}
+
+.st-switch-ico--on {
+  opacity: 1;
+  transform: scale(1);
 }
 </style>

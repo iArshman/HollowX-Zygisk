@@ -1,77 +1,87 @@
 <template>
   <div class="app-root">
-    <!-- Full-page Contextual App Spoofing Config Screen -->
-    <AppSpoofingConfigView v-if="navStore.editingApp" :app="navStore.editingApp" />
+    <Transition name="m3-subview" mode="out-in">
+      <!-- Full-page Contextual App Spoofing Config Screen -->
+      <AppSpoofingConfigView
+        v-if="navStore.editingApp"
+        :key="`edit-${navStore.editingApp.packageName}`"
+        :app="navStore.editingApp"
+      />
 
-    <!-- Main Adaptive 4-Tab Material 3 Expressive Shell -->
-    <div v-else class="app-layout">
-      <!-- Expanded Screen Navigation Rail (>= 840px) -->
-      <nav aria-label="Primary navigation" class="m3-rail">
-        <div class="m3-rail-items">
-          <button
-            v-for="tab in navTabs"
-            :key="tab.id"
-            type="button"
-            class="st-nav-item"
-            :class="{ 'is-active': navStore.currentPage === tab.id }"
-            :aria-current="navStore.currentPage === tab.id ? 'page' : undefined"
-            @click="navStore.navigateTo(tab.id)"
-          >
-            <span class="st-nav-pill">
-              <span
-                class="material-symbols-outlined"
-                :class="{ 'is-filled': navStore.currentPage === tab.id }"
-                style="font-size: 22px"
-                aria-hidden="true"
-              >
-                {{ tab.icon }}
+      <!-- Main Adaptive 4-Tab Material 3 Expressive Shell -->
+      <div v-else key="main-shell" class="app-layout">
+        <!-- Expanded Screen Navigation Rail (>= 840px) -->
+        <nav aria-label="Primary navigation" class="m3-rail">
+          <div class="m3-rail-items">
+            <button
+              v-for="tab in navTabs"
+              :key="tab.id"
+              type="button"
+              class="st-nav-item"
+              :class="{ 'is-active': navStore.currentPage === tab.id }"
+              :aria-current="navStore.currentPage === tab.id ? 'page' : undefined"
+              @click="navStore.navigateTo(tab.id)"
+            >
+              <span class="st-nav-pill">
+                <span
+                  class="material-symbols-outlined st-nav-ico"
+                  :class="{ 'is-filled': navStore.currentPage === tab.id }"
+                  style="font-size: 22px"
+                  aria-hidden="true"
+                >
+                  {{ tab.icon }}
+                </span>
+                <span v-if="tab.id === 'apps' && activeAppsBadge > 0" class="nav-badge tabular">
+                  {{ activeAppsBadge > 99 ? '99+' : activeAppsBadge }}
+                </span>
               </span>
-              <span v-if="tab.id === 'apps' && activeAppsBadge > 0" class="nav-badge tabular">
-                {{ activeAppsBadge > 99 ? '99+' : activeAppsBadge }}
-              </span>
-            </span>
-            <span class="t-label-md st-nav-label">{{ tab.label }}</span>
-          </button>
-        </div>
-      </nav>
-
-      <div class="st-shell">
-        <StatusPage v-if="navStore.currentPage === 'status'" />
-        <AppsPage v-else-if="navStore.currentPage === 'apps'" />
-        <IdentityPage v-else-if="navStore.currentPage === 'identity'" />
-        <SettingsPage v-else />
-      </div>
-
-      <!-- Compact/Medium Floating Material 3 Expressive Navigation Dock -->
-      <div class="m3-dock-wrap">
-        <nav aria-label="Primary navigation" class="st-bottom-nav">
-          <button
-            v-for="tab in navTabs"
-            :key="tab.id"
-            type="button"
-            class="st-nav-item"
-            :class="{ 'is-active': navStore.currentPage === tab.id }"
-            :aria-current="navStore.currentPage === tab.id ? 'page' : undefined"
-            @click="navStore.navigateTo(tab.id)"
-          >
-            <span class="st-nav-pill">
-              <span
-                class="material-symbols-outlined"
-                :class="{ 'is-filled': navStore.currentPage === tab.id }"
-                style="font-size: 22px"
-                aria-hidden="true"
-              >
-                {{ tab.icon }}
-              </span>
-              <span v-if="tab.id === 'apps' && activeAppsBadge > 0" class="nav-badge tabular">
-                {{ activeAppsBadge > 99 ? '99+' : activeAppsBadge }}
-              </span>
-            </span>
-            <span class="t-label-md st-nav-label">{{ tab.label }}</span>
-          </button>
+              <span class="t-label-md st-nav-label">{{ tab.label }}</span>
+            </button>
+          </div>
         </nav>
+
+        <div class="st-shell">
+          <Transition :name="tabTransitionName" mode="out-in">
+            <div :key="navStore.currentPage" class="page-frame">
+              <StatusPage v-if="navStore.currentPage === 'status'" />
+              <AppsPage v-else-if="navStore.currentPage === 'apps'" />
+              <IdentityPage v-else-if="navStore.currentPage === 'identity'" />
+              <SettingsPage v-else />
+            </div>
+          </Transition>
+        </div>
+
+        <!-- Compact/Medium Floating Material 3 Expressive Navigation Dock -->
+        <div class="m3-dock-wrap">
+          <nav aria-label="Primary navigation" class="st-bottom-nav">
+            <button
+              v-for="tab in navTabs"
+              :key="tab.id"
+              type="button"
+              class="st-nav-item"
+              :class="{ 'is-active': navStore.currentPage === tab.id }"
+              :aria-current="navStore.currentPage === tab.id ? 'page' : undefined"
+              @click="navStore.navigateTo(tab.id)"
+            >
+              <span class="st-nav-pill">
+                <span
+                  class="material-symbols-outlined st-nav-ico"
+                  :class="{ 'is-filled': navStore.currentPage === tab.id }"
+                  style="font-size: 22px"
+                  aria-hidden="true"
+                >
+                  {{ tab.icon }}
+                </span>
+                <span v-if="tab.id === 'apps' && activeAppsBadge > 0" class="nav-badge tabular">
+                  {{ activeAppsBadge > 99 ? '99+' : activeAppsBadge }}
+                </span>
+              </span>
+              <span class="t-label-md st-nav-label">{{ tab.label }}</span>
+            </button>
+          </nav>
+        </div>
       </div>
-    </div>
+    </Transition>
 
     <!-- Shared Global & Health Sheets -->
     <GlobalProfileSheet v-model="globalSheetOpen" />
@@ -104,6 +114,7 @@ const navStore = useNavigationStore()
 
 const globalSheetOpen = ref(false)
 const healthSheetOpen = ref(false)
+const tabTransitionName = ref<'m3-tab-forward' | 'm3-tab-back'>('m3-tab-forward')
 
 const navTabs: { id: PageName; label: string; icon: string }[] = [
   { id: 'status', label: 'Home', icon: 'home' },
@@ -117,6 +128,15 @@ const activeAppsBadge = computed(() => {
   for (const t of ssaidStore.targets) pkgs.add(t.package)
   return pkgs.size
 })
+
+watch(
+  () => navStore.currentPage,
+  (next, prev) => {
+    const nextIdx = navTabs.findIndex((t) => t.id === next)
+    const prevIdx = navTabs.findIndex((t) => t.id === prev)
+    tabTransitionName.value = nextIdx < prevIdx ? 'm3-tab-back' : 'm3-tab-forward'
+  }
+)
 
 watch(
   () => navStore.openGlobalSheetTrigger,
@@ -156,11 +176,19 @@ onMounted(async () => {
   width: 100%;
   background: var(--md-surface);
   color: var(--md-on-surface);
+  overflow-x: clip;
 }
 
 .app-layout {
   min-height: 100dvh;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-frame {
+  width: 100%;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -186,8 +214,8 @@ onMounted(async () => {
   width: 100%;
   max-width: 460px;
   background: var(--md-nav-glass);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
   border: 1px solid var(--md-outline-subtle);
   border-radius: var(--md-shape-full);
   box-shadow: var(--md-shadow-nav);
@@ -214,6 +242,10 @@ onMounted(async () => {
   color: var(--md-on-surface);
 }
 
+.st-nav-item:hover .st-nav-pill::before {
+  opacity: 0.08;
+}
+
 .st-nav-item.is-active {
   color: var(--md-on-surface);
 }
@@ -227,35 +259,64 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
   transition:
     background var(--dur-spring) var(--ease-spring),
     color var(--dur-state) var(--ease-state),
-    transform var(--dur-spring) var(--ease-spring);
+    transform var(--dur-spring-fast) var(--ease-spring-fast),
+    padding var(--dur-spring) var(--ease-spring);
+}
+
+.st-nav-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-state) var(--ease-state);
+}
+
+.st-nav-ico {
+  position: relative;
+  z-index: 1;
+  transition: transform var(--dur-spring) var(--ease-spring);
 }
 
 .st-nav-item:active .st-nav-pill {
-  transform: scale(0.92);
+  transform: scale(0.9);
 }
 
 .st-nav-item.is-active .st-nav-pill {
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-primary) 16%, transparent);
+}
+
+.st-nav-item.is-active .st-nav-ico {
+  transform: scale(1.12);
 }
 
 .st-nav-label {
   font-size: 11.5px;
   line-height: 14px;
   color: inherit;
+  transition:
+    font-weight var(--dur-state) var(--ease-state),
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .st-nav-item.is-active .st-nav-label {
   font-weight: 700;
+  color: var(--md-on-surface);
 }
 
 .nav-badge {
   position: absolute;
-  top: -2px;
-  right: 6px;
+  top: -3px;
+  right: 5px;
+  z-index: 2;
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
@@ -266,6 +327,8 @@ onMounted(async () => {
   line-height: 17px;
   font-weight: 700;
   text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  animation: m3-pop-in var(--dur-spring) var(--ease-spring) both;
 }
 
 @media (min-width: 840px) {

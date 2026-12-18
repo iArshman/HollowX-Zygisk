@@ -47,16 +47,23 @@ import { activeToast, dismissToast } from '../../utils/toast'
   align-items: center;
   gap: 10px;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-state);
+}
+
+.m3-toast:active {
+  transform: scale(0.97);
 }
 
 .m3-toast-ico {
   font-size: 20px;
   flex-shrink: 0;
+  animation: m3-pop-in var(--dur-spring) var(--ease-spring) both;
 }
 
 .m3-toast-msg {
   min-width: 0;
   flex: 1;
+  font-weight: 500;
 }
 
 .m3-toast--error {
@@ -69,16 +76,25 @@ import { activeToast, dismissToast } from '../../utils/toast'
   color: var(--md-on-success-container);
 }
 
-.m3-toast-enter-active,
-.m3-toast-leave-active {
+.m3-toast-enter-active {
   transition:
-    opacity 180ms ease,
-    transform 260ms var(--ease-spring);
+    opacity 200ms var(--ease-state),
+    transform var(--dur-spring) var(--ease-spring);
 }
 
-.m3-toast-enter-from,
+.m3-toast-leave-active {
+  transition:
+    opacity 160ms var(--ease-exit),
+    transform 180ms var(--ease-exit);
+}
+
+.m3-toast-enter-from {
+  opacity: 0;
+  transform: translateY(20px) scale(0.92);
+}
+
 .m3-toast-leave-to {
   opacity: 0;
-  transform: translateY(16px) scale(0.96);
+  transform: translateY(10px) scale(0.96);
 }
 </style>

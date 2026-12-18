@@ -1,7 +1,7 @@
 <template>
   <TopAppBar />
 
-  <main class="st-main">
+  <main class="st-main m3-stagger">
     <!-- 1. Sculptural Material 3 Expressive Hero Identity Stage -->
     <section class="hero-stage" :class="heroToneClass" aria-labelledby="hero-device-heading">
       <div class="hero-top">
@@ -26,7 +26,14 @@
       </div>
 
       <div class="hero-identity">
-        <div class="hero-emblem" :class="{ 'is-active': configStore.isGlobalEnabled }">
+        <M3ShapeBadge
+          :shape="heroBadgeShape"
+          :size="60"
+          bg="var(--hero-emblem-bg)"
+          fg="var(--hero-emblem-fg)"
+          animated
+          :slow-spin="configStore.isGlobalEnabled && !ssaidStore.safeMode"
+        >
           <span
             class="material-symbols-outlined is-filled"
             style="font-size: 28px"
@@ -34,7 +41,7 @@
           >
             {{ ssaidStore.safeMode ? 'gpp_maybe' : 'smartphone' }}
           </span>
-        </div>
+        </M3ShapeBadge>
 
         <div class="hero-copy">
           <span class="t-label-sm hero-kicker">{{ heroKicker }}</span>
@@ -52,10 +59,10 @@
         </span>
       </div>
 
-      <div class="hero-actions">
+      <div class="m3-connected-group hero-actions">
         <button
           type="button"
-          class="hero-btn hero-btn--primary"
+          class="m3-conn-btn hero-btn hero-btn--primary"
           @click="navStore.requestGlobalSheet()"
         >
           <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
@@ -64,7 +71,11 @@
           <span>{{ configStore.isGlobalEnabled ? 'Switch Profile' : 'Choose Profile' }}</span>
         </button>
 
-        <button type="button" class="hero-btn hero-btn--tonal" @click="navStore.navigateTo('apps')">
+        <button
+          type="button"
+          class="m3-conn-btn hero-btn hero-btn--tonal"
+          @click="navStore.navigateTo('apps')"
+        >
           <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
             apps
           </span>
@@ -77,7 +88,13 @@
     <section class="bento-grid" aria-label="Quick overview">
       <button type="button" class="metric-tile" @click="navStore.navigateTo('apps')">
         <div class="metric-top">
-          <div class="metric-ico metric-ico--primary">
+          <M3ShapeBadge
+            shape="cookie4"
+            :size="44"
+            bg="var(--md-primary-container)"
+            fg="var(--md-on-primary-container)"
+            animated
+          >
             <span
               class="material-symbols-outlined is-filled"
               style="font-size: 20px"
@@ -85,7 +102,7 @@
             >
               tune
             </span>
-          </div>
+          </M3ShapeBadge>
           <span
             class="material-symbols-outlined metric-arrow"
             style="font-size: 18px"
@@ -103,7 +120,13 @@
 
       <button type="button" class="metric-tile" @click="navStore.navigateTo('identity')">
         <div class="metric-top">
-          <div class="metric-ico metric-ico--tertiary">
+          <M3ShapeBadge
+            shape="cookie9"
+            :size="44"
+            bg="var(--md-tertiary-container)"
+            fg="var(--md-on-tertiary-container)"
+            animated
+          >
             <span
               class="material-symbols-outlined is-filled"
               style="font-size: 20px"
@@ -111,7 +134,7 @@
             >
               fingerprint
             </span>
-          </div>
+          </M3ShapeBadge>
           <span
             class="material-symbols-outlined metric-arrow"
             style="font-size: 18px"
@@ -141,9 +164,20 @@
       :class="{ 'is-warn': hasHealthWarning || ssaidStore.pendingReboot }"
       @click="navStore.requestHealthSheet()"
     >
-      <div
-        class="health-icon-wrap"
-        :class="{ 'is-warn': hasHealthWarning || ssaidStore.pendingReboot }"
+      <M3ShapeBadge
+        :shape="hasHealthWarning || ssaidStore.pendingReboot ? 'sunny' : 'cookie9'"
+        :size="44"
+        :bg="
+          hasHealthWarning || ssaidStore.pendingReboot
+            ? 'var(--md-warning)'
+            : 'var(--md-success-container)'
+        "
+        :fg="
+          hasHealthWarning || ssaidStore.pendingReboot
+            ? 'var(--md-on-warning)'
+            : 'var(--md-on-success-container)'
+        "
+        animated
       >
         <span
           class="material-symbols-outlined is-filled"
@@ -160,7 +194,7 @@
                   : 'verified_user'
           }}
         </span>
-      </div>
+      </M3ShapeBadge>
       <div class="health-copy">
         <div class="t-title-sm health-title truncate">{{ healthTitle }}</div>
         <div class="t-body-sm health-sub truncate">{{ healthSubtitle }}</div>
@@ -204,28 +238,30 @@
           </p>
         </div>
 
-        <div class="id-toggle" role="tablist" aria-label="Identity view mode">
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="identityView === 'spoofed'"
-            class="id-toggle-btn t-label-md"
-            :class="{ 'is-active': identityView === 'spoofed' }"
-            @click="identityView = 'spoofed'"
-          >
-            Active
-          </button>
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="identityView === 'original'"
-            class="id-toggle-btn t-label-md"
-            :class="{ 'is-active': identityView === 'original' }"
-            @click="identityView = 'original'"
-          >
-            Real
-          </button>
+        <div class="id-seg-wrap">
+          <M3Segmented
+            :model-value="identityView"
+            :options="[
+              { value: 'spoofed', label: 'Active' },
+              { value: 'original', label: 'Real' },
+            ]"
+            @update:model-value="onIdentityViewChange"
+          />
         </div>
+      </div>
+
+      <!-- M3E Wavy Disguise Coverage Indicator -->
+      <div v-if="identityView === 'spoofed' && liveRows.length > 0" class="coverage-bar">
+        <M3WavyProgress
+          variant="linear"
+          :value="spoofedCoverage"
+          :wavy="spoofedCoverage > 0 && spoofedCoverage < 1"
+          :width="320"
+          :thickness="4"
+          :color="spoofedFieldCount > 0 ? 'var(--md-primary)' : 'var(--md-outline)'"
+          track-color="var(--md-surface-container-highest)"
+          label="Identity disguise coverage"
+        />
       </div>
 
       <!-- Segmented Material 3 Expressive Property Rows -->
@@ -285,8 +321,13 @@
             showAllProps ? 'Show fewer details' : `Show all ${activeInspectorRows.length} details`
           }}
         </span>
-        <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
-          {{ showAllProps ? 'expand_less' : 'expand_more' }}
+        <span
+          class="material-symbols-outlined expand-chev"
+          :class="{ 'is-open': showAllProps }"
+          style="font-size: 18px"
+          aria-hidden="true"
+        >
+          expand_more
         </span>
       </button>
     </section>
@@ -297,6 +338,9 @@
 import { computed, onMounted, ref } from 'vue'
 import TopAppBar from '../components/m3/TopAppBar.vue'
 import M3Switch from '../components/m3/M3Switch.vue'
+import M3Segmented from '../components/m3/M3Segmented.vue'
+import M3ShapeBadge from '../components/m3/M3ShapeBadge.vue'
+import M3WavyProgress from '../components/m3/M3WavyProgress.vue'
 import { useConfigStore } from '../stores/config'
 import { useAppsStore } from '../stores/apps'
 import { useSsaidStore } from '../stores/ssaid'
@@ -305,6 +349,7 @@ import { evaluateDeviceSafety } from '../utils/propSafety'
 import { readRealHardwareInfo, type RealHardwareInfo } from '../utils/hardwareProps'
 import { OFFLINE_DEVICE_PRESETS, presetToTemplate } from '../utils/offlinePresets'
 import { showToast } from '../utils/toast'
+import type { ExpressiveShapeName } from '../utils/m3eShapes'
 import type { DeviceInfo } from '../types'
 
 const COMPACT_ROW_LIMIT = 6
@@ -409,6 +454,12 @@ const heroToneClass = computed(() => {
   if (ssaidStore.safeMode) return 'hero-stage--warn'
   if (configStore.isGlobalEnabled) return 'hero-stage--active'
   return 'hero-stage--idle'
+})
+
+const heroBadgeShape = computed<ExpressiveShapeName>(() => {
+  if (ssaidStore.safeMode) return 'sunny'
+  if (configStore.isGlobalEnabled) return 'softBurst'
+  return 'pentagon'
 })
 
 const heroStatusIcon = computed(() => {
@@ -657,6 +708,13 @@ const liveRows = computed<LiveRow[]>(() => {
 })
 
 const spoofedFieldCount = computed(() => liveRows.value.filter((r) => r.spoofed).length)
+const spoofedCoverage = computed(() =>
+  liveRows.value.length > 0 ? spoofedFieldCount.value / liveRows.value.length : 0
+)
+
+function onIdentityViewChange(val: string) {
+  identityView.value = val === 'original' ? 'original' : 'spoofed'
+}
 
 const originalRows = computed<LiveRow[]>(() => {
   const hw = realHardware.value
@@ -881,30 +939,21 @@ async function onToggleGlobal(next: boolean) {
 .hero-actions {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
-  gap: 10px;
   padding-top: 2px;
 }
 
 .hero-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 46px;
+  min-height: 48px;
   padding: 10px 16px;
-  border-radius: var(--md-shape-full);
   font-size: 13.5px;
   font-weight: 600;
   white-space: nowrap;
-  transition:
-    transform var(--dur-state) var(--ease-state),
-    border-radius var(--dur-spring) var(--ease-spring),
-    opacity var(--dur-state) var(--ease-state);
-}
-
-.hero-btn:active {
-  transform: scale(0.97);
-  border-radius: 16px;
 }
 
 .hero-btn--primary {
@@ -925,6 +974,8 @@ async function onToggleGlobal(next: boolean) {
 }
 
 .metric-tile {
+  position: relative;
+  overflow: hidden;
   border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
   border: 1px solid var(--md-outline-subtle);
@@ -937,16 +988,24 @@ async function onToggleGlobal(next: boolean) {
   transition:
     background var(--dur-state) var(--ease-state),
     transform var(--dur-spring) var(--ease-spring),
-    border-radius var(--dur-spring) var(--ease-spring);
+    border-radius var(--dur-spring) var(--ease-spring),
+    border-color var(--dur-state) var(--ease-state);
 }
 
 .metric-tile:hover {
   background: var(--md-surface-container);
+  transform: translateY(-2px);
+}
+
+.metric-tile:hover .metric-arrow {
+  transform: translate(2px, -2px);
+  opacity: 1;
+  color: var(--md-primary);
 }
 
 .metric-tile:active {
-  transform: scale(0.97);
-  border-radius: 18px;
+  transform: scale(0.96);
+  border-radius: calc(var(--md-shape-md) + 4px);
 }
 
 .metric-top {
@@ -956,28 +1015,13 @@ async function onToggleGlobal(next: boolean) {
   gap: 8px;
 }
 
-.metric-ico {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.metric-ico--primary {
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-}
-
-.metric-ico--tertiary {
-  background: var(--md-tertiary-container);
-  color: var(--md-on-tertiary-container);
-}
-
 .metric-arrow {
   color: var(--md-on-surface-variant);
   opacity: 0.7;
+  transition:
+    transform var(--dur-spring) var(--ease-spring),
+    color var(--dur-state) var(--ease-state),
+    opacity var(--dur-state) var(--ease-state);
 }
 
 .metric-body {
@@ -1003,8 +1047,8 @@ async function onToggleGlobal(next: boolean) {
 /* 3. System Health & Boot-Guard Bar */
 .health-bar {
   width: 100%;
-  min-height: 64px;
-  border-radius: 22px;
+  min-height: 66px;
+  border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
   border: 1px solid var(--md-outline-subtle);
   padding: 12px 14px;
@@ -1014,7 +1058,8 @@ async function onToggleGlobal(next: boolean) {
   text-align: left;
   transition:
     background var(--dur-state) var(--ease-state),
-    transform var(--dur-state) var(--ease-state);
+    transform var(--dur-spring-fast) var(--ease-spring-fast),
+    border-radius var(--dur-spring) var(--ease-spring);
 }
 
 .health-bar:hover {
@@ -1022,29 +1067,13 @@ async function onToggleGlobal(next: boolean) {
 }
 
 .health-bar:active {
-  transform: scale(0.985);
+  transform: scale(0.98);
+  border-radius: var(--md-shape-md);
 }
 
 .health-bar.is-warn {
   background: var(--md-warning-container);
   border-color: transparent;
-}
-
-.health-icon-wrap {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--md-shape-full);
-  background: var(--md-success-container);
-  color: var(--md-on-success-container);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.health-icon-wrap.is-warn {
-  background: var(--md-warning);
-  color: var(--md-on-warning);
 }
 
 .health-copy {
@@ -1125,27 +1154,19 @@ async function onToggleGlobal(next: boolean) {
   color: var(--md-on-surface-variant);
 }
 
-.id-toggle {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--md-shape-full);
-  background: var(--md-surface-container-high);
+.id-seg-wrap {
+  width: 164px;
   flex-shrink: 0;
 }
 
-.id-toggle-btn {
-  min-height: 34px;
-  padding: 5px 14px;
-  border-radius: var(--md-shape-full);
-  color: var(--md-on-surface-variant);
-  transition:
-    background var(--dur-spring) var(--ease-spring),
-    color var(--dur-state) var(--ease-state);
+.coverage-bar {
+  padding: 0 4px 4px;
+  display: flex;
+  align-items: center;
 }
 
-.id-toggle-btn.is-active {
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
+.coverage-bar :deep(.m3-wavy-wrap) {
+  width: 100%;
 }
 
 .prop-row {
@@ -1223,7 +1244,7 @@ async function onToggleGlobal(next: boolean) {
 
 .expand-props-btn {
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   margin-top: 2px;
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
@@ -1234,7 +1255,8 @@ async function onToggleGlobal(next: boolean) {
   gap: 6px;
   transition:
     background var(--dur-state) var(--ease-state),
-    transform var(--dur-state) var(--ease-state);
+    transform var(--dur-spring-fast) var(--ease-spring-fast),
+    border-radius var(--dur-spring) var(--ease-spring);
 }
 
 .expand-props-btn:hover {
@@ -1243,6 +1265,15 @@ async function onToggleGlobal(next: boolean) {
 
 .expand-props-btn:active {
   transform: scale(0.98);
+  border-radius: var(--md-shape-md);
+}
+
+.expand-chev {
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+.expand-chev.is-open {
+  transform: rotate(180deg);
 }
 
 .break-all {

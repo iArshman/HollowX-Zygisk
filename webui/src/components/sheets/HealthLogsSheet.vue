@@ -9,23 +9,25 @@
     <article v-if="configStore.configHealthError" class="hl-card hl-card--error">
       <div class="hl-head">
         <div class="hl-title-wrap">
-          <span
-            class="material-symbols-outlined hl-ico hl-ico--err"
-            style="font-size: 22px"
-            aria-hidden="true"
-          >
-            error
-          </span>
+          <M3ShapeBadge shape="sunny" :size="42" bg="var(--md-error)" fg="var(--md-on-error)">
+            <span
+              class="material-symbols-outlined is-filled"
+              style="font-size: 20px"
+              aria-hidden="true"
+            >
+              error
+            </span>
+          </M3ShapeBadge>
           <div>
             <h3 class="t-title-md hl-title">Configuration Problem</h3>
             <p class="t-body-sm hl-sub">{{ configStore.configHealthError }}</p>
           </div>
         </div>
       </div>
-      <div class="hl-log-actions">
+      <div class="m3-connected-group hl-log-actions">
         <button
           type="button"
-          class="st-pill-btn st-pill-btn--primary"
+          class="m3-conn-btn st-pill-btn st-pill-btn--primary"
           :disabled="repairingConfig"
           @click="onRepairConfig"
         >
@@ -33,7 +35,7 @@
         </button>
         <button
           type="button"
-          class="st-pill-btn st-pill-btn--surface"
+          class="m3-conn-btn st-pill-btn st-pill-btn--surface"
           :disabled="repairingConfig"
           @click="onRetryLoadConfig"
         >
@@ -46,14 +48,21 @@
     <article class="hl-card">
       <div class="hl-head">
         <div class="hl-title-wrap">
-          <span
-            class="material-symbols-outlined hl-ico"
-            :class="ssaidStore.safeMode ? 'hl-ico--warn' : 'hl-ico--ok'"
-            style="font-size: 22px"
-            aria-hidden="true"
+          <M3ShapeBadge
+            :shape="ssaidStore.safeMode ? 'sunny' : 'cookie9'"
+            :size="44"
+            :bg="ssaidStore.safeMode ? 'var(--md-warning)' : 'var(--md-success-container)'"
+            :fg="ssaidStore.safeMode ? 'var(--md-on-warning)' : 'var(--md-on-success-container)'"
+            animated
           >
-            {{ ssaidStore.safeMode ? 'shield_question' : 'verified_user' }}
-          </span>
+            <span
+              class="material-symbols-outlined is-filled"
+              style="font-size: 20px"
+              aria-hidden="true"
+            >
+              {{ ssaidStore.safeMode ? 'shield_question' : 'verified_user' }}
+            </span>
+          </M3ShapeBadge>
           <div>
             <h3 class="t-title-md hl-title">Auto-Recovery Protection</h3>
             <p class="t-body-sm hl-sub">
@@ -138,10 +147,10 @@
     <article class="hl-card">
       <div class="hl-head">
         <h3 class="t-title-md hl-title">Activity Logs</h3>
-        <div class="hl-log-actions">
+        <div class="m3-connected-group hl-log-actions">
           <button
             type="button"
-            class="st-pill-btn st-pill-btn--error-text"
+            class="m3-conn-btn st-pill-btn st-pill-btn--error-text"
             :disabled="logLoading"
             @click="clearActiveLog"
           >
@@ -149,7 +158,7 @@
           </button>
           <button
             type="button"
-            class="st-pill-btn st-pill-btn--surface"
+            class="m3-conn-btn st-pill-btn st-pill-btn--surface"
             :disabled="logLoading"
             @click="loadLogs"
           >
@@ -164,6 +173,9 @@
           { value: 'guard', label: 'Startup & Stealth' },
         ]"
       />
+      <div v-if="logLoading" class="hl-wave-progress">
+        <M3WavyProgress variant="linear" :width="320" :thickness="3.5" label="Refreshing logs" />
+      </div>
       <pre class="log-box t-mono-sm">{{ logContent }}</pre>
     </article>
   </M3Sheet>
@@ -174,6 +186,8 @@ import { computed, ref, watch } from 'vue'
 import M3Sheet from '../m3/M3Sheet.vue'
 import M3Switch from '../m3/M3Switch.vue'
 import M3Segmented from '../m3/M3Segmented.vue'
+import M3ShapeBadge from '../m3/M3ShapeBadge.vue'
+import M3WavyProgress from '../m3/M3WavyProgress.vue'
 import { useConfigStore } from '../../stores/config'
 import { useSsaidStore } from '../../stores/ssaid'
 import { evaluateDeviceSafety } from '../../utils/propSafety'
@@ -356,23 +370,24 @@ async function onRetryLoadConfig() {
 }
 
 .hl-log-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   flex-shrink: 0;
 }
 
 .hl-title-wrap {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-width: 0;
   flex: 1;
 }
 
-.hl-ico {
-  flex-shrink: 0;
-  margin-top: 2px;
+.hl-wave-progress {
+  display: flex;
+  align-items: center;
+}
+
+.hl-wave-progress :deep(.m3-wavy-wrap) {
+  width: 100%;
 }
 
 .hl-card--error {
@@ -383,18 +398,6 @@ async function onRetryLoadConfig() {
 .hl-card--error .hl-title,
 .hl-card--error .hl-sub {
   color: var(--md-on-error-container);
-}
-
-.hl-ico--ok {
-  color: var(--md-success);
-}
-
-.hl-ico--warn {
-  color: var(--md-warning);
-}
-
-.hl-ico--err {
-  color: var(--md-error);
 }
 
 .hl-title {

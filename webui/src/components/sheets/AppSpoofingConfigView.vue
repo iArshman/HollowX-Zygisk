@@ -34,7 +34,7 @@
     </header>
 
     <!-- Main Config Content -->
-    <main class="cfg-main">
+    <main class="cfg-main m3-stagger">
       <!-- 1. Identity Source: Main Profile vs Custom Phone -->
       <section class="cfg-section">
         <span class="t-label-md cfg-kicker">PHONE IDENTITY</span>
@@ -106,11 +106,21 @@
         <article class="cfg-card">
           <header class="selected-head">
             <div class="selected-left">
-              <div class="selected-icon">
-                <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+              <M3ShapeBadge
+                shape="cookie9"
+                :size="48"
+                bg="var(--md-primary-container)"
+                fg="var(--md-on-primary-container)"
+                animated
+              >
+                <span
+                  class="material-symbols-outlined is-filled"
+                  style="font-size: 21px"
+                  aria-hidden="true"
+                >
                   smartphone
                 </span>
-              </div>
+              </M3ShapeBadge>
               <div class="selected-titles">
                 <span class="t-label-md selected-kicker">DISGUISED AS</span>
                 <h2 class="t-title-md selected-name truncate">{{ selectedPhoneLabel }}</h2>
@@ -366,6 +376,7 @@
           <button
             type="button"
             class="adv-toggle adv-toggle--top"
+            :aria-expanded="showAdvanced"
             @click="showAdvanced = !showAdvanced"
           >
             <div class="toggle-copy">
@@ -374,382 +385,401 @@
                 Fine-tune phone details, hardware specs, and custom properties
               </span>
             </div>
-            <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
-              {{ showAdvanced ? 'expand_less' : 'expand_more' }}
+            <span
+              class="material-symbols-outlined adv-chev"
+              :class="{ 'is-open': showAdvanced }"
+              style="font-size: 20px"
+              aria-hidden="true"
+            >
+              expand_more
             </span>
           </button>
 
-          <div v-if="showAdvanced" class="adv-panel">
-            <div class="fields-grid">
+          <Transition name="m3-expand">
+            <div v-if="showAdvanced" class="adv-panel">
+              <div class="fields-grid">
+                <div class="field-group">
+                  <label for="cfg-brand" class="t-label-md field-label">Brand</label>
+                  <input
+                    id="cfg-brand"
+                    v-model="form.brand"
+                    type="text"
+                    placeholder="google"
+                    class="st-input"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-model" class="t-label-md field-label">Model</label>
+                  <input
+                    id="cfg-model"
+                    v-model="form.model"
+                    type="text"
+                    placeholder="Pixel 9 Pro XL"
+                    class="st-input"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-device" class="t-label-md field-label">Device Codename</label>
+                  <input
+                    id="cfg-device"
+                    v-model="form.device"
+                    type="text"
+                    placeholder="komodo"
+                    class="st-input"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-manufacturer" class="t-label-md field-label">Manufacturer</label>
+                  <input
+                    id="cfg-manufacturer"
+                    v-model="form.manufacturer"
+                    type="text"
+                    placeholder="Google"
+                    class="st-input"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-board" class="t-label-md field-label">Board / Hardware</label>
+                  <input
+                    id="cfg-board"
+                    v-model="boardHardware"
+                    type="text"
+                    placeholder="qcom • pineapple"
+                    class="st-input"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-dpi" class="t-label-md field-label">Screen Density (DPI)</label>
+                  <input
+                    id="cfg-dpi"
+                    v-model="dpiInput"
+                    type="number"
+                    inputmode="numeric"
+                    placeholder="480"
+                    class="st-input tabular"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-locale" class="t-label-md field-label">Language Tag</label>
+                  <input
+                    id="cfg-locale"
+                    v-model="form.locale"
+                    type="text"
+                    placeholder="en-US"
+                    class="st-input"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-timezone" class="t-label-md field-label">Timezone</label>
+                  <input
+                    id="cfg-timezone"
+                    v-model="form.timezone"
+                    type="text"
+                    placeholder="America/New_York"
+                    class="st-input"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label class="t-label-md field-label">Android Version</label>
+                  <input
+                    v-model="form.android_version"
+                    type="text"
+                    placeholder="15"
+                    class="st-input"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">SDK Level</label>
+                  <input
+                    v-model="sdkInput"
+                    type="number"
+                    placeholder="35"
+                    class="st-input tabular"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Security Patch</label>
+                  <input
+                    v-model="form.security_patch"
+                    type="text"
+                    placeholder="2025-11-05"
+                    class="st-input"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Processor Model</label>
+                  <input
+                    v-model="form.soc_model"
+                    type="text"
+                    placeholder="SM8650"
+                    class="st-input"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Chipset Platform</label>
+                  <input
+                    v-model="form.soc_platform"
+                    type="text"
+                    placeholder="pineapple"
+                    class="st-input"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">First API Level</label>
+                  <input
+                    v-model="firstApiInput"
+                    type="number"
+                    placeholder="34"
+                    class="st-input tabular"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Serial Number</label>
+                  <div class="serial-inline">
+                    <input
+                      v-model="form.serial"
+                      type="text"
+                      placeholder="Optional serial"
+                      class="st-input"
+                    />
+                    <button
+                      type="button"
+                      class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
+                      @click="form.serial = generateRandomSerial()"
+                    >
+                      New
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <div class="field-group">
-                <label for="cfg-brand" class="t-label-md field-label">Brand</label>
-                <input
-                  id="cfg-brand"
-                  v-model="form.brand"
-                  type="text"
-                  placeholder="google"
-                  class="st-input"
+                <label for="cfg-fingerprint" class="t-label-md field-label"
+                  >System Fingerprint</label
+                >
+                <textarea
+                  id="cfg-fingerprint"
+                  v-model="form.fingerprint"
+                  rows="2"
+                  placeholder="brand/product/device:15/BUILD_ID/INC:user/release-keys"
+                  class="st-textarea"
                 />
               </div>
 
               <div class="field-group">
-                <label for="cfg-model" class="t-label-md field-label">Model</label>
-                <input
-                  id="cfg-model"
-                  v-model="form.model"
-                  type="text"
-                  placeholder="Pixel 9 Pro XL"
-                  class="st-input"
+                <label class="t-label-md field-label">Vendor Fingerprint</label>
+                <textarea
+                  v-model="form.vendor_fingerprint"
+                  rows="2"
+                  placeholder="Optional vendor fingerprint"
+                  class="st-textarea"
                 />
               </div>
 
-              <div class="field-group">
-                <label for="cfg-device" class="t-label-md field-label">Device Codename</label>
-                <input
-                  id="cfg-device"
-                  v-model="form.device"
-                  type="text"
-                  placeholder="komodo"
-                  class="st-input"
-                />
+              <div class="toggle-row adv-switch-row">
+                <div class="toggle-copy">
+                  <span class="t-title-sm copy-title">Extra Root Isolation</span>
+                  <span class="t-body-sm copy-sub">
+                    Stronger hiding for strict banking or security apps
+                  </span>
+                </div>
+                <M3Switch v-model="form.force_denylist_unmount" size="md" />
+              </div>
+
+              <div class="toggle-row adv-switch-row">
+                <div class="toggle-copy">
+                  <span class="t-title-sm copy-title">Compatibility Fallback</span>
+                  <span class="t-body-sm copy-sub">
+                    Backup method for apps that ignore standard phone profiles
+                  </span>
+                </div>
+                <M3Switch v-model="form.companion_resetprop" size="md" />
+              </div>
+
+              <div class="fields-grid">
+                <div class="field-group">
+                  <label class="t-label-md field-label">RAM (GB)</label>
+                  <input
+                    v-model="ramGbInput"
+                    type="number"
+                    placeholder="16"
+                    class="st-input tabular"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Storage (GB)</label>
+                  <input
+                    v-model="storageGbInput"
+                    type="number"
+                    placeholder="512"
+                    class="st-input tabular"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Battery (mAh)</label>
+                  <input
+                    v-model="batteryMahInput"
+                    type="number"
+                    placeholder="5000"
+                    class="st-input tabular"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Uptime (secs)</label>
+                  <input
+                    v-model="uptimeInput"
+                    type="number"
+                    placeholder="Auto"
+                    class="st-input tabular"
+                  />
+                </div>
               </div>
 
               <div class="field-group">
-                <label for="cfg-manufacturer" class="t-label-md field-label">Manufacturer</label>
-                <input
-                  id="cfg-manufacturer"
-                  v-model="form.manufacturer"
-                  type="text"
-                  placeholder="Google"
-                  class="st-input"
-                />
-              </div>
-
-              <div class="field-group">
-                <label for="cfg-board" class="t-label-md field-label">Board / Hardware</label>
-                <input
-                  id="cfg-board"
-                  v-model="boardHardware"
-                  type="text"
-                  placeholder="qcom • pineapple"
-                  class="st-input"
-                />
-              </div>
-
-              <div class="field-group">
-                <label for="cfg-dpi" class="t-label-md field-label">Screen Density (DPI)</label>
-                <input
-                  id="cfg-dpi"
-                  v-model="dpiInput"
-                  type="number"
-                  inputmode="numeric"
-                  placeholder="480"
-                  class="st-input tabular"
-                />
-              </div>
-
-              <div class="field-group">
-                <label for="cfg-locale" class="t-label-md field-label">Language Tag</label>
-                <input
-                  id="cfg-locale"
-                  v-model="form.locale"
-                  type="text"
-                  placeholder="en-US"
-                  class="st-input"
-                />
-              </div>
-
-              <div class="field-group">
-                <label for="cfg-timezone" class="t-label-md field-label">Timezone</label>
-                <input
-                  id="cfg-timezone"
-                  v-model="form.timezone"
-                  type="text"
-                  placeholder="America/New_York"
-                  class="st-input"
-                />
-              </div>
-
-              <div class="field-group">
-                <label class="t-label-md field-label">Android Version</label>
-                <input
-                  v-model="form.android_version"
-                  type="text"
-                  placeholder="15"
-                  class="st-input"
-                />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">SDK Level</label>
-                <input v-model="sdkInput" type="number" placeholder="35" class="st-input tabular" />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Security Patch</label>
-                <input
-                  v-model="form.security_patch"
-                  type="text"
-                  placeholder="2025-11-05"
-                  class="st-input"
-                />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Processor Model</label>
-                <input v-model="form.soc_model" type="text" placeholder="SM8650" class="st-input" />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Chipset Platform</label>
-                <input
-                  v-model="form.soc_platform"
-                  type="text"
-                  placeholder="pineapple"
-                  class="st-input"
-                />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">First API Level</label>
-                <input
-                  v-model="firstApiInput"
-                  type="number"
-                  placeholder="34"
-                  class="st-input tabular"
-                />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Serial Number</label>
+                <label class="t-label-md field-label">Wi-Fi Address</label>
                 <div class="serial-inline">
                   <input
-                    v-model="form.serial"
+                    v-model="form.wifi_mac"
                     type="text"
-                    placeholder="Optional serial"
-                    class="st-input"
+                    placeholder="02:xx:xx:xx:xx:xx"
+                    class="st-input t-mono-sm"
                   />
                   <button
                     type="button"
                     class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
-                    @click="form.serial = generateRandomSerial()"
+                    @click="form.wifi_mac = generateRandomWifiMac()"
                   >
                     New
                   </button>
                 </div>
               </div>
-            </div>
 
-            <div class="field-group">
-              <label for="cfg-fingerprint" class="t-label-md field-label">System Fingerprint</label>
-              <textarea
-                id="cfg-fingerprint"
-                v-model="form.fingerprint"
-                rows="2"
-                placeholder="brand/product/device:15/BUILD_ID/INC:user/release-keys"
-                class="st-textarea"
-              />
-            </div>
-
-            <div class="field-group">
-              <label class="t-label-md field-label">Vendor Fingerprint</label>
-              <textarea
-                v-model="form.vendor_fingerprint"
-                rows="2"
-                placeholder="Optional vendor fingerprint"
-                class="st-textarea"
-              />
-            </div>
-
-            <div class="toggle-row adv-switch-row">
-              <div class="toggle-copy">
-                <span class="t-title-sm copy-title">Extra Root Isolation</span>
-                <span class="t-body-sm copy-sub">
-                  Stronger hiding for strict banking or security apps
-                </span>
-              </div>
-              <M3Switch v-model="form.force_denylist_unmount" size="md" />
-            </div>
-
-            <div class="toggle-row adv-switch-row">
-              <div class="toggle-copy">
-                <span class="t-title-sm copy-title">Compatibility Fallback</span>
-                <span class="t-body-sm copy-sub">
-                  Backup method for apps that ignore standard phone profiles
-                </span>
-              </div>
-              <M3Switch v-model="form.companion_resetprop" size="md" />
-            </div>
-
-            <div class="fields-grid">
               <div class="field-group">
-                <label class="t-label-md field-label">RAM (GB)</label>
-                <input
-                  v-model="ramGbInput"
-                  type="number"
-                  placeholder="16"
-                  class="st-input tabular"
-                />
+                <label class="t-label-md field-label">Boot ID</label>
+                <div class="serial-inline">
+                  <input
+                    v-model="form.boot_id"
+                    type="text"
+                    placeholder="Optional random UUID"
+                    class="st-input t-mono-sm"
+                  />
+                  <button
+                    type="button"
+                    class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
+                    @click="form.boot_id = generateRandomBootId()"
+                  >
+                    New
+                  </button>
+                </div>
               </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Storage (GB)</label>
-                <input
-                  v-model="storageGbInput"
-                  type="number"
-                  placeholder="512"
-                  class="st-input tabular"
-                />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Battery (mAh)</label>
-                <input
-                  v-model="batteryMahInput"
-                  type="number"
-                  placeholder="5000"
-                  class="st-input tabular"
-                />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Uptime (secs)</label>
-                <input
-                  v-model="uptimeInput"
-                  type="number"
-                  placeholder="Auto"
-                  class="st-input tabular"
-                />
-              </div>
-            </div>
 
-            <div class="field-group">
-              <label class="t-label-md field-label">Wi-Fi Address</label>
-              <div class="serial-inline">
+              <div v-if="form.browser_spoof" class="fields-grid">
+                <div class="field-group">
+                  <label for="cfg-gpu-vendor" class="t-label-md field-label">Graphics Vendor</label>
+                  <input
+                    id="cfg-gpu-vendor"
+                    v-model="form.gpu_vendor"
+                    type="text"
+                    placeholder="Auto (matched to phone)"
+                    class="st-input"
+                  />
+                </div>
+                <div class="field-group">
+                  <label for="cfg-gpu-renderer" class="t-label-md field-label">
+                    Graphics Renderer
+                  </label>
+                  <input
+                    id="cfg-gpu-renderer"
+                    v-model="form.gpu_renderer"
+                    type="text"
+                    placeholder="Auto (e.g. Adreno 830)"
+                    class="st-input"
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="t-label-md field-label">OpenGL Version</label>
                 <input
-                  v-model="form.wifi_mac"
+                  v-model="form.gl_version"
                   type="text"
-                  placeholder="02:xx:xx:xx:xx:xx"
-                  class="st-input t-mono-sm"
-                />
-                <button
-                  type="button"
-                  class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
-                  @click="form.wifi_mac = generateRandomWifiMac()"
-                >
-                  New
-                </button>
-              </div>
-            </div>
-
-            <div class="field-group">
-              <label class="t-label-md field-label">Boot ID</label>
-              <div class="serial-inline">
-                <input
-                  v-model="form.boot_id"
-                  type="text"
-                  placeholder="Optional random UUID"
-                  class="st-input t-mono-sm"
-                />
-                <button
-                  type="button"
-                  class="st-pill-btn st-pill-btn--secondary serial-gen-btn"
-                  @click="form.boot_id = generateRandomBootId()"
-                >
-                  New
-                </button>
-              </div>
-            </div>
-
-            <div v-if="form.browser_spoof" class="fields-grid">
-              <div class="field-group">
-                <label for="cfg-gpu-vendor" class="t-label-md field-label">Graphics Vendor</label>
-                <input
-                  id="cfg-gpu-vendor"
-                  v-model="form.gpu_vendor"
-                  type="text"
-                  placeholder="Auto (matched to phone)"
-                  class="st-input"
-                />
-              </div>
-              <div class="field-group">
-                <label for="cfg-gpu-renderer" class="t-label-md field-label">
-                  Graphics Renderer
-                </label>
-                <input
-                  id="cfg-gpu-renderer"
-                  v-model="form.gpu_renderer"
-                  type="text"
-                  placeholder="Auto (e.g. Adreno 830)"
-                  class="st-input"
-                />
-              </div>
-            </div>
-
-            <div class="field-group">
-              <label class="t-label-md field-label">OpenGL Version</label>
-              <input
-                v-model="form.gl_version"
-                type="text"
-                placeholder="OpenGL ES 3.2"
-                class="st-input t-mono-sm"
-              />
-            </div>
-
-            <div class="fields-grid">
-              <div class="field-group">
-                <label class="t-label-md field-label">Vulkan Vendor ID</label>
-                <input
-                  v-model="form.vulkan_vendor_id"
-                  type="text"
-                  placeholder="0x5143"
+                  placeholder="OpenGL ES 3.2"
                   class="st-input t-mono-sm"
                 />
               </div>
+
+              <div class="fields-grid">
+                <div class="field-group">
+                  <label class="t-label-md field-label">Vulkan Vendor ID</label>
+                  <input
+                    v-model="form.vulkan_vendor_id"
+                    type="text"
+                    placeholder="0x5143"
+                    class="st-input t-mono-sm"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Vulkan Device ID</label>
+                  <input
+                    v-model="form.vulkan_device_id"
+                    type="text"
+                    placeholder="0x43051000"
+                    class="st-input t-mono-sm"
+                  />
+                </div>
+              </div>
+
+              <div class="fields-grid">
+                <div class="field-group">
+                  <label class="t-label-md field-label">Location Latitude</label>
+                  <input
+                    v-model="latInput"
+                    type="number"
+                    step="any"
+                    placeholder="40.7128"
+                    class="st-input tabular"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="t-label-md field-label">Location Longitude</label>
+                  <input
+                    v-model="lonInput"
+                    type="number"
+                    step="any"
+                    placeholder="-74.0060"
+                    class="st-input tabular"
+                  />
+                </div>
+              </div>
+
+              <button
+                v-if="hasAnyRandomTokens"
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary"
+                @click="freezeAllTokens"
+              >
+                Lock Random IDs
+              </button>
+
               <div class="field-group">
-                <label class="t-label-md field-label">Vulkan Device ID</label>
-                <input
-                  v-model="form.vulkan_device_id"
-                  type="text"
-                  placeholder="0x43051000"
-                  class="st-input t-mono-sm"
+                <label class="t-label-md field-label">Custom Properties (key=value per line)</label>
+                <textarea
+                  v-model="rawCustomProps"
+                  rows="3"
+                  placeholder="property.name=value"
+                  class="st-textarea"
                 />
               </div>
             </div>
-
-            <div class="fields-grid">
-              <div class="field-group">
-                <label class="t-label-md field-label">Location Latitude</label>
-                <input
-                  v-model="latInput"
-                  type="number"
-                  step="any"
-                  placeholder="40.7128"
-                  class="st-input tabular"
-                />
-              </div>
-              <div class="field-group">
-                <label class="t-label-md field-label">Location Longitude</label>
-                <input
-                  v-model="lonInput"
-                  type="number"
-                  step="any"
-                  placeholder="-74.0060"
-                  class="st-input tabular"
-                />
-              </div>
-            </div>
-
-            <button
-              v-if="hasAnyRandomTokens"
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary"
-              @click="freezeAllTokens"
-            >
-              Lock Random IDs
-            </button>
-
-            <div class="field-group">
-              <label class="t-label-md field-label">Custom Properties (key=value per line)</label>
-              <textarea
-                v-model="rawCustomProps"
-                rows="3"
-                placeholder="property.name=value"
-                class="st-textarea"
-              />
-            </div>
-          </div>
+          </Transition>
         </article>
       </template>
     </main>
@@ -788,6 +818,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import M3Switch from '../m3/M3Switch.vue'
 import M3Segmented from '../m3/M3Segmented.vue'
+import M3ShapeBadge from '../m3/M3ShapeBadge.vue'
 import DevicePickerSheet, { type DevicePickResult } from '../m3/DevicePickerSheet.vue'
 import CarrierPickerSheet from '../m3/CarrierPickerSheet.vue'
 import { useConfigStore } from '../../stores/config'
@@ -1442,12 +1473,14 @@ async function onRelaunch() {
   color: var(--md-on-primary-container);
   flex-shrink: 0;
   transition:
-    transform var(--dur-state) var(--ease-state),
+    transform var(--dur-spring-fast) var(--ease-spring-fast),
+    border-radius var(--dur-spring) var(--ease-spring),
     opacity var(--dur-state) var(--ease-state);
 }
 
 .relaunch-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
+  border-radius: var(--md-shape-md);
 }
 
 .cfg-main {
@@ -1487,16 +1520,18 @@ async function onRelaunch() {
   transition:
     background var(--dur-spring) var(--ease-spring),
     border-color var(--dur-state) var(--ease-state),
-    transform var(--dur-state) var(--ease-state);
+    border-radius var(--dur-spring) var(--ease-spring),
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .src-card:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .src-card.is-selected {
   background: var(--md-primary-container);
   border-color: transparent;
+  border-radius: var(--md-shape-lg);
 }
 
 .src-ico {
@@ -1506,6 +1541,7 @@ async function onRelaunch() {
 
 .src-card.is-selected .src-ico {
   color: var(--md-on-primary-container);
+  animation: m3-pop-in var(--dur-spring-fast) var(--ease-spring-fast) both;
 }
 
 .src-text {
@@ -1553,18 +1589,6 @@ async function onRelaunch() {
   gap: 12px;
   min-width: 0;
   flex: 1;
-}
-
-.selected-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 16px 16px 16px 6px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }
 
 .selected-titles {
@@ -1692,6 +1716,19 @@ async function onRelaunch() {
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
+  transition:
+    background var(--dur-state) var(--ease-state),
+    transform var(--dur-spring-fast) var(--ease-spring-fast),
+    border-radius var(--dur-spring) var(--ease-spring);
+}
+
+button.carrier-pill:hover {
+  background: var(--md-surface-container-highest);
+}
+
+button.carrier-pill:active {
+  transform: scale(0.95);
+  border-radius: var(--md-shape-sm);
 }
 
 .fields-badge {
@@ -1744,6 +1781,14 @@ async function onRelaunch() {
 .adv-toggle--top {
   border-top: none;
   padding: 2px 0;
+}
+
+.adv-chev {
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+.adv-chev.is-open {
+  transform: rotate(180deg);
 }
 
 .adv-panel {

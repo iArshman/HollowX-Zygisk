@@ -24,11 +24,21 @@
     <article class="gp-card">
       <div class="gp-row">
         <div class="gp-phone-left">
-          <div class="gp-phone-ico">
-            <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
+          <M3ShapeBadge
+            shape="cookie9"
+            :size="48"
+            bg="var(--md-primary-container)"
+            fg="var(--md-on-primary-container)"
+            animated
+          >
+            <span
+              class="material-symbols-outlined is-filled"
+              style="font-size: 21px"
+              aria-hidden="true"
+            >
               smartphone
             </span>
-          </div>
+          </M3ShapeBadge>
           <div class="gp-copy">
             <span class="t-label-md gp-kicker">DISGUISED AS</span>
             <span class="t-title-md gp-title truncate">{{ activeLabel }}</span>
@@ -183,300 +193,327 @@
 
     <!-- Collapsed Advanced Settings -->
     <article class="gp-card">
-      <button type="button" class="gp-adv-toggle" @click="showAdvanced = !showAdvanced">
+      <button
+        type="button"
+        class="gp-adv-toggle"
+        :aria-expanded="showAdvanced"
+        @click="showAdvanced = !showAdvanced"
+      >
         <div class="gp-copy">
           <span class="t-title-sm gp-title">Advanced Settings</span>
           <span class="t-body-sm gp-sub">
             Fine-tune phone details, hardware specs, IDs, and compatibility options
           </span>
         </div>
-        <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
-          {{ showAdvanced ? 'expand_less' : 'expand_more' }}
+        <span
+          class="material-symbols-outlined gp-chev"
+          :class="{ 'is-open': showAdvanced }"
+          style="font-size: 20px"
+          aria-hidden="true"
+        >
+          expand_more
         </span>
       </button>
 
-      <template v-if="showAdvanced">
-        <div class="gp-grid">
+      <Transition name="m3-expand">
+        <div v-if="showAdvanced" class="gp-adv-panel">
+          <div class="gp-grid">
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Brand</label>
+              <input v-model="form.brand" type="text" class="st-input" placeholder="google" />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Model</label>
+              <input
+                v-model="form.model"
+                type="text"
+                class="st-input"
+                placeholder="Pixel 9 Pro XL"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Device Codename</label>
+              <input v-model="form.device" type="text" class="st-input" placeholder="komodo" />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Manufacturer</label>
+              <input
+                v-model="form.manufacturer"
+                type="text"
+                class="st-input"
+                placeholder="Google"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Android Version</label>
+              <input v-model="form.android_version" type="text" class="st-input" placeholder="15" />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Security Patch</label>
+              <input
+                v-model="form.security_patch"
+                type="text"
+                class="st-input"
+                placeholder="2025-11-05"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Chipset Platform</label>
+              <input
+                v-model="form.soc_platform"
+                type="text"
+                class="st-input"
+                placeholder="zumapro"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Serial Number</label>
+              <div class="gp-inline">
+                <input
+                  v-model="form.serial"
+                  type="text"
+                  class="st-input t-mono-sm"
+                  placeholder="Optional serial"
+                />
+                <button
+                  type="button"
+                  class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
+                  @click="form.serial = generateRandomSerial()"
+                >
+                  New
+                </button>
+              </div>
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Language Tag</label>
+              <input v-model="form.locale" type="text" class="st-input" placeholder="en-US" />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Timezone</label>
+              <input
+                v-model="form.timezone"
+                type="text"
+                class="st-input"
+                placeholder="America/New_York"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Screen Density (DPI)</label>
+              <input v-model="dpiInput" type="number" class="st-input tabular" placeholder="480" />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">First API Level</label>
+              <input
+                v-model="firstApiInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="34"
+              />
+            </div>
+          </div>
+
           <div class="gp-field">
-            <label class="t-label-md gp-label">Brand</label>
-            <input v-model="form.brand" type="text" class="st-input" placeholder="google" />
+            <label class="t-label-md gp-label">System Fingerprint</label>
+            <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
           </div>
           <div class="gp-field">
-            <label class="t-label-md gp-label">Model</label>
-            <input v-model="form.model" type="text" class="st-input" placeholder="Pixel 9 Pro XL" />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Device Codename</label>
-            <input v-model="form.device" type="text" class="st-input" placeholder="komodo" />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Manufacturer</label>
-            <input v-model="form.manufacturer" type="text" class="st-input" placeholder="Google" />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Android Version</label>
-            <input v-model="form.android_version" type="text" class="st-input" placeholder="15" />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Security Patch</label>
-            <input
-              v-model="form.security_patch"
-              type="text"
-              class="st-input"
-              placeholder="2025-11-05"
+            <label class="t-label-md gp-label">Vendor Fingerprint</label>
+            <textarea
+              v-model="form.vendor_fingerprint"
+              rows="2"
+              class="st-textarea"
+              placeholder="Optional vendor fingerprint"
             />
           </div>
+
           <div class="gp-field">
-            <label class="t-label-md gp-label">Chipset Platform</label>
-            <input v-model="form.soc_platform" type="text" class="st-input" placeholder="zumapro" />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Serial Number</label>
+            <label class="t-label-md gp-label">Global Device ID</label>
             <div class="gp-inline">
               <input
-                v-model="form.serial"
+                v-model="form.android_id"
                 type="text"
-                class="st-input t-mono-sm"
-                placeholder="Optional serial"
+                maxlength="32"
+                class="st-input t-mono-md"
+                placeholder="16-character ID"
               />
               <button
                 type="button"
                 class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
-                @click="form.serial = generateRandomSerial()"
+                @click="form.android_id = generateRandomSsaid()"
+              >
+                New
+              </button>
+            </div>
+          </div>
+
+          <div class="gp-grid">
+            <div class="gp-field">
+              <label class="t-label-md gp-label">RAM (GB)</label>
+              <input v-model="ramGbInput" type="number" class="st-input tabular" placeholder="16" />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Storage (GB)</label>
+              <input
+                v-model="storageGbInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="512"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Battery (mAh)</label>
+              <input
+                v-model="batteryMahInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="5000"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Uptime (secs)</label>
+              <input
+                v-model="uptimeInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="Auto"
+              />
+            </div>
+          </div>
+
+          <div class="gp-field">
+            <label class="t-label-md gp-label">Wi-Fi Address</label>
+            <div class="gp-inline">
+              <input
+                v-model="form.wifi_mac"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="02:xx:xx:xx:xx:xx"
+              />
+              <button
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
+                @click="form.wifi_mac = generateRandomWifiMac()"
               >
                 New
               </button>
             </div>
           </div>
           <div class="gp-field">
-            <label class="t-label-md gp-label">Language Tag</label>
-            <input v-model="form.locale" type="text" class="st-input" placeholder="en-US" />
+            <label class="t-label-md gp-label">Boot ID</label>
+            <div class="gp-inline">
+              <input
+                v-model="form.boot_id"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="Optional random UUID"
+              />
+              <button
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
+                @click="form.boot_id = generateRandomBootId()"
+              >
+                New
+              </button>
+            </div>
           </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Timezone</label>
-            <input
-              v-model="form.timezone"
-              type="text"
-              class="st-input"
-              placeholder="America/New_York"
-            />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Screen Density (DPI)</label>
-            <input v-model="dpiInput" type="number" class="st-input tabular" placeholder="480" />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">First API Level</label>
-            <input
-              v-model="firstApiInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="34"
-            />
-          </div>
-        </div>
 
-        <div class="gp-field">
-          <label class="t-label-md gp-label">System Fingerprint</label>
-          <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
-        </div>
-        <div class="gp-field">
-          <label class="t-label-md gp-label">Vendor Fingerprint</label>
-          <textarea
-            v-model="form.vendor_fingerprint"
-            rows="2"
-            class="st-textarea"
-            placeholder="Optional vendor fingerprint"
-          />
-        </div>
-
-        <div class="gp-field">
-          <label class="t-label-md gp-label">Global Device ID</label>
-          <div class="gp-inline">
-            <input
-              v-model="form.android_id"
-              type="text"
-              maxlength="32"
-              class="st-input t-mono-md"
-              placeholder="16-character ID"
-            />
-            <button
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
-              @click="form.android_id = generateRandomSsaid()"
-            >
-              New
-            </button>
-          </div>
-        </div>
-
-        <div class="gp-grid">
-          <div class="gp-field">
-            <label class="t-label-md gp-label">RAM (GB)</label>
-            <input v-model="ramGbInput" type="number" class="st-input tabular" placeholder="16" />
+          <div v-if="form.browser_spoof" class="gp-grid">
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Graphics Vendor</label>
+              <input
+                v-model="form.gpu_vendor"
+                type="text"
+                class="st-input"
+                placeholder="Auto (matched to phone)"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Graphics Renderer</label>
+              <input
+                v-model="form.gpu_renderer"
+                type="text"
+                class="st-input"
+                placeholder="Auto (Adreno / Mali)"
+              />
+            </div>
           </div>
           <div class="gp-field">
-            <label class="t-label-md gp-label">Storage (GB)</label>
+            <label class="t-label-md gp-label">OpenGL Version</label>
             <input
-              v-model="storageGbInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="512"
-            />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Battery (mAh)</label>
-            <input
-              v-model="batteryMahInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="5000"
-            />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Uptime (secs)</label>
-            <input
-              v-model="uptimeInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="Auto"
-            />
-          </div>
-        </div>
-
-        <div class="gp-field">
-          <label class="t-label-md gp-label">Wi-Fi Address</label>
-          <div class="gp-inline">
-            <input
-              v-model="form.wifi_mac"
+              v-model="form.gl_version"
               type="text"
               class="st-input t-mono-sm"
-              placeholder="02:xx:xx:xx:xx:xx"
+              placeholder="OpenGL ES 3.2"
             />
-            <button
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
-              @click="form.wifi_mac = generateRandomWifiMac()"
-            >
-              New
-            </button>
           </div>
-        </div>
-        <div class="gp-field">
-          <label class="t-label-md gp-label">Boot ID</label>
-          <div class="gp-inline">
-            <input
-              v-model="form.boot_id"
-              type="text"
-              class="st-input t-mono-sm"
-              placeholder="Optional random UUID"
-            />
-            <button
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary gp-gen-btn"
-              @click="form.boot_id = generateRandomBootId()"
-            >
-              New
-            </button>
+          <div class="gp-grid">
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Vulkan Vendor ID</label>
+              <input
+                v-model="form.vulkan_vendor_id"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="0x5143"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Vulkan Device ID</label>
+              <input
+                v-model="form.vulkan_device_id"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="0x43051000"
+              />
+            </div>
           </div>
-        </div>
+          <div class="gp-grid">
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Location Latitude</label>
+              <input
+                v-model="latInput"
+                type="number"
+                step="any"
+                class="st-input tabular"
+                placeholder="40.7128"
+              />
+            </div>
+            <div class="gp-field">
+              <label class="t-label-md gp-label">Location Longitude</label>
+              <input
+                v-model="lonInput"
+                type="number"
+                step="any"
+                class="st-input tabular"
+                placeholder="-74.0060"
+              />
+            </div>
+          </div>
 
-        <div v-if="form.browser_spoof" class="gp-grid">
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Graphics Vendor</label>
-            <input
-              v-model="form.gpu_vendor"
-              type="text"
-              class="st-input"
-              placeholder="Auto (matched to phone)"
-            />
+          <div class="gp-row">
+            <div class="gp-copy">
+              <h4 class="t-title-sm gp-title">Extra Root Isolation</h4>
+              <p class="t-body-sm gp-sub">Stronger hiding across apps globally</p>
+            </div>
+            <M3Switch v-model="form.force_denylist_unmount" size="md" />
           </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Graphics Renderer</label>
-            <input
-              v-model="form.gpu_renderer"
-              type="text"
-              class="st-input"
-              placeholder="Auto (Adreno / Mali)"
-            />
+          <div class="gp-row">
+            <div class="gp-copy">
+              <h4 class="t-title-sm gp-title">Compatibility Fallback</h4>
+              <p class="t-body-sm gp-sub">Backup method for strict apps</p>
+            </div>
+            <M3Switch v-model="form.companion_resetprop" size="md" />
           </div>
-        </div>
-        <div class="gp-field">
-          <label class="t-label-md gp-label">OpenGL Version</label>
-          <input
-            v-model="form.gl_version"
-            type="text"
-            class="st-input t-mono-sm"
-            placeholder="OpenGL ES 3.2"
-          />
-        </div>
-        <div class="gp-grid">
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Vulkan Vendor ID</label>
-            <input
-              v-model="form.vulkan_vendor_id"
-              type="text"
-              class="st-input t-mono-sm"
-              placeholder="0x5143"
-            />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Vulkan Device ID</label>
-            <input
-              v-model="form.vulkan_device_id"
-              type="text"
-              class="st-input t-mono-sm"
-              placeholder="0x43051000"
-            />
-          </div>
-        </div>
-        <div class="gp-grid">
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Location Latitude</label>
-            <input
-              v-model="latInput"
-              type="number"
-              step="any"
-              class="st-input tabular"
-              placeholder="40.7128"
-            />
-          </div>
-          <div class="gp-field">
-            <label class="t-label-md gp-label">Location Longitude</label>
-            <input
-              v-model="lonInput"
-              type="number"
-              step="any"
-              class="st-input tabular"
-              placeholder="-74.0060"
-            />
-          </div>
-        </div>
 
-        <div class="gp-row">
-          <div class="gp-copy">
-            <h4 class="t-title-sm gp-title">Extra Root Isolation</h4>
-            <p class="t-body-sm gp-sub">Stronger hiding across apps globally</p>
-          </div>
-          <M3Switch v-model="form.force_denylist_unmount" size="md" />
+          <button
+            v-if="hasAnyRandomTokens"
+            type="button"
+            class="st-pill-btn st-pill-btn--secondary"
+            @click="freezeAllTokens"
+          >
+            Lock Random IDs
+          </button>
         </div>
-        <div class="gp-row">
-          <div class="gp-copy">
-            <h4 class="t-title-sm gp-title">Compatibility Fallback</h4>
-            <p class="t-body-sm gp-sub">Backup method for strict apps</p>
-          </div>
-          <M3Switch v-model="form.companion_resetprop" size="md" />
-        </div>
-
-        <button
-          v-if="hasAnyRandomTokens"
-          type="button"
-          class="st-pill-btn st-pill-btn--secondary"
-          @click="freezeAllTokens"
-        >
-          Lock Random IDs
-        </button>
-      </template>
+      </Transition>
     </article>
 
     <template #footer>
@@ -512,6 +549,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import M3Sheet from '../m3/M3Sheet.vue'
 import M3Switch from '../m3/M3Switch.vue'
 import M3Segmented from '../m3/M3Segmented.vue'
+import M3ShapeBadge from '../m3/M3ShapeBadge.vue'
 import DevicePickerSheet, { type DevicePickResult } from '../m3/DevicePickerSheet.vue'
 import CarrierPickerSheet from '../m3/CarrierPickerSheet.vue'
 import { useConfigStore } from '../../stores/config'
@@ -908,18 +946,6 @@ async function onSave() {
   flex: 1;
 }
 
-.gp-phone-ico {
-  width: 44px;
-  height: 44px;
-  border-radius: 16px 16px 16px 6px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 .gp-copy {
   display: flex;
   flex-direction: column;
@@ -980,6 +1006,19 @@ async function onSave() {
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
+  transition:
+    background var(--dur-state) var(--ease-state),
+    transform var(--dur-spring-fast) var(--ease-spring-fast),
+    border-radius var(--dur-spring) var(--ease-spring);
+}
+
+.excl-chip:hover {
+  background: var(--md-surface-container-highest);
+}
+
+.excl-chip:active {
+  transform: scale(0.95);
+  border-radius: var(--md-shape-sm);
 }
 
 .gp-inline {
@@ -1007,6 +1046,20 @@ async function onSave() {
   padding: 2px 0;
   color: var(--md-primary);
   text-align: left;
+}
+
+.gp-chev {
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+.gp-chev.is-open {
+  transform: rotate(180deg);
+}
+
+.gp-adv-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .gp-save {

@@ -1,6 +1,11 @@
 export type CustomProps = Record<string, string>
 export type NumericSetting = number | '__DELETE__'
-export type AccentSeed = 'cobalt' | 'emerald' | 'violet' | 'amber' | 'crimson'
+export type AccentSeed =
+  'emerald' | 'cobalt' | 'violet' | 'green' | 'amber' | 'crimson' | 'mono' | 'custom'
+export type ContrastLevel = 'standard' | 'medium' | 'high'
+export type ShapeScale = 'square' | 'rounded' | 'full'
+export type FontKey = 'robotoFlex' | 'roboto' | 'robotoSerif' | 'system'
+export type MotionScheme = 'expressive' | 'standard'
 export type DrmLevel = 'L1' | 'L3'
 
 export interface DeviceInfo {
@@ -108,4 +113,10 @@ export interface Settings {
   language: 'system' | 'en' | 'zh' | 'tr'
   showSystemApps: boolean
   accentSeed: AccentSeed
+  customSeedHex: string
+  contrast: ContrastLevel
+  shapeScale: ShapeScale
+  fontKey: FontKey
+  emphasizedType: boolean
+  motionScheme: MotionScheme
 }

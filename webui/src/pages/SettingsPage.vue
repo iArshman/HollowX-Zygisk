@@ -1,14 +1,17 @@
 <template>
   <TopAppBar title="Settings" subtitle="Theme, stealth protection &amp; backup" hide-reboot />
 
-  <main class="st-main">
-    <!-- 1. Appearance Section -->
+  <main class="st-main m3-stagger">
+    <!-- 1. Expressive Appearance Studio (4-Axis M3E Engine) -->
     <section class="m3-section" aria-labelledby="sec-appearance">
       <div class="m3-section-header">
-        <span id="sec-appearance" class="t-label-sm m3-section-kicker">Appearance</span>
+        <span id="sec-appearance" class="t-label-sm m3-section-kicker">
+          Expressive Appearance
+        </span>
       </div>
 
       <div class="m3-group">
+        <!-- Theme Mode -->
         <div class="m3-group-item set-block-row">
           <span class="t-title-sm set-title">Theme</span>
           <M3Segmented
@@ -22,22 +25,28 @@
           />
         </div>
 
+        <!-- Seed Palette + Custom Color Picker -->
         <div class="m3-group-item set-block-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Accent Color</span>
-            <span class="t-body-sm set-sub">Choose your favorite highlight color</span>
+          <div class="set-row-inline">
+            <div class="set-copy">
+              <span class="t-title-sm set-title">Color Palette</span>
+              <span class="t-body-sm set-sub">Dynamic tonal scheme from seed</span>
+            </div>
+            <span class="t-mono-sm seed-hex-pill">{{ activeSeedLabel }}</span>
           </div>
-          <div class="seed-row" role="radiogroup" aria-label="Accent color">
+
+          <div class="seed-row" role="radiogroup" aria-label="Accent color palette">
             <button
-              v-for="seed in accentSeeds"
+              v-for="seed in ACCENT_SEEDS"
               :key="seed.id"
               type="button"
               role="radio"
               :aria-checked="settingsStore.accentSeed === seed.id"
               class="seed-dot"
               :class="{ 'is-selected': settingsStore.accentSeed === seed.id }"
-              :style="{ background: seed.swatch }"
+              :style="{ background: seed.swatch, color: onColorFor(seed.swatch) }"
               :aria-label="seed.label"
+              :title="seed.label"
               @click="settingsStore.setAccentSeed(seed.id)"
             >
               <span
@@ -49,7 +58,122 @@
                 check
               </span>
             </button>
+
+            <!-- Custom Seed Hex Picker -->
+            <label
+              class="seed-dot seed-dot--custom"
+              :class="{ 'is-selected': settingsStore.accentSeed === 'custom' }"
+              :style="{
+                background: settingsStore.customSeedHex,
+                color: onColorFor(settingsStore.customSeedHex),
+              }"
+              title="Pick custom seed color"
+            >
+              <input
+                type="color"
+                class="seed-color-input"
+                aria-label="Custom seed color"
+                :value="settingsStore.customSeedHex"
+                @input="onCustomSeedInput"
+              />
+              <span
+                class="material-symbols-outlined seed-check"
+                style="font-size: 18px"
+                aria-hidden="true"
+              >
+                {{ settingsStore.accentSeed === 'custom' ? 'check' : 'palette' }}
+              </span>
+            </label>
           </div>
+        </div>
+
+        <!-- Contrast Axis -->
+        <div class="m3-group-item set-block-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Contrast</span>
+            <span class="t-body-sm set-sub">Adjust tonal separation for readability</span>
+          </div>
+          <M3Segmented
+            :model-value="settingsStore.contrast"
+            :options="[
+              { value: 'standard', label: 'Standard' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'high', label: 'High' },
+            ]"
+            @update:model-value="onContrastChange"
+          />
+        </div>
+
+        <!-- Shape Scale Axis -->
+        <div class="m3-group-item set-block-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Shape Scale</span>
+            <span class="t-body-sm set-sub">Corner geometry across cards, sheets &amp; chips</span>
+          </div>
+          <M3Segmented
+            :model-value="settingsStore.shapeScale"
+            :options="[
+              { value: 'square', label: 'Square', icon: 'crop_square' },
+              { value: 'rounded', label: 'Rounded', icon: 'rounded_corner' },
+              { value: 'full', label: 'Full', icon: 'circle' },
+            ]"
+            @update:model-value="onShapeScaleChange"
+          />
+        </div>
+
+        <!-- Typography Axis -->
+        <div class="m3-group-item set-block-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Typography</span>
+            <span class="t-body-sm set-sub">Variable &amp; editorial typefaces</span>
+          </div>
+          <div class="font-grid" role="radiogroup" aria-label="Font family">
+            <button
+              v-for="opt in FONT_OPTIONS"
+              :key="opt.key"
+              type="button"
+              role="radio"
+              :aria-checked="settingsStore.fontKey === opt.key"
+              class="font-card"
+              :class="{ 'is-selected': settingsStore.fontKey === opt.key }"
+              @click="settingsStore.setFontKey(opt.key)"
+            >
+              <span class="font-sample" :style="{ fontFamily: opt.displayFamily }">Aa</span>
+              <span class="font-meta">
+                <span class="t-title-sm font-name">{{ opt.label }}</span>
+                <span class="t-body-sm font-desc truncate">{{ opt.preview }}</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="m3-group-item set-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Emphasized Headlines</span>
+            <span class="t-body-sm set-sub">Bolder expressive display &amp; title weights</span>
+          </div>
+          <M3Switch
+            size="md"
+            aria-label="Emphasized Headlines"
+            :model-value="settingsStore.emphasizedType"
+            @update:model-value="settingsStore.setEmphasizedType($event)"
+          />
+        </div>
+
+        <!-- Motion Physics Axis -->
+        <div class="m3-group-item set-block-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Motion Physics</span>
+            <span class="t-body-sm set-sub">Playful spring overshoot or crisp linear motion</span>
+          </div>
+          <M3Segmented
+            :model-value="settingsStore.motionScheme"
+            :options="[
+              { value: 'expressive', label: 'Expressive', icon: 'auto_awesome' },
+              { value: 'standard', label: 'Standard', icon: 'speed' },
+            ]"
+            @update:model-value="onMotionChange"
+          />
         </div>
       </div>
     </section>
@@ -220,17 +344,17 @@
               Save or restore your profiles, app settings, and Private IDs
             </span>
           </div>
-          <div class="backup-actions">
+          <div class="m3-connected-group backup-actions">
             <button
               type="button"
-              class="st-pill-btn st-pill-btn--surface"
+              class="m3-conn-btn st-pill-btn st-pill-btn--surface"
               @click="exportFullBackup"
             >
               Export
             </button>
             <button
               type="button"
-              class="st-pill-btn st-pill-btn--tonal"
+              class="m3-conn-btn st-pill-btn st-pill-btn--tonal"
               @click="triggerBackupImport"
             >
               Restore
@@ -268,6 +392,7 @@
         <button
           type="button"
           class="m3-group-item set-action-row"
+          :aria-expanded="showAdvanced"
           @click="showAdvanced = !showAdvanced"
         >
           <div class="set-copy">
@@ -276,57 +401,69 @@
           </div>
           <span
             class="material-symbols-outlined set-chev"
+            :class="{ 'is-open': showAdvanced }"
             style="font-size: 20px"
             aria-hidden="true"
           >
-            {{ showAdvanced ? 'expand_less' : 'expand_more' }}
+            expand_more
           </span>
         </button>
 
-        <template v-if="showAdvanced">
-          <div class="m3-group-item set-row">
-            <div class="set-copy">
-              <span class="t-title-sm set-title">Extra Root Isolation by Default</span>
-              <span class="t-body-sm set-sub">
-                Apply stronger hiding automatically for all customized apps
-              </span>
+        <Transition name="m3-expand">
+          <div v-if="showAdvanced" class="adv-sub-group">
+            <div class="m3-group-item set-row">
+              <div class="set-copy">
+                <span class="t-title-sm set-title">Extra Root Isolation by Default</span>
+                <span class="t-body-sm set-sub">
+                  Apply stronger hiding automatically for all customized apps
+                </span>
+              </div>
+              <M3Switch
+                size="md"
+                aria-label="Extra Root Isolation by Default"
+                :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
+                @update:model-value="onToggleDefaultUnmount"
+              />
             </div>
-            <M3Switch
-              size="md"
-              aria-label="Extra Root Isolation by Default"
-              :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
-              @update:model-value="onToggleDefaultUnmount"
-            />
-          </div>
 
-          <div class="m3-group-item set-row">
-            <div class="set-copy">
-              <span class="t-title-sm set-title">Diagnostic Logging</span>
-              <span class="t-body-sm set-sub">Save detailed troubleshooting logs for support</span>
+            <div class="m3-group-item set-row">
+              <div class="set-copy">
+                <span class="t-title-sm set-title">Diagnostic Logging</span>
+                <span class="t-body-sm set-sub"
+                  >Save detailed troubleshooting logs for support</span
+                >
+              </div>
+              <M3Switch
+                size="md"
+                aria-label="Diagnostic Logging"
+                :model-value="Boolean(configStore.config.debug)"
+                @update:model-value="onToggleDebug"
+              />
             </div>
-            <M3Switch
-              size="md"
-              aria-label="Diagnostic Logging"
-              :model-value="Boolean(configStore.config.debug)"
-              @update:model-value="onToggleDebug"
-            />
           </div>
-        </template>
+        </Transition>
       </div>
     </section>
 
     <!-- 5. About HollowX Card -->
     <article class="about-card">
       <div class="about-top">
-        <div class="about-badge">
+        <M3ShapeBadge
+          shape="softBurst"
+          :size="54"
+          bg="var(--md-primary-container)"
+          fg="var(--md-on-primary-container)"
+          animated
+          slow-spin
+        >
           <span
             class="material-symbols-outlined is-filled"
-            style="font-size: 24px"
+            style="font-size: 25px"
             aria-hidden="true"
           >
             shield_person
           </span>
-        </div>
+        </M3ShapeBadge>
         <div class="set-copy">
           <h2 class="t-headline-md set-heading">HollowX</h2>
           <p class="t-body-sm set-sub">
@@ -375,16 +512,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import TopAppBar from '../components/m3/TopAppBar.vue'
 import M3Segmented from '../components/m3/M3Segmented.vue'
 import M3Switch from '../components/m3/M3Switch.vue'
 import M3Sheet from '../components/m3/M3Sheet.vue'
+import M3ShapeBadge from '../components/m3/M3ShapeBadge.vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useSsaidStore } from '../stores/ssaid'
 import { useNavigationStore } from '../stores/navigation'
-import type { AccentSeed, Config, Settings } from '../types'
+import type { Config, ContrastLevel, MotionScheme, Settings, ShapeScale } from '../types'
+import { ACCENT_SEEDS, FONT_OPTIONS } from '../utils/theme'
+import { onColorFor } from '../utils/m3eColor'
 import {
   convertPropertyTextToTemplate,
   convertZipEntriesToTemplate,
@@ -405,16 +545,33 @@ const showAdvanced = ref(false)
 const convertInput = ref<{ click: () => void; value: string } | null>(null)
 const backupInput = ref<{ click: () => void; value: string } | null>(null)
 
-const accentSeeds: { id: AccentSeed; label: string; swatch: string }[] = [
-  { id: 'emerald', label: 'Cyan (Default)', swatch: '#7CD8E6' },
-  { id: 'cobalt', label: 'Cobalt Blue', swatch: '#9BC0FF' },
-  { id: 'violet', label: 'Violet', swatch: '#D0BCFF' },
-  { id: 'amber', label: 'Copper Amber', swatch: '#FFB876' },
-  { id: 'crimson', label: 'Rose Crimson', swatch: '#FFB1C8' },
-]
+const activeSeedLabel = computed(() => {
+  if (settingsStore.accentSeed === 'custom') return settingsStore.customSeedHex
+  const found = ACCENT_SEEDS.find((s) => s.id === settingsStore.accentSeed)
+  return found ? found.label : 'Teal'
+})
 
 function onThemeChange(val: string) {
   settingsStore.setTheme(val as Settings['theme'])
+}
+
+function onCustomSeedInput(e: Event) {
+  const input = e.target as unknown as { value?: string }
+  if (input?.value) {
+    settingsStore.setCustomSeedHex(input.value)
+  }
+}
+
+function onContrastChange(val: string) {
+  settingsStore.setContrast(val as ContrastLevel)
+}
+
+function onShapeScaleChange(val: string) {
+  settingsStore.setShapeScale(val as ShapeScale)
+}
+
+function onMotionChange(val: string) {
+  settingsStore.setMotionScheme(val as MotionScheme)
 }
 
 async function onToggleStealth(
@@ -597,35 +754,152 @@ async function onRestoreBackupFile(e: Event) {
   margin-top: 1px;
 }
 
+.set-row-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.seed-hex-pill {
+  padding: 4px 10px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  flex-shrink: 0;
+}
+
 .seed-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .seed-dot {
-  width: 44px;
-  height: 44px;
+  position: relative;
+  width: 42px;
+  height: 42px;
   border-radius: var(--md-shape-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 2.5px solid transparent;
+  cursor: pointer;
   transition:
     transform var(--dur-spring) var(--ease-spring),
     border-color var(--dur-state) var(--ease-state),
     border-radius var(--dur-spring) var(--ease-spring);
 }
 
+.seed-dot:hover {
+  transform: scale(1.07);
+}
+
+.seed-dot:active {
+  transform: scale(0.92);
+}
+
 .seed-dot.is-selected {
   border-color: var(--md-on-surface);
-  border-radius: 15px;
+  border-radius: 14px;
   transform: scale(1.06);
 }
 
+.seed-dot--custom {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.seed-color-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
 .seed-check {
-  color: #0b1113;
+  color: inherit;
+  pointer-events: none;
+  animation: m3-pop-in var(--dur-spring-fast) var(--ease-spring-fast) both;
+}
+
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.font-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+  border: 1.5px solid transparent;
+  text-align: left;
+  transition:
+    background var(--dur-state) var(--ease-state),
+    border-color var(--dur-state) var(--ease-state),
+    border-radius var(--dur-spring) var(--ease-spring),
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
+}
+
+.font-card:hover {
+  background: var(--md-surface-container-high);
+}
+
+.font-card:active {
+  transform: scale(0.97);
+}
+
+.font-card.is-selected {
+  background: var(--md-primary-container-soft);
+  border-color: var(--md-primary);
+  border-radius: var(--md-shape-lg);
+}
+
+.font-sample {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-state) var(--ease-state),
+    color var(--dur-state) var(--ease-state),
+    border-radius var(--dur-spring) var(--ease-spring);
+}
+
+.font-card.is-selected .font-sample {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border-radius: var(--md-shape-full);
+}
+
+.font-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.font-name {
+  color: var(--md-on-surface);
+}
+
+.font-desc {
+  color: var(--md-on-surface-variant);
+  font-size: 11.5px;
 }
 
 .set-row {
@@ -648,6 +922,12 @@ async function onRestoreBackupFile(e: Event) {
 
 .set-action-row:hover {
   background: var(--md-surface-container);
+}
+
+.adv-sub-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .set-copy {
@@ -675,12 +955,14 @@ async function onRestoreBackupFile(e: Event) {
 .set-chev {
   color: var(--md-on-surface-variant);
   flex-shrink: 0;
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+.set-chev.is-open {
+  transform: rotate(180deg);
 }
 
 .backup-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -701,19 +983,7 @@ async function onRestoreBackupFile(e: Event) {
 .about-top {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.about-badge {
-  width: 48px;
-  height: 48px;
-  border-radius: 18px 18px 18px 8px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  gap: 14px;
 }
 
 .about-pills {

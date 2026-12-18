@@ -36,7 +36,10 @@
         />
       </div>
 
-      <div v-if="loading" class="cp-empty t-body-md">Loading carriers...</div>
+      <div v-if="loading" class="cp-empty t-body-md">
+        <M3LoadingIndicator :size="52" contained label="Loading carriers" />
+        <span>Loading 1,670 carriers...</span>
+      </div>
       <div v-else-if="loadError" class="cp-empty t-body-md">{{ loadError }}</div>
       <div v-else class="cp-list">
         <button
@@ -63,6 +66,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import M3Sheet from './M3Sheet.vue'
+import M3LoadingIndicator from './M3LoadingIndicator.vue'
 import type { CarrierState } from '../../utils/carrierProps'
 import {
   COUNTRY_LOCALE_TZ,
@@ -169,7 +173,8 @@ function pickOperator(op: GuiseOperatorEntry) {
   text-align: left;
   transition:
     background var(--dur-state) var(--ease-state),
-    transform var(--dur-state) var(--ease-state);
+    border-radius var(--dur-spring) var(--ease-spring),
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .cp-region-card:hover {
@@ -178,7 +183,8 @@ function pickOperator(op: GuiseOperatorEntry) {
 
 .cp-region-card:active {
   background: var(--md-secondary-container);
-  transform: scale(0.97);
+  border-radius: var(--md-shape-lg);
+  transform: scale(0.96);
 }
 
 .cp-region-title {
@@ -209,7 +215,10 @@ function pickOperator(op: GuiseOperatorEntry) {
   border-radius: var(--md-shape-xs);
   background: var(--md-surface-container-low);
   text-align: left;
-  transition: background var(--dur-state) var(--ease-state);
+  transition:
+    background var(--dur-state) var(--ease-state),
+    border-radius var(--dur-spring-fast) var(--ease-spring-fast),
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .cp-op-row:first-child {
@@ -232,6 +241,8 @@ function pickOperator(op: GuiseOperatorEntry) {
 
 .cp-op-row:active {
   background: var(--md-surface-container-high);
+  border-radius: var(--md-shape-md);
+  transform: scale(0.99);
 }
 
 .cp-op-info {
@@ -257,9 +268,13 @@ function pickOperator(op: GuiseOperatorEntry) {
 }
 
 .cp-empty {
-  padding: 28px;
+  padding: 32px 20px;
   border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   text-align: center;
   color: var(--md-on-surface-variant);
 }

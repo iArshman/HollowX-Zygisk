@@ -55,6 +55,8 @@ Whether you want your entire phone to appear as a flagship Pixel, disguise a gam
   Verify **Model**, **Brand**, **Device**, **Build ID**, **Security Patch**, **System Fingerprint**, **Streaming Quality**, **Hardware Specs**, **Graphics**, **Wi-Fi Address**, and more right on the Home screen with an **Active / Real** comparison toggle and 1-tap copy.
 - **System Stealth & Auto-Recovery (Boot-Guard)**  
   Enable **Hide Unlocked Bootloader**, **Normal Security Status**, **Hide USB Debugging**, and **Hide Custom ROM & Emulator Traces** in Settings. Built-in **Boot-Guard Auto-Recovery** tracks incomplete Android startups after `post-fs-data` and automatically enters `safe_mode` after 2 consecutive failed boots (reverting SSAID edits, skipping stealth props, and pausing Zygisk/companion spoofing; it does not cover pre-`post-fs-data` kernel/bootloader panics).
+- **Material 3 Expressive WebUI & 4-Axis Appearance Studio**  
+  Crafted with Material 3 Expressive motion, sculptural organic shape badges, wavy progress bars, 7-shape morphing loaders, and connected corner-morphing buttons. Customize **Dark / Light / Auto**, **7 tonal palettes + custom hex seed** (CIE L\*a\*b\* / LCH), **Standard / Medium / High contrast**, **Square / Rounded / Full shape scales**, **4 typefaces** (`Roboto Flex`, `Roboto`, `Roboto Serif`, `System`) with **Emphasized Headlines**, and **Expressive spring vs Standard motion**—all offline-ready with a 13 KB bundled icon subset.
 - **Instant Changes — No Reboot Required**  
   Switch phones, toggle shields, or assign per-app profiles and simply tap **Relaunch**—changes take effect right away (permanent SSAID edits require a reboot).
 
@@ -92,9 +94,9 @@ Whether you want your entire phone to appear as a flagship Pixel, disguise a gam
       <sub>Reusable phone profiles &amp; 1-tap app assignment</sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/ui-settings.png" alt="Appearance, System Stealth and Recovery" width="240" /><br />
-      <strong>System Stealth</strong><br />
-      <sub>Plain-English stealth toggles, theme &amp; recovery</sub>
+      <img src="assets/screenshots/ui-settings.png" alt="Expressive Appearance Studio, System Stealth and Recovery" width="240" /><br />
+      <strong>Appearance &amp; Stealth</strong><br />
+      <sub>M3E theme studio, stealth toggles &amp; recovery</sub>
     </td>
   </tr>
 </table>

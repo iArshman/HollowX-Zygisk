@@ -1,12 +1,12 @@
 <template>
   <TopAppBar title="Profiles" subtitle="Saved phones for your device or apps" />
 
-  <main class="st-main">
-    <!-- Expressive Primary + Tonal Action Strip -->
-    <div class="action-bar">
+  <main class="st-main m3-stagger">
+    <!-- Expressive Connected Action Group -->
+    <div class="m3-connected-group action-bar">
       <button
         type="button"
-        class="st-pill-btn st-pill-btn--primary st-pill-btn--lg add-btn"
+        class="m3-conn-btn st-pill-btn st-pill-btn--primary st-pill-btn--lg add-btn"
         @click="openAddPicker('curated')"
       >
         <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
@@ -16,7 +16,7 @@
       </button>
       <button
         type="button"
-        class="st-pill-btn st-pill-btn--tonal st-pill-btn--lg"
+        class="m3-conn-btn st-pill-btn st-pill-btn--tonal st-pill-btn--lg"
         @click="openAddPicker('catalog')"
       >
         <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
@@ -26,7 +26,7 @@
       </button>
       <button
         type="button"
-        class="st-icon-circle import-btn"
+        class="m3-conn-btn st-pill-btn st-pill-btn--surface st-pill-btn--lg import-btn"
         aria-label="Import phone profile"
         @click="triggerImport"
       >
@@ -45,11 +45,21 @@
 
     <!-- Empty State -->
     <div v-if="personaEntries.length === 0" class="id-empty">
-      <div class="empty-ico-box">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+      <M3ShapeBadge
+        shape="softBurst"
+        :size="64"
+        bg="var(--md-primary-container)"
+        fg="var(--md-on-primary-container)"
+        animated
+      >
+        <span
+          class="material-symbols-outlined is-filled"
+          style="font-size: 28px"
+          aria-hidden="true"
+        >
           devices
         </span>
-      </div>
+      </M3ShapeBadge>
       <h2 class="t-title-md empty-title">No Phone Profiles Yet</h2>
       <p class="t-body-sm">
         Pick any popular flagship or certified phone to use as your Main Profile or assign to
@@ -74,7 +84,21 @@
       >
         <header class="persona-head">
           <div class="persona-left">
-            <div class="persona-ico" :class="{ 'is-active': isActiveGlobalPersona(name) }">
+            <M3ShapeBadge
+              :shape="isActiveGlobalPersona(name) ? 'cookie9' : 'pentagon'"
+              :size="48"
+              :bg="
+                isActiveGlobalPersona(name)
+                  ? 'var(--md-primary-container)'
+                  : 'var(--md-surface-container-high)'
+              "
+              :fg="
+                isActiveGlobalPersona(name)
+                  ? 'var(--md-on-primary-container)'
+                  : 'var(--md-on-surface-variant)'
+              "
+              animated
+            >
               <span
                 class="material-symbols-outlined"
                 :class="{ 'is-filled': isActiveGlobalPersona(name) }"
@@ -83,7 +107,7 @@
               >
                 smartphone
               </span>
-            </div>
+            </M3ShapeBadge>
             <div class="persona-info">
               <div class="persona-title-row">
                 <h2 class="t-title-md persona-name truncate">
@@ -154,12 +178,12 @@
           Assigned: {{ formatAssignedApps(tpl) }}
         </p>
 
-        <!-- Dual Global + Per-App Actions -->
-        <footer class="persona-footer">
+        <!-- Dual Connected Global + Per-App Actions -->
+        <footer class="m3-connected-group persona-footer">
           <button
             v-if="isActiveGlobalPersona(name)"
             type="button"
-            class="st-pill-btn st-pill-btn--error footer-btn"
+            class="m3-conn-btn st-pill-btn st-pill-btn--error footer-btn"
             @click="deactivateGlobal"
           >
             Pause Main
@@ -167,7 +191,7 @@
           <button
             v-else
             type="button"
-            class="st-pill-btn st-pill-btn--secondary footer-btn"
+            class="m3-conn-btn st-pill-btn st-pill-btn--secondary footer-btn"
             @click="activateGlobal(name)"
           >
             Set as Main
@@ -175,7 +199,7 @@
 
           <button
             type="button"
-            class="st-pill-btn st-pill-btn--primary footer-btn"
+            class="m3-conn-btn st-pill-btn st-pill-btn--primary footer-btn"
             @click="openAssignSheet(name, tpl)"
           >
             <span class="material-symbols-outlined" style="font-size: 17px" aria-hidden="true">
@@ -275,6 +299,7 @@
 import { computed, ref } from 'vue'
 import TopAppBar from '../components/m3/TopAppBar.vue'
 import M3Sheet from '../components/m3/M3Sheet.vue'
+import M3ShapeBadge from '../components/m3/M3ShapeBadge.vue'
 import DevicePickerSheet, { type DevicePickResult } from '../components/m3/DevicePickerSheet.vue'
 import ProfileEditorSheet from '../components/sheets/ProfileEditorSheet.vue'
 import { useConfigStore } from '../stores/config'
@@ -532,8 +557,7 @@ async function onImportFile(e: Event) {
 <style scoped>
 .action-bar {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
 }
 
 .add-btn {
@@ -541,8 +565,8 @@ async function onImportFile(e: Event) {
 }
 
 .import-btn {
-  width: 48px;
-  height: 48px;
+  min-width: 52px;
+  padding: 0 14px;
 }
 
 .sr-hidden {
@@ -565,7 +589,13 @@ async function onImportFile(e: Event) {
   gap: 12px;
   transition:
     background var(--dur-state) var(--ease-state),
-    border-color var(--dur-state) var(--ease-state);
+    border-color var(--dur-state) var(--ease-state),
+    transform var(--dur-spring) var(--ease-spring);
+}
+
+.persona-card:hover {
+  transform: translateY(-1px);
+  background: var(--md-surface-container);
 }
 
 .persona-card.is-active {
@@ -586,25 +616,6 @@ async function onImportFile(e: Event) {
   gap: 12px;
   min-width: 0;
   flex: 1;
-}
-
-.persona-ico {
-  width: 46px;
-  height: 46px;
-  border-radius: 15px;
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface-variant);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: border-radius var(--dur-spring) var(--ease-spring);
-}
-
-.persona-ico.is-active {
-  border-radius: 22px 22px 22px 8px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
 }
 
 .persona-info {
@@ -701,8 +712,7 @@ async function onImportFile(e: Event) {
 .persona-footer {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--md-outline-subtle);
 }
 
@@ -716,23 +726,13 @@ async function onImportFile(e: Event) {
   padding: 44px 20px;
   border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   text-align: center;
   color: var(--md-on-surface-variant);
-}
-
-.empty-ico-box {
-  width: 58px;
-  height: 58px;
-  border-radius: 18px;
-  background: var(--md-surface-container-high);
-  color: var(--md-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .empty-title {
@@ -780,10 +780,12 @@ async function onImportFile(e: Event) {
 .assign-check {
   color: var(--md-on-surface-variant);
   flex-shrink: 0;
+  transition: transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .assign-check.is-checked {
   color: var(--md-primary);
+  animation: m3-pop-in var(--dur-spring-fast) var(--ease-spring-fast) both;
 }
 
 .assign-save {

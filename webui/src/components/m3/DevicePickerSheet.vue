@@ -34,9 +34,21 @@
     <!-- SAVED TEMPLATES -->
     <div v-if="sourceTab === 'saved'" class="picker-list">
       <div v-if="filteredSaved.length === 0" class="picker-empty">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
-          devices
-        </span>
+        <M3ShapeBadge
+          shape="cookie4"
+          :size="56"
+          bg="var(--md-primary-container)"
+          fg="var(--md-on-primary-container)"
+          animated
+        >
+          <span
+            class="material-symbols-outlined is-filled"
+            style="font-size: 26px"
+            aria-hidden="true"
+          >
+            devices
+          </span>
+        </M3ShapeBadge>
         <p class="t-body-md">No saved profiles match your search.</p>
         <button
           type="button"
@@ -119,16 +131,25 @@
       </div>
 
       <div v-if="catalogLoading" class="picker-empty">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
-          hourglass_top
-        </span>
+        <M3LoadingIndicator :size="56" contained label="Loading 54,827 certified devices" />
         <p class="t-body-md">Loading 54,827 certified devices...</p>
       </div>
 
       <div v-else-if="catalogError" class="picker-empty">
-        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
-          error_outline
-        </span>
+        <M3ShapeBadge
+          shape="sunny"
+          :size="56"
+          bg="var(--md-error-container)"
+          fg="var(--md-on-error-container)"
+        >
+          <span
+            class="material-symbols-outlined is-filled"
+            style="font-size: 26px"
+            aria-hidden="true"
+          >
+            error_outline
+          </span>
+        </M3ShapeBadge>
         <p class="t-body-md">{{ catalogError }}</p>
       </div>
 
@@ -171,6 +192,8 @@
 import { computed, ref, watch } from 'vue'
 import M3Sheet from './M3Sheet.vue'
 import M3Segmented, { type SegmentedOption } from './M3Segmented.vue'
+import M3LoadingIndicator from './M3LoadingIndicator.vue'
+import M3ShapeBadge from './M3ShapeBadge.vue'
 import { useConfigStore } from '../../stores/config'
 import type { Template } from '../../types'
 import {
@@ -363,7 +386,10 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
   border-radius: var(--md-shape-xs);
   background: var(--md-surface-container-low);
   text-align: left;
-  transition: background var(--dur-state) var(--ease-state);
+  transition:
+    background var(--dur-state) var(--ease-state),
+    border-radius var(--dur-spring-fast) var(--ease-spring-fast),
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .picker-item:first-child {
@@ -386,6 +412,8 @@ function selectCatalogEntry(entry: GuiseDeviceEntry) {
 
 .picker-item:active {
   background: var(--md-surface-container-high);
+  border-radius: var(--md-shape-md);
+  transform: scale(0.99);
 }
 
 .picker-icon {

@@ -146,285 +146,312 @@
 
     <!-- Collapsed Advanced Details -->
     <article class="pe-card">
-      <button type="button" class="pe-adv-toggle" @click="showAdvanced = !showAdvanced">
+      <button
+        type="button"
+        class="pe-adv-toggle"
+        :aria-expanded="showAdvanced"
+        @click="showAdvanced = !showAdvanced"
+      >
         <div class="pe-copy">
           <span class="t-title-sm pe-title">Advanced Details</span>
           <span class="t-body-sm pe-sub">
             Fine-tune build details, hardware specs, graphics, and custom properties
           </span>
         </div>
-        <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
-          {{ showAdvanced ? 'expand_less' : 'expand_more' }}
+        <span
+          class="material-symbols-outlined pe-chev"
+          :class="{ 'is-open': showAdvanced }"
+          style="font-size: 20px"
+          aria-hidden="true"
+        >
+          expand_more
         </span>
       </button>
 
-      <template v-if="showAdvanced">
-        <div class="pe-grid">
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Device Codename</label>
-            <input v-model="form.device" type="text" class="st-input" placeholder="komodo" />
+      <Transition name="m3-expand">
+        <div v-if="showAdvanced" class="pe-adv-panel">
+          <div class="pe-grid">
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Device Codename</label>
+              <input v-model="form.device" type="text" class="st-input" placeholder="komodo" />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Manufacturer</label>
+              <input
+                v-model="form.manufacturer"
+                type="text"
+                class="st-input"
+                placeholder="Google"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Android Version</label>
+              <input v-model="form.android_version" type="text" class="st-input" placeholder="15" />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Screen Density (DPI)</label>
+              <input v-model="dpiInput" type="number" class="st-input tabular" placeholder="480" />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Security Patch</label>
+              <input
+                v-model="form.security_patch"
+                type="text"
+                class="st-input"
+                placeholder="2025-11-05"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Processor Model</label>
+              <input
+                v-model="form.soc_model"
+                type="text"
+                class="st-input"
+                placeholder="Tensor G4"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Chipset Platform</label>
+              <input
+                v-model="form.soc_platform"
+                type="text"
+                class="st-input"
+                placeholder="zumapro"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">First API Level</label>
+              <input
+                v-model="firstApiInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="35"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Language Tag</label>
+              <input v-model="form.locale" type="text" class="st-input" placeholder="en-US" />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Timezone</label>
+              <input
+                v-model="form.timezone"
+                type="text"
+                class="st-input"
+                placeholder="America/New_York"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">RAM (GB)</label>
+              <input v-model="ramGbInput" type="number" class="st-input tabular" placeholder="16" />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Storage (GB)</label>
+              <input
+                v-model="storageGbInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="512"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Battery (mAh)</label>
+              <input
+                v-model="batteryMahInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="5000"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Uptime (secs)</label>
+              <input
+                v-model="uptimeInput"
+                type="number"
+                class="st-input tabular"
+                placeholder="Auto"
+              />
+            </div>
           </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Manufacturer</label>
-            <input v-model="form.manufacturer" type="text" class="st-input" placeholder="Google" />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Android Version</label>
-            <input v-model="form.android_version" type="text" class="st-input" placeholder="15" />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Screen Density (DPI)</label>
-            <input v-model="dpiInput" type="number" class="st-input tabular" placeholder="480" />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Security Patch</label>
-            <input
-              v-model="form.security_patch"
-              type="text"
-              class="st-input"
-              placeholder="2025-11-05"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Processor Model</label>
-            <input v-model="form.soc_model" type="text" class="st-input" placeholder="Tensor G4" />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Chipset Platform</label>
-            <input v-model="form.soc_platform" type="text" class="st-input" placeholder="zumapro" />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">First API Level</label>
-            <input
-              v-model="firstApiInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="35"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Language Tag</label>
-            <input v-model="form.locale" type="text" class="st-input" placeholder="en-US" />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Timezone</label>
-            <input
-              v-model="form.timezone"
-              type="text"
-              class="st-input"
-              placeholder="America/New_York"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">RAM (GB)</label>
-            <input v-model="ramGbInput" type="number" class="st-input tabular" placeholder="16" />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Storage (GB)</label>
-            <input
-              v-model="storageGbInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="512"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Battery (mAh)</label>
-            <input
-              v-model="batteryMahInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="5000"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Uptime (secs)</label>
-            <input
-              v-model="uptimeInput"
-              type="number"
-              class="st-input tabular"
-              placeholder="Auto"
-            />
-          </div>
-        </div>
 
-        <div class="pe-field">
-          <label class="t-label-md pe-label">Serial Number</label>
-          <div class="pe-inline">
+          <div class="pe-field">
+            <label class="t-label-md pe-label">Serial Number</label>
+            <div class="pe-inline">
+              <input
+                v-model="form.serial"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="Optional serial"
+              />
+              <button
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
+                @click="form.serial = generateRandomSerial()"
+              >
+                New
+              </button>
+            </div>
+          </div>
+
+          <div class="pe-field">
+            <label class="t-label-md pe-label">Device ID</label>
+            <div class="pe-inline">
+              <input
+                v-model="form.android_id"
+                type="text"
+                maxlength="32"
+                class="st-input t-mono-md"
+                placeholder="16-character ID"
+              />
+              <button
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
+                @click="form.android_id = generateRandomSsaid()"
+              >
+                New
+              </button>
+            </div>
+          </div>
+
+          <div class="pe-field">
+            <label class="t-label-md pe-label">Wi-Fi Address</label>
+            <div class="pe-inline">
+              <input
+                v-model="form.wifi_mac"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="02:xx:xx:xx:xx:xx"
+              />
+              <button
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
+                @click="form.wifi_mac = generateRandomWifiMac()"
+              >
+                New
+              </button>
+            </div>
+          </div>
+
+          <div class="pe-field">
+            <label class="t-label-md pe-label">Boot ID</label>
+            <div class="pe-inline">
+              <input
+                v-model="form.boot_id"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="Optional random UUID"
+              />
+              <button
+                type="button"
+                class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
+                @click="form.boot_id = generateRandomBootId()"
+              >
+                New
+              </button>
+            </div>
+          </div>
+
+          <div class="pe-field">
+            <label class="t-label-md pe-label">System Fingerprint</label>
+            <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
+          </div>
+          <div class="pe-field">
+            <label class="t-label-md pe-label">Vendor Fingerprint</label>
+            <textarea
+              v-model="form.vendor_fingerprint"
+              rows="2"
+              class="st-textarea"
+              placeholder="Optional vendor fingerprint"
+            />
+          </div>
+
+          <div v-if="form.browser_spoof" class="pe-grid">
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Graphics Vendor</label>
+              <input
+                v-model="form.gpu_vendor"
+                type="text"
+                class="st-input"
+                placeholder="Auto (matched to phone)"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Graphics Renderer</label>
+              <input
+                v-model="form.gpu_renderer"
+                type="text"
+                class="st-input"
+                placeholder="Auto (Adreno / Mali)"
+              />
+            </div>
+          </div>
+          <div class="pe-field">
+            <label class="t-label-md pe-label">OpenGL Version</label>
             <input
-              v-model="form.serial"
+              v-model="form.gl_version"
               type="text"
               class="st-input t-mono-sm"
-              placeholder="Optional serial"
+              placeholder="OpenGL ES 3.2"
             />
-            <button
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
-              @click="form.serial = generateRandomSerial()"
-            >
-              New
-            </button>
           </div>
-        </div>
-
-        <div class="pe-field">
-          <label class="t-label-md pe-label">Device ID</label>
-          <div class="pe-inline">
-            <input
-              v-model="form.android_id"
-              type="text"
-              maxlength="32"
-              class="st-input t-mono-md"
-              placeholder="16-character ID"
-            />
-            <button
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
-              @click="form.android_id = generateRandomSsaid()"
-            >
-              New
-            </button>
+          <div class="pe-grid">
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Vulkan Vendor ID</label>
+              <input
+                v-model="form.vulkan_vendor_id"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="0x5143"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Vulkan Device ID</label>
+              <input
+                v-model="form.vulkan_device_id"
+                type="text"
+                class="st-input t-mono-sm"
+                placeholder="0x43051000"
+              />
+            </div>
           </div>
-        </div>
-
-        <div class="pe-field">
-          <label class="t-label-md pe-label">Wi-Fi Address</label>
-          <div class="pe-inline">
-            <input
-              v-model="form.wifi_mac"
-              type="text"
-              class="st-input t-mono-sm"
-              placeholder="02:xx:xx:xx:xx:xx"
-            />
-            <button
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
-              @click="form.wifi_mac = generateRandomWifiMac()"
-            >
-              New
-            </button>
+          <div class="pe-grid">
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Location Latitude</label>
+              <input
+                v-model="latInput"
+                type="number"
+                step="any"
+                class="st-input tabular"
+                placeholder="40.7128"
+              />
+            </div>
+            <div class="pe-field">
+              <label class="t-label-md pe-label">Location Longitude</label>
+              <input
+                v-model="lonInput"
+                type="number"
+                step="any"
+                class="st-input tabular"
+                placeholder="-74.0060"
+              />
+            </div>
           </div>
-        </div>
 
-        <div class="pe-field">
-          <label class="t-label-md pe-label">Boot ID</label>
-          <div class="pe-inline">
-            <input
-              v-model="form.boot_id"
-              type="text"
-              class="st-input t-mono-sm"
-              placeholder="Optional random UUID"
-            />
-            <button
-              type="button"
-              class="st-pill-btn st-pill-btn--secondary pe-gen-btn"
-              @click="form.boot_id = generateRandomBootId()"
-            >
-              New
-            </button>
-          </div>
-        </div>
+          <button
+            v-if="hasAnyRandomTokens"
+            type="button"
+            class="st-pill-btn st-pill-btn--secondary"
+            @click="freezeAllTokens"
+          >
+            Lock Random IDs
+          </button>
 
-        <div class="pe-field">
-          <label class="t-label-md pe-label">System Fingerprint</label>
-          <textarea v-model="form.fingerprint" rows="2" class="st-textarea" />
-        </div>
-        <div class="pe-field">
-          <label class="t-label-md pe-label">Vendor Fingerprint</label>
-          <textarea
-            v-model="form.vendor_fingerprint"
-            rows="2"
-            class="st-textarea"
-            placeholder="Optional vendor fingerprint"
-          />
-        </div>
-
-        <div v-if="form.browser_spoof" class="pe-grid">
           <div class="pe-field">
-            <label class="t-label-md pe-label">Graphics Vendor</label>
-            <input
-              v-model="form.gpu_vendor"
-              type="text"
-              class="st-input"
-              placeholder="Auto (matched to phone)"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Graphics Renderer</label>
-            <input
-              v-model="form.gpu_renderer"
-              type="text"
-              class="st-input"
-              placeholder="Auto (Adreno / Mali)"
-            />
+            <label class="t-label-md pe-label">Custom Properties (key=value per line)</label>
+            <textarea v-model="rawProps" rows="3" class="st-textarea" />
           </div>
         </div>
-        <div class="pe-field">
-          <label class="t-label-md pe-label">OpenGL Version</label>
-          <input
-            v-model="form.gl_version"
-            type="text"
-            class="st-input t-mono-sm"
-            placeholder="OpenGL ES 3.2"
-          />
-        </div>
-        <div class="pe-grid">
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Vulkan Vendor ID</label>
-            <input
-              v-model="form.vulkan_vendor_id"
-              type="text"
-              class="st-input t-mono-sm"
-              placeholder="0x5143"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Vulkan Device ID</label>
-            <input
-              v-model="form.vulkan_device_id"
-              type="text"
-              class="st-input t-mono-sm"
-              placeholder="0x43051000"
-            />
-          </div>
-        </div>
-        <div class="pe-grid">
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Location Latitude</label>
-            <input
-              v-model="latInput"
-              type="number"
-              step="any"
-              class="st-input tabular"
-              placeholder="40.7128"
-            />
-          </div>
-          <div class="pe-field">
-            <label class="t-label-md pe-label">Location Longitude</label>
-            <input
-              v-model="lonInput"
-              type="number"
-              step="any"
-              class="st-input tabular"
-              placeholder="-74.0060"
-            />
-          </div>
-        </div>
-
-        <button
-          v-if="hasAnyRandomTokens"
-          type="button"
-          class="st-pill-btn st-pill-btn--secondary"
-          @click="freezeAllTokens"
-        >
-          Lock Random IDs
-        </button>
-
-        <div class="pe-field">
-          <label class="t-label-md pe-label">Custom Properties (key=value per line)</label>
-          <textarea v-model="rawProps" rows="3" class="st-textarea" />
-        </div>
-      </template>
+      </Transition>
     </article>
 
     <template #footer>
@@ -809,6 +836,19 @@ async function onDelete() {
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
+  transition:
+    background var(--dur-state) var(--ease-state),
+    transform var(--dur-spring-fast) var(--ease-spring-fast),
+    border-radius var(--dur-spring) var(--ease-spring);
+}
+
+.pe-chip:hover {
+  background: var(--md-surface-container-highest);
+}
+
+.pe-chip:active {
+  transform: scale(0.95);
+  border-radius: var(--md-shape-sm);
 }
 
 .pe-adv-toggle {
@@ -820,6 +860,20 @@ async function onDelete() {
   padding: 2px 0;
   color: var(--md-primary);
   text-align: left;
+}
+
+.pe-chev {
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+.pe-chev.is-open {
+  transform: rotate(180deg);
+}
+
+.pe-adv-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .pe-save {
