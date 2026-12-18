@@ -24,8 +24,18 @@
       }"
       @click="$emit('update:modelValue', opt.value)"
     >
+      <svg
+        v-if="opt.svgPath"
+        viewBox="0 0 24 24"
+        class="st-seg-ico st-seg-svg"
+        width="17"
+        height="17"
+        aria-hidden="true"
+      >
+        <path :d="opt.svgPath" fill="currentColor" />
+      </svg>
       <span
-        v-if="opt.icon"
+        v-else-if="opt.icon"
         class="material-symbols-outlined st-seg-ico"
         :class="{ 'is-filled': modelValue === opt.value }"
         style="font-size: 18px"
@@ -45,6 +55,7 @@ export interface SegmentedOption {
   value: string
   label: string
   icon?: string
+  svgPath?: string
 }
 
 const props = defineProps<{

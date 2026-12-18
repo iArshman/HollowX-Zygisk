@@ -77,12 +77,26 @@
                 @input="onCustomSeedInput"
               />
               <span
+                v-if="settingsStore.accentSeed === 'custom'"
                 class="material-symbols-outlined seed-check"
                 style="font-size: 18px"
                 aria-hidden="true"
               >
-                {{ settingsStore.accentSeed === 'custom' ? 'check' : 'palette' }}
+                check
               </span>
+              <svg
+                v-else
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                class="seed-check"
+                aria-hidden="true"
+              >
+                <path
+                  fill="currentColor"
+                  d="M12 22C6.49 22 2 17.51 2 12S6.49 2 12 2s10 4.04 10 9c0 3.31-2.69 6-6 6h-1.77c-.28 0-.5.22-.5.5 0 .12.05.23.13.33.41.47.64 1.06.64 1.67A2.5 2.5 0 0 1 12 22zm0-18c-4.41 0-8 3.59-8 8s3.59 8 8 8c.28 0 .5-.22.5-.5a.54.54 0 0 0-.14-.35c-.41-.46-.63-1.05-.63-1.65a2.5 2.5 0 0 1 2.5-2.5H16c2.21 0 4-1.79 4-4 0-3.86-3.59-7-8-7zM6.5 13a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"
+                />
+              </svg>
             </label>
           </div>
         </div>
@@ -113,9 +127,24 @@
           <M3Segmented
             :model-value="settingsStore.shapeScale"
             :options="[
-              { value: 'square', label: 'Square', icon: 'crop_square' },
-              { value: 'rounded', label: 'Rounded', icon: 'rounded_corner' },
-              { value: 'full', label: 'Full', icon: 'circle' },
+              {
+                value: 'square',
+                label: 'Square',
+                svgPath:
+                  'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h14V5H5z',
+              },
+              {
+                value: 'rounded',
+                label: 'Rounded',
+                svgPath:
+                  'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm0 2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H7z',
+              },
+              {
+                value: 'full',
+                label: 'Full',
+                svgPath:
+                  'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16z',
+              },
             ]"
             @update:model-value="onShapeScaleChange"
           />
@@ -169,8 +198,17 @@
           <M3Segmented
             :model-value="settingsStore.motionScheme"
             :options="[
-              { value: 'expressive', label: 'Expressive', icon: 'auto_awesome' },
-              { value: 'standard', label: 'Standard', icon: 'speed' },
+              {
+                value: 'expressive',
+                label: 'Expressive',
+                svgPath:
+                  'M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z',
+              },
+              {
+                value: 'standard',
+                label: 'Standard',
+                svgPath: 'M13 3L4 14h7v7l9-11h-7V3z',
+              },
             ]"
             @update:model-value="onMotionChange"
           />
