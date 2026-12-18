@@ -35,7 +35,8 @@ fn derive_drm_identity(seed: &str) -> ([u8; 32], String) {
         h = h.wrapping_mul(0x1000_0000_01b3);
     }
     let mut out = [0u8; 32];
-    for chunk in out.chunks_exact_mut(8) {
+    let (chunks, _) = out.as_chunks_mut::<8>();
+    for chunk in chunks {
         h = h.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = h;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
@@ -66,7 +67,7 @@ unsafe fn is_widevine_instance(raw_env: *mut JNIEnv, thiz: jobject) -> bool {
         .with_env(|jenv| -> Result<(), jni::errors::Error> {
             if let Ok(vendor_key) = jenv.new_string("vendor") {
                 let raw_res = unsafe { orig(raw_env, thiz, vendor_key.as_raw()) };
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
                 if !raw_res.is_null() {
                     let res_str = unsafe { JString::from_raw(jenv, raw_res) };
                     if let Ok(vendor) = res_str.try_to_string(jenv) {
@@ -79,7 +80,7 @@ unsafe fn is_widevine_instance(raw_env: *mut JNIEnv, thiz: jobject) -> bool {
             }
             if !matched && let Ok(desc_key) = jenv.new_string("description") {
                 let raw_res = unsafe { orig(raw_env, thiz, desc_key.as_raw()) };
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
                 if !raw_res.is_null() {
                     let res_str = unsafe { JString::from_raw(jenv, raw_res) };
                     if let Ok(desc) = res_str.try_to_string(jenv)
@@ -136,7 +137,9 @@ unsafe extern "C" fn hooked_get_property_string(
             })
             .resolve::<ThrowRuntimeExAndDefault>();
 
-        if let Some(kind) = target_key && unsafe { is_widevine_instance(raw_env, thiz) } {
+        if let Some(kind) = target_key
+            && unsafe { is_widevine_instance(raw_env, thiz) }
+        {
             let mut spoofed_str: Option<jstring> = None;
             let mut unowned2 = unsafe { EnvUnowned::from_raw(raw_env) };
             unowned2
@@ -150,10 +153,11 @@ unsafe extern "C" fn hooked_get_property_string(
                         if let Ok(js) = jenv.new_string(level_text) {
                             spoofed_str = Some(js.into_raw());
                         }
-                    } else if kind == 2 && let Some(sys_id) = DRM_SYSTEM_ID.get() {
-                        if let Ok(js) = jenv.new_string(sys_id) {
-                            spoofed_str = Some(js.into_raw());
-                        }
+                    } else if kind == 2
+                        && let Some(sys_id) = DRM_SYSTEM_ID.get()
+                        && let Ok(js) = jenv.new_string(sys_id)
+                    {
+                        spoofed_str = Some(js.into_raw());
                     }
                     Ok(())
                 })
@@ -186,7 +190,9 @@ unsafe extern "C" fn hooked_get_property_byte_array(
         unowned
             .with_env(|jenv| -> Result<(), jni::errors::Error> {
                 let wrapped = ManuallyDrop::new(unsafe { JString::from_raw(jenv, prop_name) });
-                if let Ok(key) = wrapped.try_to_string(jenv) && key == "deviceUniqueId" {
+                if let Ok(key) = wrapped.try_to_string(jenv)
+                    && key == "deviceUniqueId"
+                {
                     is_device_unique_id = true;
                 }
                 Ok(())
@@ -270,11 +276,7 @@ pub fn install_drm_hook(
 
     let env_copy = unsafe { EnvUnowned::from_raw(env.as_raw()) };
     unsafe {
-        api.hook_jni_native_methods(
-            env_copy,
-            jni_str!("android/media/MediaDrm"),
-            &mut methods,
-        );
+        api.hook_jni_native_methods(env_copy, jni_str!("android/media/MediaDrm"), &mut methods);
     }
 
     let mut hooked_count = 0usize;

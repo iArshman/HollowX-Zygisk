@@ -99,6 +99,26 @@ pub fn drain_lines() -> Vec<String> {
     Vec::new()
 }
 
+/// 即使 `debug = false`（`LevelFilter::Off`）也向 companion 日志写一条清晰的错误行，
+/// 用于配置缺失、为空或语法错误等高优先级诊断信息。
+pub fn log_companion_error(message: &str) {
+    let now = format_local_time();
+    let line = format!("[{now}] [ERROR] [HollowX] {message}");
+
+    if let Ok(mut inner) = LOGGER.lock()
+        && let LoggerInner::File(file) = &mut *inner
+    {
+        let _ = writeln!(file, "{line}");
+        let _ = file.flush();
+        return;
+    }
+
+    if let Ok(mut file) = open_log_file() {
+        let _ = writeln!(file, "{line}");
+        let _ = file.flush();
+    }
+}
+
 fn open_log_file() -> std::io::Result<File> {
     std::fs::create_dir_all(LOG_DIR)?;
     OpenOptions::new().create(true).append(true).open(LOG_PATH)

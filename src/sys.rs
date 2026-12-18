@@ -33,7 +33,11 @@ pub(crate) fn process_exists(pid: u32) -> bool {
     unsafe { kill(pid as c_int, 0) == 0 }
 }
 
-#[cfg(any(target_arch = "aarch64", target_arch = "x86_64", target_arch = "riscv64"))]
+#[cfg(any(
+    target_arch = "aarch64",
+    target_arch = "x86_64",
+    target_arch = "riscv64"
+))]
 const SYS_PIDFD_OPEN: c_long = 434;
 #[cfg(any(target_arch = "arm", target_arch = "x86"))]
 const SYS_PIDFD_OPEN: c_long = 434;

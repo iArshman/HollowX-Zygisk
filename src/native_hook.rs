@@ -167,7 +167,7 @@ unsafe fn copy_cstr_truncate(dst: *mut c_char, dst_len: usize, src: &str) {
     let count = bytes.len().min(dst_len - 1);
     unsafe {
         core::ptr::write_bytes(dst, 0, dst_len);
-        core::ptr::copy_nonoverlapping(bytes.as_ptr(), dst as *mut u8, count);
+        core::ptr::copy_nonoverlapping(bytes.as_ptr(), dst.cast::<u8>(), count);
     }
 }
 
@@ -218,18 +218,19 @@ unsafe extern "C" fn hooked_gl_get_string(name: u32) -> *const u8 {
         && cfg.spoof_gpu
     {
         if name == GL_VENDOR {
-            return cfg.gpu_vendor.as_ptr() as *const u8;
+            return cfg.gpu_vendor.as_ptr().cast::<u8>();
         }
         if name == GL_RENDERER {
-            return cfg.gpu_renderer.as_ptr() as *const u8;
+            return cfg.gpu_renderer.as_ptr().cast::<u8>();
         }
         if name == GL_VERSION {
-            return cfg.gl_version.as_ptr() as *const u8;
+            return cfg.gl_version.as_ptr().cast::<u8>();
         }
     }
     let orig_ptr = ORIG_GL_GET_STRING.load(Ordering::Acquire);
     if !orig_ptr.is_null() {
-        let orig: unsafe extern "C" fn(u32) -> *const u8 = unsafe { core::mem::transmute(orig_ptr) };
+        let orig: unsafe extern "C" fn(u32) -> *const u8 =
+            unsafe { core::mem::transmute(orig_ptr) };
         return unsafe { orig(name) };
     }
     core::ptr::null()
@@ -457,12 +458,12 @@ unsafe extern "C" fn hooked_sysinfo(info: *mut libc::sysinfo) -> c_int {
             && ram_gb > 0
         {
             let total_bytes = u64::from(ram_gb) * 1024 * 1024 * 1024;
-            let unit: u64 =
-                if core::mem::size_of::<c_ulong>() < 8 && total_bytes > u32::MAX as u64 {
-                    4096
-                } else {
-                    1
-                };
+            let unit: u64 = if core::mem::size_of::<c_ulong>() < 8 && total_bytes > u32::MAX as u64
+            {
+                4096
+            } else {
+                1
+            };
             unsafe {
                 (*info).mem_unit = unit as c_uint;
                 (*info).totalram = (total_bytes / unit) as c_ulong;
@@ -493,7 +494,12 @@ fn is_internal_storage_path(path: *const c_char) -> bool {
         || b.starts_with(b"/storage/emulated")
 }
 
-fn scale_storage_blocks(storage_gb: u32, bsize: u64, orig_blocks: u64, orig_bfree: u64) -> (u64, u64, u64) {
+fn scale_storage_blocks(
+    storage_gb: u32,
+    bsize: u64,
+    orig_blocks: u64,
+    orig_bfree: u64,
+) -> (u64, u64, u64) {
     let target_bytes = u64::from(storage_gb) * 1024 * 1024 * 1024;
     let total = (target_bytes / bsize.max(4096)).max(1);
     let orig_used = orig_blocks.saturating_sub(orig_bfree);
@@ -519,13 +525,11 @@ unsafe extern "C" fn hooked_statfs(path: *const c_char, buf: *mut libc::statfs) 
         && gb > 0
     {
         unsafe {
+            #[allow(clippy::unnecessary_cast)]
             let bsize = ((*buf).f_bsize as u64).max(4096);
-            let (total, free, avail) = scale_storage_blocks(
-                gb,
-                bsize,
-                (*buf).f_blocks as u64,
-                (*buf).f_bfree as u64,
-            );
+            #[allow(clippy::unnecessary_cast)]
+            let (total, free, avail) =
+                scale_storage_blocks(gb, bsize, (*buf).f_blocks as u64, (*buf).f_bfree as u64);
             (*buf).f_blocks = total as _;
             (*buf).f_bfree = free as _;
             (*buf).f_bavail = avail as _;
@@ -551,13 +555,11 @@ unsafe extern "C" fn hooked_statfs64(path: *const c_char, buf: *mut libc::statfs
         && gb > 0
     {
         unsafe {
+            #[allow(clippy::unnecessary_cast)]
             let bsize = ((*buf).f_bsize as u64).max(4096);
-            let (total, free, avail) = scale_storage_blocks(
-                gb,
-                bsize,
-                (*buf).f_blocks as u64,
-                (*buf).f_bfree as u64,
-            );
+            #[allow(clippy::unnecessary_cast)]
+            let (total, free, avail) =
+                scale_storage_blocks(gb, bsize, (*buf).f_blocks as u64, (*buf).f_bfree as u64);
             (*buf).f_blocks = total as _;
             (*buf).f_bfree = free as _;
             (*buf).f_bavail = avail as _;
@@ -583,13 +585,13 @@ unsafe extern "C" fn hooked_statvfs(path: *const c_char, buf: *mut libc::statvfs
         && gb > 0
     {
         unsafe {
-            let bsize = ((*buf).f_frsize as u64).max((*buf).f_bsize as u64).max(4096);
-            let (total, free, avail) = scale_storage_blocks(
-                gb,
-                bsize,
-                (*buf).f_blocks as u64,
-                (*buf).f_bfree as u64,
-            );
+            #[allow(clippy::unnecessary_cast)]
+            let bsize = ((*buf).f_frsize as u64)
+                .max((*buf).f_bsize as u64)
+                .max(4096);
+            #[allow(clippy::unnecessary_cast)]
+            let (total, free, avail) =
+                scale_storage_blocks(gb, bsize, (*buf).f_blocks as u64, (*buf).f_bfree as u64);
             (*buf).f_blocks = total as _;
             (*buf).f_bfree = free as _;
             (*buf).f_bavail = avail as _;
@@ -615,13 +617,13 @@ unsafe extern "C" fn hooked_statvfs64(path: *const c_char, buf: *mut libc::statv
         && gb > 0
     {
         unsafe {
-            let bsize = ((*buf).f_frsize as u64).max((*buf).f_bsize as u64).max(4096);
-            let (total, free, avail) = scale_storage_blocks(
-                gb,
-                bsize,
-                (*buf).f_blocks as u64,
-                (*buf).f_bfree as u64,
-            );
+            #[allow(clippy::unnecessary_cast)]
+            let bsize = ((*buf).f_frsize as u64)
+                .max((*buf).f_bsize as u64)
+                .max(4096);
+            #[allow(clippy::unnecessary_cast)]
+            let (total, free, avail) =
+                scale_storage_blocks(gb, bsize, (*buf).f_blocks as u64, (*buf).f_bfree as u64);
             (*buf).f_blocks = total as _;
             (*buf).f_bfree = free as _;
             (*buf).f_bavail = avail as _;
@@ -681,14 +683,18 @@ unsafe extern "C" fn hooked_getifaddrs(ifap: *mut *mut libc::ifaddrs) -> c_int {
 
     if !has_vpn {
         for (node_addr, next_ptr) in orig_links {
-            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs };
+            unsafe {
+                (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs
+            };
         }
         return ret;
     }
 
     if new_head.is_null() {
         for (node_addr, next_ptr) in orig_links {
-            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs };
+            unsafe {
+                (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs
+            };
         }
         unsafe { *ifap = core::ptr::null_mut() };
         let free_ptr = ORIG_FREEIFADDRS.load(Ordering::Acquire);
@@ -724,7 +730,9 @@ unsafe extern "C" fn hooked_freeifaddrs(ifa: *mut libc::ifaddrs) {
         && let Some(saved) = guard.remove(&(ifa as usize))
     {
         for (node_addr, next_ptr) in saved.orig_links {
-            unsafe { (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs };
+            unsafe {
+                (*(node_addr as *mut libc::ifaddrs)).ifa_next = next_ptr as *mut libc::ifaddrs
+            };
         }
         target_head = saved.orig_head as *mut libc::ifaddrs;
     }
@@ -769,9 +777,7 @@ fn maybe_virtual_fs_fd(
     flags: c_int,
     open_real: impl FnOnce() -> c_int,
 ) -> Option<c_int> {
-    let Some(cfg) = NATIVE_CFG.get() else {
-        return None;
-    };
+    let cfg = NATIVE_CFG.get()?;
     if (flags & libc::O_ACCMODE) != libc::O_RDONLY {
         return None;
     }
@@ -898,11 +904,7 @@ unsafe extern "C" fn hooked_openat64(
     unsafe { openat_impl(&ORIG_OPENAT64, dirfd, pathname, flags, mode) }
 }
 
-unsafe extern "C" fn hooked_openat_2(
-    dirfd: c_int,
-    pathname: *const c_char,
-    flags: c_int,
-) -> c_int {
+unsafe extern "C" fn hooked_openat_2(dirfd: c_int, pathname: *const c_char, flags: c_int) -> c_int {
     let orig_ptr = ORIG_OPENAT_2.load(Ordering::Acquire);
     let call_orig = |d: c_int, p: *const c_char, f: c_int| -> c_int {
         if !orig_ptr.is_null() {
@@ -959,19 +961,11 @@ unsafe fn open_impl(
     call_orig(pathname, flags, mode)
 }
 
-unsafe extern "C" fn hooked_open(
-    pathname: *const c_char,
-    flags: c_int,
-    mode: c_uint,
-) -> c_int {
+unsafe extern "C" fn hooked_open(pathname: *const c_char, flags: c_int, mode: c_uint) -> c_int {
     unsafe { open_impl(&ORIG_OPEN, pathname, flags, mode) }
 }
 
-unsafe extern "C" fn hooked_open64(
-    pathname: *const c_char,
-    flags: c_int,
-    mode: c_uint,
-) -> c_int {
+unsafe extern "C" fn hooked_open64(pathname: *const c_char, flags: c_int, mode: c_uint) -> c_int {
     unsafe { open_impl(&ORIG_OPEN64, pathname, flags, mode) }
 }
 
@@ -1063,6 +1057,7 @@ fn encode_dev(dev_str: &str) -> Option<u64> {
 
 fn cstr_from_array(arr: &[c_char]) -> String {
     let len = arr.iter().position(|&c| c == 0).unwrap_or(arr.len());
+    #[allow(clippy::unnecessary_cast)]
     let bytes: Vec<u8> = arr[..len].iter().map(|&c| c as u8).collect();
     String::from_utf8_lossy(&bytes).into_owned()
 }
@@ -1146,7 +1141,11 @@ fn build_meminfo(ram_gb: u32) -> Vec<u8> {
     let cached_kb = total_kb * 22 / 100;
     let active_kb = total_kb * 28 / 100;
     let inactive_kb = total_kb * 19 / 100;
-    let swap_total_kb = if ram_gb >= 12 { 4 * 1024 * 1024 } else { 2 * 1024 * 1024 };
+    let swap_total_kb = if ram_gb >= 12 {
+        4 * 1024 * 1024
+    } else {
+        2 * 1024 * 1024
+    };
     format!(
         "MemTotal:       {total_kb:8} kB\n\
          MemFree:        {free_kb:8} kB\n\
@@ -1169,7 +1168,10 @@ fn build_soc_nodes(merged: &MergedAppConfig, gpu_renderer: &str) -> HashMap<&'st
     let brand_lower = field_str(&merged.brand).unwrap_or("").to_ascii_lowercase();
     let (family, vendor, soc_id) = if soc_lower.contains("tensor") || brand_lower == "google" {
         ("Google Tensor", "Google", "530")
-    } else if soc_lower.contains("6991") || soc_lower.contains("dimensity") || soc_lower.starts_with("mt") {
+    } else if soc_lower.contains("6991")
+        || soc_lower.contains("dimensity")
+        || soc_lower.starts_with("mt")
+    {
         ("Dimensity", "MediaTek", "6991")
     } else if soc_lower.contains("exynos") {
         ("Exynos", "Samsung", "9945")
@@ -1191,13 +1193,34 @@ fn build_soc_nodes(merged: &MergedAppConfig, gpu_renderer: &str) -> HashMap<&'st
     );
     let serial_num = resolve_generator_tokens("${RANDOM_HEX:10}", &seed);
 
-    map.insert("/sys/devices/soc0/family", format!("{family}\n").into_bytes());
-    map.insert("/sys/devices/soc0/machine", format!("{soc_model}\n").into_bytes());
-    map.insert("/sys/devices/soc0/chip_name", format!("{soc_model}\n").into_bytes());
-    map.insert("/sys/devices/soc0/soc_id", format!("{soc_id}\n").into_bytes());
-    map.insert("/sys/devices/soc0/vendor", format!("{vendor}\n").into_bytes());
-    map.insert("/sys/devices/soc0/gpu", format!("{gpu_renderer}\n").into_bytes());
-    map.insert("/sys/devices/soc0/serial_number", format!("0x{serial_num}\n").into_bytes());
+    map.insert(
+        "/sys/devices/soc0/family",
+        format!("{family}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/devices/soc0/machine",
+        format!("{soc_model}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/devices/soc0/chip_name",
+        format!("{soc_model}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/devices/soc0/soc_id",
+        format!("{soc_id}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/devices/soc0/vendor",
+        format!("{vendor}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/devices/soc0/gpu",
+        format!("{gpu_renderer}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/devices/soc0/serial_number",
+        format!("0x{serial_num}\n").into_bytes(),
+    );
     map.insert("/sys/devices/system/cpu/online", b"0-7\n".to_vec());
     map.insert("/sys/devices/system/cpu/possible", b"0-7\n".to_vec());
     map.insert("/sys/devices/system/cpu/present", b"0-7\n".to_vec());
@@ -1210,14 +1233,35 @@ fn build_battery_nodes(battery_mah: u32) -> HashMap<&'static str, Vec<u8>> {
     let uah = u64::from(battery_mah) * 1000;
     let charge_full = uah * 98 / 100;
     let uwh = u64::from(battery_mah) * 3870;
-    map.insert("/sys/class/power_supply/battery/charge_full_design", format!("{uah}\n").into_bytes());
-    map.insert("/sys/class/power_supply/battery/charge_full", format!("{charge_full}\n").into_bytes());
-    map.insert("/sys/class/power_supply/battery/energy_full_design", format!("{uwh}\n").into_bytes());
-    map.insert("/sys/class/power_supply/battery/cycle_count", b"14\n".to_vec());
+    map.insert(
+        "/sys/class/power_supply/battery/charge_full_design",
+        format!("{uah}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/class/power_supply/battery/charge_full",
+        format!("{charge_full}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/class/power_supply/battery/energy_full_design",
+        format!("{uwh}\n").into_bytes(),
+    );
+    map.insert(
+        "/sys/class/power_supply/battery/cycle_count",
+        b"14\n".to_vec(),
+    );
     map.insert("/sys/class/power_supply/battery/health", b"Good\n".to_vec());
-    map.insert("/sys/class/power_supply/battery/technology", b"Li-ion\n".to_vec());
-    map.insert("/sys/class/power_supply/battery/model_name", b"Li-ion-Battery\n".to_vec());
-    map.insert("/sys/class/power_supply/battery/voltage_max_design", b"4450000\n".to_vec());
+    map.insert(
+        "/sys/class/power_supply/battery/technology",
+        b"Li-ion\n".to_vec(),
+    );
+    map.insert(
+        "/sys/class/power_supply/battery/model_name",
+        b"Li-ion-Battery\n".to_vec(),
+    );
+    map.insert(
+        "/sys/class/power_supply/battery/voltage_max_design",
+        b"4450000\n".to_vec(),
+    );
     map
 }
 
@@ -1300,8 +1344,12 @@ pub fn install_native_hooks(
         let idle = u.saturating_mul(6);
         format!("{u}.42 {idle}.18\n").into_bytes()
     });
-    let boot_id_bytes = merged.effective_boot_id().map(|b| format!("{b}\n").into_bytes());
-    let wifi_mac_bytes = merged.effective_wifi_mac().map(|m| format!("{m}\n").into_bytes());
+    let boot_id_bytes = merged
+        .effective_boot_id()
+        .map(|b| format!("{b}\n").into_bytes());
+    let wifi_mac_bytes = merged
+        .effective_wifi_mac()
+        .map(|m| format!("{m}\n").into_bytes());
     let spoof_soc_sys = merged.browser_spoof || has_soc;
     let spoof_uname_proc = merged.browser_spoof || has_soc;
     let soc_nodes = if spoof_soc_sys {
@@ -1363,7 +1411,7 @@ pub fn install_native_hooks(
                 if jenv.find_class(jni_str!("android/opengl/GLES20")).is_ok() {
                     gles_present = true;
                 } else {
-                    let _ = jenv.exception_clear();
+                    jenv.exception_clear();
                 }
                 Ok(())
             })
@@ -1593,7 +1641,9 @@ pub fn install_native_hooks(
             merged.hide_vpn, merged.browser_spoof, gles_hooked, gpu.vendor, gpu.renderer
         );
     } else {
-        warn!("native_hook: no GLES or PLT hooks succeeded; module will not stay resident for native shield");
+        warn!(
+            "native_hook: no GLES or PLT hooks succeeded; module will not stay resident for native shield"
+        );
     }
     any_installed
 }

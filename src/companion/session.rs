@@ -53,7 +53,9 @@ pub(super) struct Originals {
 }
 
 pub(super) fn handle_fg_event(top: &[String]) {
-    let mut guard = SESSION.lock().unwrap();
+    let mut guard = SESSION
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     // 惰性回收（D5 搭车式）：进程已死则收敛——未激活直接丢弃；已激活先恢复，
     // 否则伪装值会永久留在全局（没有任何进程再等焦点移交）。
@@ -63,9 +65,10 @@ pub(super) fn handle_fg_event(top: &[String]) {
     });
     if let Some((package, pid, activated)) = dead_session {
         if activated {
-            let mut taken = guard.take().expect("session present");
-            info!("FG reap: session '{package}' process (pid {pid}) is gone; restoring props");
-            deactivate_session(&mut taken, "-");
+            if let Some(mut taken) = guard.take() {
+                info!("FG reap: session '{package}' process (pid {pid}) is gone; restoring props");
+                deactivate_session(&mut taken, "-");
+            }
         } else {
             info!("Reaping dead session '{package}' (pid {pid})");
             *guard = None;
@@ -84,8 +87,9 @@ pub(super) fn handle_fg_event(top: &[String]) {
         if !sess.activated {
             activate_session(sess);
         }
-    } else if sess.activated {
-        let mut taken = guard.take().expect("session present");
+    } else if sess.activated
+        && let Some(mut taken) = guard.take()
+    {
         let label = top.join(",");
         deactivate_session(&mut taken, &label);
         *guard = Some(taken);
@@ -148,7 +152,9 @@ pub(super) fn deactivate_session(sess: &mut Session, focused: &str) {
 
 /// 会话进程已退出时的收口动作：重校验后恢复全局属性。
 pub(super) fn reap_dead_session(generation: u64, pid: u32, package: &str) {
-    let mut guard = SESSION.lock().unwrap();
+    let mut guard = SESSION
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // 期间可能已被前台事件接管 / 失活，重校验后再动手。
     if generation_stale(generation) {
         return;
@@ -159,7 +165,9 @@ pub(super) fn reap_dead_session(generation: u64, pid: u32, package: &str) {
     if !matched {
         return;
     }
-    let mut taken = guard.take().expect("session present");
+    let Some(mut taken) = guard.take() else {
+        return;
+    };
     info!("FG reap (watcher): session '{package}' process (pid {pid}) is gone; restoring props");
     deactivate_session(&mut taken, "-");
 }

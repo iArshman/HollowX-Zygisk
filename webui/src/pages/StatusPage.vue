@@ -515,10 +515,13 @@ const totalAuditIssues = computed(() => {
   return count
 })
 
-const hasHealthWarning = computed(() => ssaidStore.safeMode || totalAuditIssues.value > 0)
+const hasHealthWarning = computed(
+  () => ssaidStore.safeMode || Boolean(configStore.configHealthError) || totalAuditIssues.value > 0
+)
 
 const healthTitle = computed(() => {
   if (ssaidStore.safeMode) return 'Safe Mode Active'
+  if (configStore.configHealthError) return 'Configuration Error'
   if (totalAuditIssues.value > 0) {
     return `${totalAuditIssues.value} Profile Notice${totalAuditIssues.value === 1 ? '' : 's'}`
   }
@@ -528,6 +531,8 @@ const healthTitle = computed(() => {
 
 const healthSubtitle = computed(() => {
   if (ssaidStore.safeMode) return 'Protection paused after startup issues • Tap to resume'
+  if (configStore.configHealthError)
+    return 'config.toml is missing, empty, or invalid • Tap to repair'
   if (totalAuditIssues.value > 0) return 'Review profile notices and recent activity'
   if (ssaidStore.pendingReboot) return 'Restart your phone to apply new Private App IDs'
   return ssaidStore.bootGuardEnabled

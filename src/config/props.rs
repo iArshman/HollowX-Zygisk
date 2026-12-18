@@ -97,7 +97,10 @@ impl Config {
                 "ro.vendor.build.fingerprint".to_string(),
                 vendor_fp.to_string(),
             );
-            map.insert("ro.odm.build.fingerprint".to_string(), vendor_fp.to_string());
+            map.insert(
+                "ro.odm.build.fingerprint".to_string(),
+                vendor_fp.to_string(),
+            );
         }
 
         if let Some(build_id) = field_str(&merged.build_id) {
@@ -141,7 +144,10 @@ impl Config {
                 "ro.product.first_api_level".to_string(),
                 first_api.to_string(),
             );
-            map.insert("ro.build.first_api_level".to_string(), first_api.to_string());
+            map.insert(
+                "ro.build.first_api_level".to_string(),
+                first_api.to_string(),
+            );
         }
 
         // Android 版本伪装属性
@@ -164,7 +170,8 @@ impl Config {
             explicit.insert("persist.sys.timezone".to_string());
         }
 
-        let allow_unsafe = std::path::Path::new("/data/adb/hollowx/state/allow_unsafe_props").exists();
+        let allow_unsafe =
+            std::path::Path::new("/data/adb/hollowx/state/allow_unsafe_props").exists();
         let is_catastrophic = |k: &str| -> bool {
             !allow_unsafe
                 && (k == "ro.zygote"

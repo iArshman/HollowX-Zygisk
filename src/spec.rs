@@ -60,6 +60,7 @@ fn is_protected_system_package(key: &str) -> bool {
 static RENDER_STATE: Mutex<RenderState> = Mutex::new(RenderState {
     rendered: None,
     failed: None,
+    missing_logged: false,
 });
 static WATCHER: OnceLock<()> = OnceLock::new();
 
@@ -69,6 +70,8 @@ struct RenderState {
     rendered: Option<FileId>,
     /// 这份内容解析失败过；同一份内容不再重试、不重复告警
     failed: Option<FileId>,
+    /// 缺失状态是否已记录过日志，避免重复刷屏
+    missing_logged: bool,
 }
 
 /// `config.toml` 的身份：mtime + 长度。
@@ -184,10 +187,16 @@ fn app_table(merged: &MergedAppConfig, package: &str) -> toml::Value {
         app.insert("ram_gb".to_string(), toml::Value::Integer(i64::from(ram)));
     }
     if let Some(storage) = merged.storage_gb {
-        app.insert("storage_gb".to_string(), toml::Value::Integer(i64::from(storage)));
+        app.insert(
+            "storage_gb".to_string(),
+            toml::Value::Integer(i64::from(storage)),
+        );
     }
     if let Some(bat) = merged.battery_mah {
-        app.insert("battery_mah".to_string(), toml::Value::Integer(i64::from(bat)));
+        app.insert(
+            "battery_mah".to_string(),
+            toml::Value::Integer(i64::from(bat)),
+        );
     }
     if let Some(up) = merged.uptime_secs {
         app.insert("uptime_secs".to_string(), toml::Value::Integer(up as i64));
@@ -342,6 +351,21 @@ pub fn maybe_render() {
     maybe_render_at(crate::CONFIG_PATH);
 }
 
+fn clear_specs_to_safe_defaults() {
+    *SPECS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(HashMap::new());
+    *EXCLUDED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(HashSet::new());
+}
+
+fn log_config_error(msg: &str) {
+    warn!("[HollowX] {msg}");
+    #[cfg(target_os = "android")]
+    crate::file_logger::log_companion_error(msg);
+}
+
 fn maybe_render_at(path: &str) {
     // 串行化整个「检查 → 读 → 渲染」：inotify 线程与各请求线程同时进来时，
     // 后进的要能看到先进的登记结果，否则旧内容可能覆盖新内容。
@@ -350,6 +374,14 @@ fn maybe_render_at(path: &str) {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let Some(current) = file_id_at(path) else {
+        clear_specs_to_safe_defaults();
+        state.rendered = None;
+        state.failed = None;
+        if !state.missing_logged {
+            state.missing_logged = true;
+            let msg = format!("Config file missing at {path}; falling back to safe empty defaults");
+            log_config_error(&msg);
+        }
         return;
     };
     if state.rendered == Some(current) || state.failed == Some(current) {
@@ -363,15 +395,22 @@ fn maybe_render_at(path: &str) {
         return;
     };
 
+    if content.trim().is_empty() {
+        clear_specs_to_safe_defaults();
+        state.rendered = Some(id);
+        state.failed = None;
+        state.missing_logged = false;
+        let msg = format!("Config file at {path} is empty; falling back to safe empty defaults");
+        log_config_error(&msg);
+        return;
+    }
+
     match Config::from_toml(&content) {
         Ok(config) => {
             let table = render_map(&config);
             let count = table.len();
-            let excluded: HashSet<String> = config
-                .global_excluded_packages()
-                .iter()
-                .cloned()
-                .collect();
+            let excluded: HashSet<String> =
+                config.global_excluded_packages().iter().cloned().collect();
             *SPECS
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(table);
@@ -380,11 +419,18 @@ fn maybe_render_at(path: &str) {
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(excluded);
             state.rendered = Some(id);
             state.failed = None;
-            info!("Rendered {count} spec(s) in memory");
+            state.missing_logged = false;
+            info!("[HollowX] Rendered {count} spec(s) in memory");
         }
         Err(err) => {
+            clear_specs_to_safe_defaults();
             state.failed = Some(id);
-            warn!("Spec render skipped, config load failed: {err:#}");
+            state.rendered = None;
+            state.missing_logged = false;
+            let msg = format!(
+                "Invalid config.toml at {path} ({err:#}); falling back to safe empty defaults"
+            );
+            log_config_error(&msg);
         }
     }
 }
@@ -420,11 +466,7 @@ fn watch_config_events() {
         | WatchFlags::CREATE
         | WatchFlags::DELETE;
     let mut watched = false;
-    for dir in [
-        "/data/adb/hollowx/config",
-        "/data/adb/hollowx",
-        "/data/adb",
-    ] {
+    for dir in ["/data/adb/hollowx/config", "/data/adb/hollowx", "/data/adb"] {
         if inotify::add_watch(&fd, dir, mask).is_ok() {
             watched = true;
             break;
@@ -485,11 +527,15 @@ mod tests {
         *SPECS
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        *EXCLUDED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
         let mut state = RENDER_STATE
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.rendered = None;
         state.failed = None;
+        state.missing_logged = false;
     }
 
     /// 写入方反复原地重写同一个文件（与 `cp` 覆盖已有文件同形：先截断再写），读取方

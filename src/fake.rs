@@ -50,7 +50,8 @@ pub fn fake_build_fields(
         )
         .map_err(opaque_jni_error)?;
 
-        let product_or_name = field_str(&merged_config.product).or_else(|| field_str(&merged_config.name));
+        let product_or_name =
+            field_str(&merged_config.product).or_else(|| field_str(&merged_config.name));
         let has_fp = field_str(&merged_config.fingerprint).is_some();
         let build_type = merged_config
             .custom_prop_str("ro.build.type")

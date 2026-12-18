@@ -30,11 +30,9 @@ const RISKY_CUSTOM_PROP_PREFIXES = [
   'sys.boot_',
 ]
 
-const BLOCKED_GLOBAL_PROPS = new Set([
-  'ro.build.version.security_patch',
-  'ro.vendor.build.security_patch',
-  'ro.odm.build.security_patch',
-])
+function isBlockedGlobalSecurityPatchProp(key: string): boolean {
+  return key.endsWith('.build.version.security_patch') || key.endsWith('.build.security_patch')
+}
 
 const ANDROID_VERSION_SDK_MAP: Record<string, number> = {
   '10': 29,
@@ -128,7 +126,7 @@ export function evaluateDeviceSafety(info: DeviceInfo): SafetyReport {
   if (info.custom_props) {
     for (const key of Object.keys(info.custom_props)) {
       const k = key.trim()
-      if (BLOCKED_GLOBAL_PROPS.has(k) && info.companion_resetprop) {
+      if (isBlockedGlobalSecurityPatchProp(k) && info.companion_resetprop) {
         findings.push({
           id: `blocked-${k}`,
           level: 'risky',

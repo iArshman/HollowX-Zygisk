@@ -331,12 +331,16 @@ pub struct Config {
     pub default_force_denylist_unmount: bool,
     #[serde(default)]
     pub debug: bool,
+    // Read from config.toml by module/common/stealth.sh; kept in schema for TOML validation.
+    #[allow(dead_code)]
     #[serde(default)]
     pub stealth_boot_state: bool,
+    #[allow(dead_code)]
     #[serde(default)]
     pub stealth_selinux: bool,
     #[serde(default)]
     pub stealth_adb_usb: bool,
+    #[allow(dead_code)]
     #[serde(default)]
     pub stealth_anti_emulator: bool,
     /// Optional global device profile applied alongside per-app rules

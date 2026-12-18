@@ -217,14 +217,11 @@ fn check(release: bool, verbose: bool) -> Result<()> {
     // 同时避免与 -Z build-std 冲突导致 duplicate core lang item。
     let mut cargo = Command::new("cargo");
     cargo.args([
-        "+nightly",
         "check",
         "--target",
         "aarch64-linux-android",
         "--target",
         "armv7-linux-androideabi",
-        "-Z",
-        "trim-paths",
     ]);
 
     if release {
@@ -352,7 +349,7 @@ fn bin_path(target: &str, release: bool) -> PathBuf {
 fn cargo_ndk(abi: &str) -> Command {
     let mut command = Command::new("cargo");
     command
-        .args(["+nightly", "ndk", "--platform", "31", "-t", abi])
+        .args(["ndk", "--platform", "31", "-t", abi])
         .env("RUSTFLAGS", "-C default-linker-libraries");
     command
 }

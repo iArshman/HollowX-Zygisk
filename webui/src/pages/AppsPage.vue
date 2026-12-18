@@ -125,6 +125,28 @@
       <p class="t-body-sm">Checking installed apps and active profiles...</p>
     </div>
 
+    <!-- Error State -->
+    <div v-else-if="appsStore.error && displayedApps.length === 0" class="apps-empty">
+      <div class="empty-ico-box">
+        <span class="material-symbols-outlined" style="font-size: 28px" aria-hidden="true">
+          error_outline
+        </span>
+      </div>
+      <h2 class="t-title-md empty-title">Could not load installed apps</h2>
+      <p class="t-body-sm">{{ appsStore.error }}</p>
+      <button
+        type="button"
+        class="st-pill-btn st-pill-btn--tonal"
+        @click="
+          appsStore.loadInstalledApps({
+            includeSystem: activeFilter === 'system' || activeFilter === 'all',
+          })
+        "
+      >
+        Retry
+      </button>
+    </div>
+
     <!-- Empty State -->
     <div v-else-if="displayedApps.length === 0" class="apps-empty">
       <div class="empty-ico-box">

@@ -169,3 +169,109 @@ export const mockInstalledApps = [
     isSystem: true,
   },
 ]
+
+export const mockDevConfig = {
+  debug: false,
+  default_force_denylist_unmount: false,
+  global: {
+    enabled: true,
+    manufacturer: 'Google',
+    brand: 'google',
+    marketname: 'Pixel 9 Pro XL',
+    model: 'Pixel 9 Pro XL',
+    device: 'komodo',
+    product: 'komodo',
+    fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
+    build_id: 'AP4A.250205.002',
+    android_version: '15',
+    sdk_int: 35,
+    soc_model: 'Tensor G4',
+    exclude_packages: ['com.android.settings'],
+    custom_props: {
+      'gsm.sim.operator.alpha': 'T-Mobile',
+      'gsm.sim.operator.numeric': '310260',
+      'gsm.sim.operator.iso-country': 'us',
+      'persist.sys.timezone': 'America/New_York',
+      'persist.sys.locale': 'en-US',
+    },
+  },
+  templates: {
+    rog_phone_9_pro: {
+      manufacturer: 'asus',
+      brand: 'asus',
+      marketname: 'ROG Phone 9 Pro',
+      model: 'ASUS_AI2501',
+      device: 'AI2501',
+      product: 'WW_AI2501',
+      fingerprint: 'asus/WW_AI2501/AI2501:15/AQ3A.240812.002/35.1810.1810.228:user/release-keys',
+      android_version: '15',
+      sdk_int: 35,
+      soc_model: 'SM8750',
+      packages: ['com.tencent.tmgp.sgame'],
+    },
+    galaxy_s25_ultra: {
+      manufacturer: 'samsung',
+      brand: 'samsung',
+      marketname: 'Galaxy S25 Ultra',
+      model: 'SM-S938B',
+      device: 'pa3q',
+      product: 'pa3qxxx',
+      android_version: '15',
+      sdk_int: 35,
+      soc_model: 'SM8750',
+      packages: [],
+    },
+  },
+  apps: [
+    {
+      package: 'com.zhiliaoapp.musically',
+      manufacturer: 'samsung',
+      brand: 'samsung',
+      marketname: 'Galaxy S25 Ultra',
+      model: 'SM-S938B',
+      device: 'pa3q',
+      custom_props: {
+        'gsm.sim.operator.alpha': 'NTT DOCOMO',
+        'gsm.sim.operator.numeric': '44010',
+        'gsm.sim.operator.iso-country': 'jp',
+        'persist.sys.timezone': 'Asia/Tokyo',
+        'persist.sys.locale': 'ja-JP',
+      },
+    },
+  ],
+}
+
+export const mockHardwareInfo = {
+  model: 'CPH2645',
+  brand: 'OnePlus',
+  manufacturer: 'OnePlus',
+  device: 'OP5D3BL1',
+  name: 'CPH2645',
+  fingerprint:
+    'OnePlus/CPH2645/OP5D3BL1:15/UKQ1.231108.001/V.R4T3.220ef38-2f6786-311918:user/release-keys',
+  vendorFingerprint:
+    'OnePlus/CPH2645/OP5D3BL1:15/UKQ1.231108.001/V.R4T3.220ef38-2f6786-311918:user/release-keys',
+  buildId: 'UKQ1.231108.001',
+  securityPatch: '2026-11-05',
+  serial: '3B15B701GQT00000',
+  socPlatform: 'pineapple',
+  hardware: 'qcom',
+  androidVersion: '15',
+  sdkInt: '35',
+  androidId: '9f2b14c8d70e3a51',
+}
+
+export const mockSsaidState = {
+  enabled: true,
+  safeMode: false,
+  bootGuardEnabled: true,
+  bootGuardReady: true,
+  bootAttempts: 0,
+  abxSupported: true,
+  targetCount: 2,
+  appliedCount: 2,
+  targets: [
+    { package: 'com.tencent.tmgp.sgame', ssaid: 'a4f9c2810b7e34d1' },
+    { package: 'com.zhiliaoapp.musically', ssaid: '7c1e9053d284ab6f' },
+  ],
+}

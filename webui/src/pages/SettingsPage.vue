@@ -422,7 +422,16 @@ async function onToggleStealth(
   next: boolean
 ) {
   try {
-    await configStore.setStealthFlag(flag, next)
+    const { liveSynced } = await configStore.setStealthFlag(flag, next)
+    if (!liveSynced) {
+      showToast(
+        next
+          ? 'Saved — live apply failed; restart phone to apply'
+          : 'Saved — live restore failed; restart phone to restore original state',
+        'error'
+      )
+      return
+    }
     showToast(next ? 'Stealth protection turned on' : 'Turned off — original state restored')
   } catch {
     showToast('Could not update stealth setting', 'error')

@@ -10,8 +10,8 @@ use std::sync::{Mutex, OnceLock};
 
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JObject, JString, JValue};
-use jni::sys::{JNIEnv, JNINativeMethod, jboolean, jint, jobject};
 use jni::strings::JNIStr;
+use jni::sys::{JNIEnv, JNINativeMethod, jboolean, jint, jobject};
 use jni::{Env, EnvUnowned, jni_sig, jni_str};
 use log::{debug, info};
 use zygisk_api::api::{V4, ZygiskApi};
@@ -135,14 +135,8 @@ unsafe fn call_orig(
     if ptr.is_null() {
         return false;
     }
-    let orig: unsafe extern "C" fn(
-        *mut JNIEnv,
-        jobject,
-        jint,
-        jobject,
-        jobject,
-        jint,
-    ) -> jboolean = unsafe { core::mem::transmute(ptr) };
+    let orig: unsafe extern "C" fn(*mut JNIEnv, jobject, jint, jobject, jobject, jint) -> jboolean =
+        unsafe { core::mem::transmute(ptr) };
     unsafe { orig(raw_env, thiz, code, data, reply, flags) }
 }
 
@@ -310,12 +304,12 @@ fn proxy_cache_key(jenv: &mut Env, proxy: &JObject) -> Option<(i64, i32)> {
         .get_field(proxy, jni_str!("mNativeData"), jni_sig!("J"))
         .and_then(|v| v.j())
         .or_else(|_| {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             jenv.get_field(proxy, jni_str!("mObject"), jni_sig!("J"))
                 .and_then(|v| v.j())
         })
         .ok()?;
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     if native_ptr == 0 {
         return None;
     }
@@ -323,7 +317,7 @@ fn proxy_cache_key(jenv: &mut Env, proxy: &JObject) -> Option<(i64, i32)> {
     let sys_cls = match jenv.find_class(jni_str!("java/lang/System")) {
         Ok(c) => c,
         Err(_) => {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             return None;
         }
     };
@@ -338,7 +332,7 @@ fn proxy_cache_key(jenv: &mut Env, proxy: &JObject) -> Option<(i64, i32)> {
     {
         Ok(h) => h,
         Err(_) => {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             return None;
         }
     };
@@ -370,7 +364,7 @@ fn classify_proxy(jenv: &mut Env, proxy: &JObject) -> ServiceKind {
             jstr.try_to_string(jenv).unwrap_or_default()
         }
         _ => {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             return ServiceKind::Other;
         }
     };
@@ -409,7 +403,7 @@ fn resolve_call_tx_code(jenv: &mut Env) -> i32 {
         {
             return val;
         }
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         DEFAULT_CALL_TRANSACTION
     })
 }
@@ -422,58 +416,145 @@ fn fallback_tx_name(
 ) -> Option<&'static str> {
     let candidates: &[(&JNIStr, &'static str)] = match service {
         ServiceKind::Connectivity => &[
-            (jni_str!("TRANSACTION_getNetworkCapabilities"), "getNetworkCapabilities"),
-            (jni_str!("TRANSACTION_getAllNetworkCapabilities"), "getAllNetworkCapabilities"),
-            (jni_str!("TRANSACTION_getActiveNetworkInfo"), "getActiveNetworkInfo"),
+            (
+                jni_str!("TRANSACTION_getNetworkCapabilities"),
+                "getNetworkCapabilities",
+            ),
+            (
+                jni_str!("TRANSACTION_getAllNetworkCapabilities"),
+                "getAllNetworkCapabilities",
+            ),
+            (
+                jni_str!("TRANSACTION_getActiveNetworkInfo"),
+                "getActiveNetworkInfo",
+            ),
             (jni_str!("TRANSACTION_getNetworkInfo"), "getNetworkInfo"),
-            (jni_str!("TRANSACTION_getNetworkInfoForType"), "getNetworkInfoForType"),
-            (jni_str!("TRANSACTION_getAllNetworkInfo"), "getAllNetworkInfo"),
+            (
+                jni_str!("TRANSACTION_getNetworkInfoForType"),
+                "getNetworkInfoForType",
+            ),
+            (
+                jni_str!("TRANSACTION_getAllNetworkInfo"),
+                "getAllNetworkInfo",
+            ),
         ],
         ServiceKind::PackageManager => &[
-            (jni_str!("TRANSACTION_getInstallerPackageName"), "getInstallerPackageName"),
-            (jni_str!("TRANSACTION_getInstallSourceInfo"), "getInstallSourceInfo"),
+            (
+                jni_str!("TRANSACTION_getInstallerPackageName"),
+                "getInstallerPackageName",
+            ),
+            (
+                jni_str!("TRANSACTION_getInstallSourceInfo"),
+                "getInstallSourceInfo",
+            ),
         ],
         ServiceKind::Telephony => &[
             (jni_str!("TRANSACTION_getSimCountryIso"), "getSimCountryIso"),
-            (jni_str!("TRANSACTION_getSimCountryIsoForPhone"), "getSimCountryIsoForPhone"),
-            (jni_str!("TRANSACTION_getSimCountryIsoForSubscriber"), "getSimCountryIsoForSubscriber"),
-            (jni_str!("TRANSACTION_getNetworkCountryIso"), "getNetworkCountryIso"),
-            (jni_str!("TRANSACTION_getNetworkCountryIsoForPhone"), "getNetworkCountryIsoForPhone"),
-            (jni_str!("TRANSACTION_getNetworkCountryIsoForSubscription"), "getNetworkCountryIsoForSubscription"),
-            (jni_str!("TRANSACTION_getSimOperatorNumeric"), "getSimOperatorNumeric"),
-            (jni_str!("TRANSACTION_getSimOperatorNumericForPhone"), "getSimOperatorNumericForPhone"),
-            (jni_str!("TRANSACTION_getSimOperatorNumericForSubscription"), "getSimOperatorNumericForSubscription"),
-            (jni_str!("TRANSACTION_getNetworkOperator"), "getNetworkOperator"),
-            (jni_str!("TRANSACTION_getNetworkOperatorForPhone"), "getNetworkOperatorForPhone"),
-            (jni_str!("TRANSACTION_getNetworkOperatorForSubscription"), "getNetworkOperatorForSubscription"),
-            (jni_str!("TRANSACTION_getSimOperatorName"), "getSimOperatorName"),
-            (jni_str!("TRANSACTION_getSimOperatorNameForPhone"), "getSimOperatorNameForPhone"),
-            (jni_str!("TRANSACTION_getSimOperatorNameForSubscription"), "getSimOperatorNameForSubscription"),
-            (jni_str!("TRANSACTION_getNetworkOperatorName"), "getNetworkOperatorName"),
-            (jni_str!("TRANSACTION_getNetworkOperatorNameForPhone"), "getNetworkOperatorNameForPhone"),
-            (jni_str!("TRANSACTION_getNetworkOperatorNameForSubscription"), "getNetworkOperatorNameForSubscription"),
+            (
+                jni_str!("TRANSACTION_getSimCountryIsoForPhone"),
+                "getSimCountryIsoForPhone",
+            ),
+            (
+                jni_str!("TRANSACTION_getSimCountryIsoForSubscriber"),
+                "getSimCountryIsoForSubscriber",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkCountryIso"),
+                "getNetworkCountryIso",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkCountryIsoForPhone"),
+                "getNetworkCountryIsoForPhone",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkCountryIsoForSubscription"),
+                "getNetworkCountryIsoForSubscription",
+            ),
+            (
+                jni_str!("TRANSACTION_getSimOperatorNumeric"),
+                "getSimOperatorNumeric",
+            ),
+            (
+                jni_str!("TRANSACTION_getSimOperatorNumericForPhone"),
+                "getSimOperatorNumericForPhone",
+            ),
+            (
+                jni_str!("TRANSACTION_getSimOperatorNumericForSubscription"),
+                "getSimOperatorNumericForSubscription",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkOperator"),
+                "getNetworkOperator",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkOperatorForPhone"),
+                "getNetworkOperatorForPhone",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkOperatorForSubscription"),
+                "getNetworkOperatorForSubscription",
+            ),
+            (
+                jni_str!("TRANSACTION_getSimOperatorName"),
+                "getSimOperatorName",
+            ),
+            (
+                jni_str!("TRANSACTION_getSimOperatorNameForPhone"),
+                "getSimOperatorNameForPhone",
+            ),
+            (
+                jni_str!("TRANSACTION_getSimOperatorNameForSubscription"),
+                "getSimOperatorNameForSubscription",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkOperatorName"),
+                "getNetworkOperatorName",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkOperatorNameForPhone"),
+                "getNetworkOperatorNameForPhone",
+            ),
+            (
+                jni_str!("TRANSACTION_getNetworkOperatorNameForSubscription"),
+                "getNetworkOperatorNameForSubscription",
+            ),
             (jni_str!("TRANSACTION_getSimState"), "getSimState"),
-            (jni_str!("TRANSACTION_getSimStateForSlotIndex"), "getSimStateForSlotIndex"),
+            (
+                jni_str!("TRANSACTION_getSimStateForSlotIndex"),
+                "getSimStateForSlotIndex",
+            ),
         ],
         ServiceKind::Sub => &[
-            (jni_str!("TRANSACTION_getActiveSubscriptionInfoList"), "getActiveSubscriptionInfoList"),
-            (jni_str!("TRANSACTION_getAllSubscriptionInfoList"), "getAllSubscriptionInfoList"),
-            (jni_str!("TRANSACTION_getActiveSubscriptionInfo"), "getActiveSubscriptionInfo"),
-            (jni_str!("TRANSACTION_getActiveSubscriptionInfoForSimSlotIndex"), "getActiveSubscriptionInfoForSimSlotIndex"),
+            (
+                jni_str!("TRANSACTION_getActiveSubscriptionInfoList"),
+                "getActiveSubscriptionInfoList",
+            ),
+            (
+                jni_str!("TRANSACTION_getAllSubscriptionInfoList"),
+                "getAllSubscriptionInfoList",
+            ),
+            (
+                jni_str!("TRANSACTION_getActiveSubscriptionInfo"),
+                "getActiveSubscriptionInfo",
+            ),
+            (
+                jni_str!("TRANSACTION_getActiveSubscriptionInfoForSimSlotIndex"),
+                "getActiveSubscriptionInfoForSimSlotIndex",
+            ),
         ],
-        ServiceKind::Activity => &[
-            (jni_str!("TRANSACTION_getMemoryInfo"), "getMemoryInfo"),
-        ],
-        ServiceKind::Location => &[
-            (jni_str!("TRANSACTION_getLastLocation"), "getLastLocation"),
-        ],
+        ServiceKind::Activity => &[(jni_str!("TRANSACTION_getMemoryInfo"), "getMemoryInfo")],
+        ServiceKind::Location => &[(jni_str!("TRANSACTION_getLastLocation"), "getLastLocation")],
         ServiceKind::Locale => &[
             (jni_str!("TRANSACTION_getSystemLocales"), "getSystemLocales"),
-            (jni_str!("TRANSACTION_getApplicationLocales"), "getApplicationLocales"),
+            (
+                jni_str!("TRANSACTION_getApplicationLocales"),
+                "getApplicationLocales",
+            ),
         ],
-        ServiceKind::Wifi => &[
-            (jni_str!("TRANSACTION_getConnectionInfo"), "getConnectionInfo"),
-        ],
+        ServiceKind::Wifi => &[(
+            jni_str!("TRANSACTION_getConnectionInfo"),
+            "getConnectionInfo",
+        )],
         _ => &[],
     };
 
@@ -485,7 +566,7 @@ fn fallback_tx_name(
         {
             return Some(*name);
         }
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
     None
 }
@@ -596,7 +677,7 @@ fn resolve_action(
             let jstr = unsafe { JString::from_raw(jenv, obj.into_raw()) };
             method_name = jstr.try_to_string(jenv).unwrap_or_default();
         } else {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
         }
         if method_name.is_empty()
             && let Some(fb) = fallback_tx_name(jenv, &stub_cls, service, code)
@@ -604,11 +685,13 @@ fn resolve_action(
             method_name = fb.to_string();
         }
     } else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
 
     let action = match (service, method_name.as_str()) {
-        (ServiceKind::Connectivity, "getNetworkCapabilities") => MethodAction::GetNetworkCapabilities,
+        (ServiceKind::Connectivity, "getNetworkCapabilities") => {
+            MethodAction::GetNetworkCapabilities
+        }
         (ServiceKind::Connectivity, "getAllNetworkCapabilities") => {
             MethodAction::GetAllNetworkCapabilities
         }
@@ -620,9 +703,7 @@ fn resolve_action(
         (ServiceKind::PackageManager, "getInstallerPackageName") => {
             MethodAction::GetInstallerPackageName
         }
-        (ServiceKind::PackageManager, "getInstallSourceInfo") => {
-            MethodAction::GetInstallSourceInfo
-        }
+        (ServiceKind::PackageManager, "getInstallSourceInfo") => MethodAction::GetInstallSourceInfo,
         (
             ServiceKind::Telephony,
             "getSimCountryIso" | "getSimCountryIsoForPhone" | "getSimCountryIsoForSubscriber",
@@ -641,7 +722,9 @@ fn resolve_action(
         ) => MethodAction::GetSimOperatorNumeric,
         (
             ServiceKind::Telephony,
-            "getNetworkOperator" | "getNetworkOperatorForPhone" | "getNetworkOperatorForSubscription",
+            "getNetworkOperator"
+            | "getNetworkOperatorForPhone"
+            | "getNetworkOperatorForSubscription",
         ) => MethodAction::GetNetworkOperator,
         (
             ServiceKind::Telephony,
@@ -662,10 +745,9 @@ fn resolve_action(
             ServiceKind::Sub,
             "getActiveSubscriptionInfo" | "getActiveSubscriptionInfoForSimSlotIndex",
         ) => MethodAction::GetActiveSubscriptionInfo,
-        (
-            ServiceKind::Sub,
-            "getActiveSubscriptionInfoList" | "getAllSubscriptionInfoList",
-        ) => MethodAction::GetActiveSubscriptionInfoList,
+        (ServiceKind::Sub, "getActiveSubscriptionInfoList" | "getAllSubscriptionInfoList") => {
+            MethodAction::GetActiveSubscriptionInfoList
+        }
         (ServiceKind::Activity, "getMemoryInfo") => MethodAction::GetMemoryInfo,
         (ServiceKind::Location, "getLastLocation") => MethodAction::GetLastLocation,
         (ServiceKind::Locale, "getSystemLocales" | "getApplicationLocales") => {
@@ -687,7 +769,7 @@ fn has_attribution_source_class(jenv: &mut Env) -> bool {
         let ok = jenv
             .find_class(jni_str!("android/content/AttributionSource"))
             .is_ok();
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         ok
     })
 }
@@ -704,7 +786,7 @@ fn read_parcel_string(jenv: &mut Env, parcel: &JObject) -> Option<String> {
     {
         Ok(o) => o,
         Err(_) => {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             return None;
         }
     };
@@ -755,27 +837,31 @@ fn match_settings_method_arg(method: &str, arg: &str, cfg: &BinderConfig) -> Con
 /// Non-destructively parses `IContentProvider.call` request `Parcel` across Android 10–16
 /// without calling `Parcel.marshall()` (which throws on Android 12+ because `AttributionSource`
 /// carries a live `IBinder` token).
-fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig) -> ContentCallKind {
+fn classify_settings_call(
+    jenv: &mut Env,
+    data_obj: &JObject,
+    cfg: &BinderConfig,
+) -> ContentCallKind {
     let orig_pos = match jenv
         .call_method(data_obj, jni_str!("dataPosition"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     {
         Ok(pos) => pos,
         Err(_) => {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             return ContentCallKind::None;
         }
     };
 
     let restore_pos = |jenv: &mut Env| {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         let _ = jenv.call_method(
             data_obj,
             jni_str!("setDataPosition"),
             jni_sig!("(I)V"),
             &[JValue::Int(orig_pos)],
         );
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     };
 
     let _ = jenv.call_method(
@@ -784,7 +870,7 @@ fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig
         jni_sig!("(I)V"),
         &[JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
 
     let Ok(iface_str) = jenv.new_string("android.content.IContentProvider") else {
         restore_pos(jenv);
@@ -807,7 +893,7 @@ fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig
         .call_method(data_obj, jni_str!("dataPosition"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
         .unwrap_or(0);
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
 
     let mut result = ContentCallKind::None;
 
@@ -841,7 +927,7 @@ fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig
                     result = match_settings_method_arg(&method, &arg, cfg);
                 }
             } else {
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
             }
 
             // Fallback in case a ROM serialized AttributionSource with a leading nullability int (writeTypedObject).
@@ -852,7 +938,7 @@ fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig
                     jni_sig!("(I)V"),
                     &[JValue::Int(after_iface_pos)],
                 );
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
                 if jenv
                     .call_method(
                         data_obj,
@@ -871,11 +957,11 @@ fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig
                         result = match_settings_method_arg(&method, &arg, cfg);
                     }
                 } else {
-                    let _ = jenv.exception_clear();
+                    jenv.exception_clear();
                 }
             }
         } else {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
         }
     } else {
         // Android 10 (API 29): callingPkg, authority, method, arg
@@ -906,8 +992,13 @@ fn classify_settings_call(jenv: &mut Env, data_obj: &JObject, cfg: &BinderConfig
 }
 
 fn reset_reply_cursor(jenv: &mut Env, reply: &JObject) {
-    let _ = jenv.call_method(reply, jni_str!("setDataPosition"), jni_sig!("(I)V"), &[JValue::Int(0)]);
-    let _ = jenv.exception_clear();
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataPosition"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
+    jenv.exception_clear();
 }
 
 fn patch_settings_bundle_reply(jenv: &mut Env, reply: &JObject, new_val: &str) {
@@ -916,7 +1007,7 @@ fn patch_settings_bundle_reply(jenv: &mut Env, reply: &JObject, new_val: &str) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -930,7 +1021,7 @@ fn patch_settings_bundle_reply(jenv: &mut Env, reply: &JObject, new_val: &str) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -957,12 +1048,17 @@ fn patch_settings_bundle_reply(jenv: &mut Env, reply: &JObject, new_val: &str) {
         )
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
     let _ = jenv.call_method(
@@ -971,7 +1067,7 @@ fn patch_settings_bundle_reply(jenv: &mut Env, reply: &JObject, new_val: &str) {
         jni_sig!("(Landroid/os/Bundle;)V"),
         &[JValue::Object(&bundle_obj)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -996,7 +1092,7 @@ fn scrub_network_capabilities(jenv: &mut Env, caps_obj: &JObject) -> bool {
         .get_field(caps_obj, jni_str!("mTransportTypes"), jni_sig!("J"))
         .and_then(|v| v.j())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         return false;
     };
     transports &= !(1i64 << TRANSPORT_VPN);
@@ -1012,7 +1108,7 @@ fn scrub_network_capabilities(jenv: &mut Env, caps_obj: &JObject) -> bool {
         )
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         return false;
     }
 
@@ -1028,7 +1124,7 @@ fn scrub_network_capabilities(jenv: &mut Env, caps_obj: &JObject) -> bool {
             JValue::Long(new_mask),
         );
     }
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     true
 }
 
@@ -1038,7 +1134,7 @@ fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1047,7 +1143,7 @@ fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1057,15 +1153,19 @@ fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
     }
 
     let Ok(nc_cls) = jenv.find_class(jni_str!("android/net/NetworkCapabilities")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&nc_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &nc_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1078,7 +1178,7 @@ fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1088,17 +1188,27 @@ fn patch_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         return;
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &caps_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1108,21 +1218,25 @@ fn patch_all_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
 
     let Ok(nc_cls) = jenv.find_class(jni_str!("android/net/NetworkCapabilities")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&nc_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &nc_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1135,7 +1249,7 @@ fn patch_all_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1145,7 +1259,7 @@ fn patch_all_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
     }
 
     let Ok(refl_cls) = jenv.find_class(jni_str!("java/lang/reflect/Array")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1173,7 +1287,7 @@ fn patch_all_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         {
             changed = true;
         }
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
 
     if !changed {
@@ -1181,7 +1295,12 @@ fn patch_all_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         return;
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
     let _ = jenv.call_method(
@@ -1190,7 +1309,7 @@ fn patch_all_network_capabilities_reply(jenv: &mut Env, reply: &JObject) {
         jni_sig!("([Landroid/os/Parcelable;I)V"),
         &[JValue::Object(&arr_obj), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1203,7 +1322,7 @@ fn scrub_network_info(jenv: &mut Env, info_obj: &JObject) -> bool {
         .and_then(|v| v.i())
         .unwrap_or(-1);
     if net_type != TYPE_VPN {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         return false;
     }
     let _ = jenv.set_field(
@@ -1212,7 +1331,7 @@ fn scrub_network_info(jenv: &mut Env, info_obj: &JObject) -> bool {
         jni_sig!("I"),
         JValue::Int(TYPE_WIFI),
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     if let Ok(wifi_str) = jenv.new_string("WIFI") {
         let _ = jenv.set_field(
             info_obj,
@@ -1221,7 +1340,7 @@ fn scrub_network_info(jenv: &mut Env, info_obj: &JObject) -> bool {
             JValue::Object(&wifi_str),
         );
     }
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     true
 }
 
@@ -1231,7 +1350,7 @@ fn patch_network_info_reply(jenv: &mut Env, reply: &JObject) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1239,7 +1358,7 @@ fn patch_network_info_reply(jenv: &mut Env, reply: &JObject) {
         .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1249,15 +1368,19 @@ fn patch_network_info_reply(jenv: &mut Env, reply: &JObject) {
     }
 
     let Ok(ni_cls) = jenv.find_class(jni_str!("android/net/NetworkInfo")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&ni_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &ni_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1270,7 +1393,7 @@ fn patch_network_info_reply(jenv: &mut Env, reply: &JObject) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1280,17 +1403,27 @@ fn patch_network_info_reply(jenv: &mut Env, reply: &JObject) {
         return;
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &info_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1300,20 +1433,24 @@ fn patch_all_network_info_reply(jenv: &mut Env, reply: &JObject) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
     let Ok(ni_cls) = jenv.find_class(jni_str!("android/net/NetworkInfo")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&ni_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &ni_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1326,7 +1463,7 @@ fn patch_all_network_info_reply(jenv: &mut Env, reply: &JObject) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1336,7 +1473,7 @@ fn patch_all_network_info_reply(jenv: &mut Env, reply: &JObject) {
     }
 
     let Ok(refl_cls) = jenv.find_class(jni_str!("java/lang/reflect/Array")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1364,7 +1501,7 @@ fn patch_all_network_info_reply(jenv: &mut Env, reply: &JObject) {
         {
             changed = true;
         }
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
 
     if !changed {
@@ -1372,7 +1509,12 @@ fn patch_all_network_info_reply(jenv: &mut Env, reply: &JObject) {
         return;
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
     let _ = jenv.call_method(
@@ -1381,7 +1523,7 @@ fn patch_all_network_info_reply(jenv: &mut Env, reply: &JObject) {
         jni_sig!("([Landroid/os/Parcelable;I)V"),
         &[JValue::Object(&arr_obj), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1391,7 +1533,7 @@ fn patch_install_source_info_reply(jenv: &mut Env, reply: &JObject, installer: &
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1399,7 +1541,7 @@ fn patch_install_source_info_reply(jenv: &mut Env, reply: &JObject, installer: &
         .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1408,15 +1550,19 @@ fn patch_install_source_info_reply(jenv: &mut Env, reply: &JObject, installer: &
         return;
     }
     let Ok(cls) = jenv.find_class(jni_str!("android/content/pm/InstallSourceInfo")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1429,7 +1575,7 @@ fn patch_install_source_info_reply(jenv: &mut Env, reply: &JObject, installer: &
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1451,21 +1597,31 @@ fn patch_install_source_info_reply(jenv: &mut Env, reply: &JObject, installer: &
                 jni_sig!("Ljava/lang/String;"),
                 JValue::Object(&pkg_jstr),
             );
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
         }
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &info_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1494,11 +1650,16 @@ fn patch_subscription_info(jenv: &mut Env, sub_obj: &JObject, cfg: &BinderConfig
                     jni_sig!("Ljava/lang/String;"),
                     JValue::Object(&js),
                 );
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
             }
             if let Ok(mcc_int) = mcc.parse::<i32>() {
-                let _ = jenv.set_field(sub_obj, jni_str!("mMcc"), jni_sig!("I"), JValue::Int(mcc_int));
-                let _ = jenv.exception_clear();
+                let _ = jenv.set_field(
+                    sub_obj,
+                    jni_str!("mMcc"),
+                    jni_sig!("I"),
+                    JValue::Int(mcc_int),
+                );
+                jenv.exception_clear();
             }
         }
         if let Some(mnc) = mnc_opt {
@@ -1509,11 +1670,16 @@ fn patch_subscription_info(jenv: &mut Env, sub_obj: &JObject, cfg: &BinderConfig
                     jni_sig!("Ljava/lang/String;"),
                     JValue::Object(&js),
                 );
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
             }
             if let Ok(mnc_int) = mnc.parse::<i32>() {
-                let _ = jenv.set_field(sub_obj, jni_str!("mMnc"), jni_sig!("I"), JValue::Int(mnc_int));
-                let _ = jenv.exception_clear();
+                let _ = jenv.set_field(
+                    sub_obj,
+                    jni_str!("mMnc"),
+                    jni_sig!("I"),
+                    JValue::Int(mnc_int),
+                );
+                jenv.exception_clear();
             }
         }
     }
@@ -1526,7 +1692,7 @@ fn patch_subscription_info(jenv: &mut Env, sub_obj: &JObject, cfg: &BinderConfig
             jni_sig!("Ljava/lang/String;"),
             JValue::Object(&js),
         );
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
     if let Some(ref alpha) = cfg.carrier_alpha
         && let Ok(js) = jenv.new_string(alpha)
@@ -1537,14 +1703,14 @@ fn patch_subscription_info(jenv: &mut Env, sub_obj: &JObject, cfg: &BinderConfig
             jni_sig!("Ljava/lang/CharSequence;"),
             JValue::Object(&js),
         );
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         let _ = jenv.set_field(
             sub_obj,
             jni_str!("mDisplayName"),
             jni_sig!("Ljava/lang/CharSequence;"),
             JValue::Object(&js),
         );
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
     true
 }
@@ -1555,7 +1721,7 @@ fn patch_subscription_info_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1563,7 +1729,7 @@ fn patch_subscription_info_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1572,15 +1738,19 @@ fn patch_subscription_info_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         return;
     }
     let Ok(sub_cls) = jenv.find_class(jni_str!("android/telephony/SubscriptionInfo")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&sub_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &sub_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1593,7 +1763,7 @@ fn patch_subscription_info_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1603,17 +1773,27 @@ fn patch_subscription_info_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         return;
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &sub_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1623,20 +1803,24 @@ fn patch_subscription_list_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
     let Ok(sub_cls) = jenv.find_class(jni_str!("android/telephony/SubscriptionInfo")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&sub_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &sub_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1649,7 +1833,7 @@ fn patch_subscription_list_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1670,13 +1854,18 @@ fn patch_subscription_list_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
     let mut changed = false;
     for i in 0..size {
         if let Ok(item) = jenv
-            .call_method(&list_obj, jni_str!("get"), jni_sig!("(I)Ljava/lang/Object;"), &[JValue::Int(i)])
+            .call_method(
+                &list_obj,
+                jni_str!("get"),
+                jni_sig!("(I)Ljava/lang/Object;"),
+                &[JValue::Int(i)],
+            )
             .and_then(|v| v.l())
             && patch_subscription_info(jenv, &item, cfg)
         {
             changed = true;
         }
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
 
     if !changed {
@@ -1684,7 +1873,12 @@ fn patch_subscription_list_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         return;
     }
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
     let _ = jenv.call_method(
@@ -1693,7 +1887,7 @@ fn patch_subscription_list_reply(jenv: &mut Env, reply: &JObject, cfg: &BinderCo
         jni_sig!("(Ljava/util/List;)V"),
         &[JValue::Object(&list_obj)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1703,7 +1897,7 @@ fn rewrite_string_reply(jenv: &mut Env, reply: &JObject, value: &str) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1711,7 +1905,12 @@ fn rewrite_string_reply(jenv: &mut Env, reply: &JObject, value: &str) {
         reset_reply_cursor(jenv, reply);
         return;
     };
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
     let _ = jenv.call_method(
@@ -1720,7 +1919,7 @@ fn rewrite_string_reply(jenv: &mut Env, reply: &JObject, value: &str) {
         jni_sig!("(Ljava/lang/String;)V"),
         &[JValue::Object(&jstr)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
     debug!("BinderProxy spoofed String reply -> '{value}'");
 }
@@ -1731,15 +1930,25 @@ fn rewrite_int_reply(jenv: &mut Env, reply: &JObject, value: i32) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(value)]);
-    let _ = jenv.exception_clear();
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(value)],
+    );
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1752,7 +1961,7 @@ fn patch_memory_info_reply(jenv: &mut Env, reply: &JObject, ram_gb: u32) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1760,7 +1969,7 @@ fn patch_memory_info_reply(jenv: &mut Env, reply: &JObject, ram_gb: u32) {
         .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1769,15 +1978,19 @@ fn patch_memory_info_reply(jenv: &mut Env, reply: &JObject, ram_gb: u32) {
         return;
     }
     let Ok(mi_cls) = jenv.find_class(jni_str!("android/app/ActivityManager$MemoryInfo")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&mi_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &mi_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1790,30 +2003,60 @@ fn patch_memory_info_reply(jenv: &mut Env, reply: &JObject, ram_gb: u32) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let total_bytes = (i64::from(ram_gb)) * 1024 * 1024 * 1024;
     let avail_bytes = total_bytes * 42 / 100;
     let threshold_bytes = total_bytes / 12;
-    let _ = jenv.set_field(&info_obj, jni_str!("totalMem"), jni_sig!("J"), JValue::Long(total_bytes));
-    let _ = jenv.set_field(&info_obj, jni_str!("availMem"), jni_sig!("J"), JValue::Long(avail_bytes));
-    let _ = jenv.set_field(&info_obj, jni_str!("threshold"), jni_sig!("J"), JValue::Long(threshold_bytes));
-    let _ = jenv.set_field(&info_obj, jni_str!("lowMemory"), jni_sig!("Z"), JValue::Bool(false));
-    let _ = jenv.exception_clear();
+    let _ = jenv.set_field(
+        &info_obj,
+        jni_str!("totalMem"),
+        jni_sig!("J"),
+        JValue::Long(total_bytes),
+    );
+    let _ = jenv.set_field(
+        &info_obj,
+        jni_str!("availMem"),
+        jni_sig!("J"),
+        JValue::Long(avail_bytes),
+    );
+    let _ = jenv.set_field(
+        &info_obj,
+        jni_str!("threshold"),
+        jni_sig!("J"),
+        JValue::Long(threshold_bytes),
+    );
+    let _ = jenv.set_field(
+        &info_obj,
+        jni_str!("lowMemory"),
+        jni_sig!("Z"),
+        JValue::Bool(false),
+    );
+    jenv.exception_clear();
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &info_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1823,7 +2066,7 @@ fn patch_location_reply(jenv: &mut Env, reply: &JObject, lat: f64, lon: f64) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1831,21 +2074,25 @@ fn patch_location_reply(jenv: &mut Env, reply: &JObject, lat: f64, lon: f64) {
         .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(loc_cls) = jenv.find_class(jni_str!("android/location/Location")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let loc_obj = if present != 0 {
         let Ok(creator_obj) = jenv
-            .get_static_field(&loc_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+            .get_static_field(
+                &loc_cls,
+                jni_str!("CREATOR"),
+                jni_sig!("Landroid/os/Parcelable$Creator;"),
+            )
             .and_then(|v| v.l())
         else {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             reset_reply_cursor(jenv, reply);
             return;
         };
@@ -1858,7 +2105,7 @@ fn patch_location_reply(jenv: &mut Env, reply: &JObject, lat: f64, lon: f64) {
             )
             .and_then(|v| v.l())
         else {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             reset_reply_cursor(jenv, reply);
             return;
         };
@@ -1873,44 +2120,99 @@ fn patch_location_reply(jenv: &mut Env, reply: &JObject, lat: f64, lon: f64) {
             jni_sig!("(Ljava/lang/String;)V"),
             &[JValue::Object(&prov)],
         ) else {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             reset_reply_cursor(jenv, reply);
             return;
         };
         obj
     };
-    let _ = jenv.call_method(&loc_obj, jni_str!("setLatitude"), jni_sig!("(D)V"), &[JValue::Double(lat)]);
-    let _ = jenv.call_method(&loc_obj, jni_str!("setLongitude"), jni_sig!("(D)V"), &[JValue::Double(lon)]);
-    let _ = jenv.call_method(&loc_obj, jni_str!("setAccuracy"), jni_sig!("(F)V"), &[JValue::Float(12.0)]);
-    let _ = jenv.call_method(&loc_obj, jni_str!("setAltitude"), jni_sig!("(D)V"), &[JValue::Double(18.0)]);
-    let _ = jenv.call_method(&loc_obj, jni_str!("setSpeed"), jni_sig!("(F)V"), &[JValue::Float(0.0)]);
+    let _ = jenv.call_method(
+        &loc_obj,
+        jni_str!("setLatitude"),
+        jni_sig!("(D)V"),
+        &[JValue::Double(lat)],
+    );
+    let _ = jenv.call_method(
+        &loc_obj,
+        jni_str!("setLongitude"),
+        jni_sig!("(D)V"),
+        &[JValue::Double(lon)],
+    );
+    let _ = jenv.call_method(
+        &loc_obj,
+        jni_str!("setAccuracy"),
+        jni_sig!("(F)V"),
+        &[JValue::Float(12.0)],
+    );
+    let _ = jenv.call_method(
+        &loc_obj,
+        jni_str!("setAltitude"),
+        jni_sig!("(D)V"),
+        &[JValue::Double(18.0)],
+    );
+    let _ = jenv.call_method(
+        &loc_obj,
+        jni_str!("setSpeed"),
+        jni_sig!("(F)V"),
+        &[JValue::Float(0.0)],
+    );
     if let Ok(sys_cls) = jenv.find_class(jni_str!("java/lang/System"))
         && let Ok(now_ms) = jenv
-            .call_static_method(&sys_cls, jni_str!("currentTimeMillis"), jni_sig!("()J"), &[])
+            .call_static_method(
+                &sys_cls,
+                jni_str!("currentTimeMillis"),
+                jni_sig!("()J"),
+                &[],
+            )
             .and_then(|v| v.j())
     {
-        let _ = jenv.call_method(&loc_obj, jni_str!("setTime"), jni_sig!("(J)V"), &[JValue::Long(now_ms)]);
+        let _ = jenv.call_method(
+            &loc_obj,
+            jni_str!("setTime"),
+            jni_sig!("(J)V"),
+            &[JValue::Long(now_ms)],
+        );
     }
     if let Ok(sc_cls) = jenv.find_class(jni_str!("android/os/SystemClock"))
         && let Ok(elapsed) = jenv
-            .call_static_method(&sc_cls, jni_str!("elapsedRealtimeNanos"), jni_sig!("()J"), &[])
+            .call_static_method(
+                &sc_cls,
+                jni_str!("elapsedRealtimeNanos"),
+                jni_sig!("()J"),
+                &[],
+            )
             .and_then(|v| v.j())
     {
-        let _ = jenv.call_method(&loc_obj, jni_str!("setElapsedRealtimeNanos"), jni_sig!("(J)V"), &[JValue::Long(elapsed)]);
+        let _ = jenv.call_method(
+            &loc_obj,
+            jni_str!("setElapsedRealtimeNanos"),
+            jni_sig!("(J)V"),
+            &[JValue::Long(elapsed)],
+        );
     }
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &loc_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1920,13 +2222,13 @@ fn patch_locale_list_reply(jenv: &mut Env, reply: &JObject, locale_tag: &str) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
     let bcp47 = locale_tag.replace('_', "-");
     let Ok(ll_cls) = jenv.find_class(jni_str!("android/os/LocaleList")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1943,7 +2245,7 @@ fn patch_locale_list_reply(jenv: &mut Env, reply: &JObject, locale_tag: &str) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1951,17 +2253,27 @@ fn patch_locale_list_reply(jenv: &mut Env, reply: &JObject, locale_tag: &str) {
         reset_reply_cursor(jenv, reply);
         return;
     }
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &ll_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -1971,7 +2283,7 @@ fn patch_wifi_info_reply(jenv: &mut Env, reply: &JObject, wifi_mac: &str) {
         .call_method(reply, jni_str!("readException"), jni_sig!("()V"), &[])
         .is_err()
     {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     }
@@ -1979,7 +2291,7 @@ fn patch_wifi_info_reply(jenv: &mut Env, reply: &JObject, wifi_mac: &str) {
         .call_method(reply, jni_str!("readInt"), jni_sig!("()I"), &[])
         .and_then(|v| v.i())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -1988,15 +2300,19 @@ fn patch_wifi_info_reply(jenv: &mut Env, reply: &JObject, wifi_mac: &str) {
         return;
     }
     let Ok(wi_cls) = jenv.find_class(jni_str!("android/net/wifi/WifiInfo")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
     let Ok(creator_obj) = jenv
-        .get_static_field(&wi_cls, jni_str!("CREATOR"), jni_sig!("Landroid/os/Parcelable$Creator;"))
+        .get_static_field(
+            &wi_cls,
+            jni_str!("CREATOR"),
+            jni_sig!("Landroid/os/Parcelable$Creator;"),
+        )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -2009,7 +2325,7 @@ fn patch_wifi_info_reply(jenv: &mut Env, reply: &JObject, wifi_mac: &str) {
         )
         .and_then(|v| v.l())
     else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         reset_reply_cursor(jenv, reply);
         return;
     };
@@ -2021,19 +2337,29 @@ fn patch_wifi_info_reply(jenv: &mut Env, reply: &JObject, wifi_mac: &str) {
             JValue::Object(&mac_str),
         );
     }
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
 
-    let _ = jenv.call_method(reply, jni_str!("setDataSize"), jni_sig!("(I)V"), &[JValue::Int(0)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("setDataSize"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(0)],
+    );
     reset_reply_cursor(jenv, reply);
     let _ = jenv.call_method(reply, jni_str!("writeNoException"), jni_sig!("()V"), &[]);
-    let _ = jenv.call_method(reply, jni_str!("writeInt"), jni_sig!("(I)V"), &[JValue::Int(1)]);
+    let _ = jenv.call_method(
+        reply,
+        jni_str!("writeInt"),
+        jni_sig!("(I)V"),
+        &[JValue::Int(1)],
+    );
     let _ = jenv.call_method(
         &wi_obj,
         jni_str!("writeToParcel"),
         jni_sig!("(Landroid/os/Parcel;I)V"),
         &[JValue::Object(reply), JValue::Int(0)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
     reset_reply_cursor(jenv, reply);
 }
 
@@ -2076,9 +2402,7 @@ pub fn install_binder_hook(
         api.hook_jni_native_methods(env_copy, jni_str!("android/os/BinderProxy"), &mut methods);
     }
 
-    if methods[0].fnPtr.is_null()
-        || methods[0].fnPtr == (hooked_transact_native as *mut c_void)
-    {
+    if methods[0].fnPtr.is_null() || methods[0].fnPtr == (hooked_transact_native as *mut c_void) {
         return false;
     }
 

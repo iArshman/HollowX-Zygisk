@@ -81,7 +81,7 @@ interface PackageInfoIndex {
 // 执行命令
 export async function execCommand(command: string): Promise<string> {
   // 开发模式下的模拟数据
-  if (import.meta.env?.DEV) {
+  if (import.meta.env.DEV) {
     return new Promise((resolve) => {
       setTimeout(() => resolve(''), 100)
     })
@@ -99,7 +99,7 @@ export async function execCommand(command: string): Promise<string> {
 // 读取文件
 export async function readFile(path: string): Promise<string> {
   // 开发模式返回模拟数据
-  if (import.meta.env?.DEV) {
+  if (import.meta.env.DEV) {
     const { mockConfig, mockModuleProp } = await import('./mockData')
     if (path.includes('config.toml')) {
       return mockConfig
@@ -546,7 +546,7 @@ async function loadInstalledAppsViaPm(type: PackageQueryType): Promise<Installed
 // 获取已安装应用列表
 export async function getInstalledApps(options: GetInstalledAppsOptions = {}) {
   // 开发模式返回模拟数据
-  if (import.meta.env?.DEV) {
+  if (import.meta.env.DEV) {
     const { mockInstalledApps } = await import('./mockData')
     const packageType = options.packageType || (options.includeSystem ? 'all' : 'user')
     return mockInstalledApps.filter((app) => {
@@ -639,7 +639,7 @@ export function getModuleDir(): string {
 export async function checkFileExistsStrictly(
   path: string
 ): Promise<'exists' | 'missing' | 'error'> {
-  if (import.meta.env?.DEV) {
+  if (import.meta.env.DEV) {
     return 'exists'
   }
 
@@ -711,7 +711,7 @@ export async function saveExportFile(
 ): Promise<string> {
   const safeName = filename.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+/, '') || 'export.json'
 
-  if (!import.meta.env?.DEV) {
+  if (!import.meta.env.DEV) {
     const downloadDir = '/sdcard/Download'
     const fullPath = `${downloadDir}/${safeName}`
     await mkdir(downloadDir)

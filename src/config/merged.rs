@@ -365,53 +365,147 @@ pub struct MergedAppConfig {
 
 impl MergedAppConfig {
     fn apply_profile_overlay(&mut self, p: Profile<'_>) {
-        if p.manufacturer.is_some() { self.manufacturer = p.manufacturer.clone(); }
-        if p.brand.is_some() { self.brand = p.brand.clone(); }
-        if p.marketname.is_some() { self.marketname = p.marketname.clone(); }
-        if p.model.is_some() { self.model = p.model.clone(); }
-        if p.name.is_some() { self.name = p.name.clone(); }
-        if p.device.is_some() { self.device = p.device.clone(); }
-        if p.product.is_some() { self.product = p.product.clone(); }
-        if p.hardware.is_some() { self.hardware = p.hardware.clone(); }
-        if p.board.is_some() { self.board = p.board.clone(); }
-        if p.soc_model.is_some() { self.soc_model = p.soc_model.clone(); }
-        if p.soc_platform.is_some() { self.soc_platform = p.soc_platform.clone(); }
-        if p.fingerprint.is_some() { self.fingerprint = p.fingerprint.clone(); }
-        if p.vendor_fingerprint.is_some() { self.vendor_fingerprint = p.vendor_fingerprint.clone(); }
-        if p.build_id.is_some() { self.build_id = p.build_id.clone(); }
-        if p.display_id.is_some() { self.display_id = p.display_id.clone(); }
-        if p.incremental.is_some() { self.incremental = p.incremental.clone(); }
-        if p.security_patch.is_some() { self.security_patch = p.security_patch.clone(); }
-        if p.serial.is_some() { self.serial = p.serial.clone(); }
-        if p.characteristics.is_some() { self.characteristics = p.characteristics.clone(); }
-        if p.android_version.is_some() { self.android_version = p.android_version.clone(); }
-        if p.sdk_int.is_some() { self.sdk_int = p.sdk_int; }
-        if p.first_api_level.is_some() { self.first_api_level = p.first_api_level; }
-        if p.drm_security_level.is_some() { self.drm_security_level = p.drm_security_level.clone(); }
-        if let Some(dpi) = valid_dpi(p.dpi) { self.dpi = Some(dpi); }
-        if p.locale.is_some() { self.locale = p.locale.clone(); }
-        if p.timezone.is_some() { self.timezone = p.timezone.clone(); }
-        if let Some(hv) = p.hide_vpn { self.hide_vpn = hv; }
-        if let Some(ha) = p.hide_adb { self.hide_adb = ha; }
-        if p.spoof_installer.is_some() { self.spoof_installer = p.spoof_installer.clone(); }
-        if let Some(bs) = p.browser_spoof { self.browser_spoof = bs; }
-        if p.gpu_vendor.is_some() { self.gpu_vendor = p.gpu_vendor.clone(); }
-        if p.gpu_renderer.is_some() { self.gpu_renderer = p.gpu_renderer.clone(); }
-        if p.android_id.is_some() { self.android_id = p.android_id.clone(); }
-        if p.ram_gb.is_some() { self.ram_gb = p.ram_gb; }
-        if p.storage_gb.is_some() { self.storage_gb = p.storage_gb; }
-        if p.battery_mah.is_some() { self.battery_mah = p.battery_mah; }
-        if p.vulkan_vendor_id.is_some() { self.vulkan_vendor_id = p.vulkan_vendor_id.clone(); }
-        if p.vulkan_device_id.is_some() { self.vulkan_device_id = p.vulkan_device_id.clone(); }
-        if p.gl_version.is_some() { self.gl_version = p.gl_version.clone(); }
-        if p.boot_id.is_some() { self.boot_id = p.boot_id.clone(); }
-        if p.uptime_secs.is_some() { self.uptime_secs = p.uptime_secs; }
-        if p.wifi_mac.is_some() { self.wifi_mac = p.wifi_mac.clone(); }
-        if p.location_lat.is_some() { self.location_lat = p.location_lat; }
-        if p.location_lon.is_some() { self.location_lon = p.location_lon; }
-        if let Some(force) = p.force_denylist_unmount { self.force_denylist_unmount = force; }
-        if let Some(hide_maps) = p.hide_maps { self.hide_maps = hide_maps.clone(); }
-        if let Some(cr) = p.companion_resetprop { self.companion_resetprop = cr; }
+        if p.manufacturer.is_some() {
+            self.manufacturer = p.manufacturer.clone();
+        }
+        if p.brand.is_some() {
+            self.brand = p.brand.clone();
+        }
+        if p.marketname.is_some() {
+            self.marketname = p.marketname.clone();
+        }
+        if p.model.is_some() {
+            self.model = p.model.clone();
+        }
+        if p.name.is_some() {
+            self.name = p.name.clone();
+        }
+        if p.device.is_some() {
+            self.device = p.device.clone();
+        }
+        if p.product.is_some() {
+            self.product = p.product.clone();
+        }
+        if p.hardware.is_some() {
+            self.hardware = p.hardware.clone();
+        }
+        if p.board.is_some() {
+            self.board = p.board.clone();
+        }
+        if p.soc_model.is_some() {
+            self.soc_model = p.soc_model.clone();
+        }
+        if p.soc_platform.is_some() {
+            self.soc_platform = p.soc_platform.clone();
+        }
+        if p.fingerprint.is_some() {
+            self.fingerprint = p.fingerprint.clone();
+        }
+        if p.vendor_fingerprint.is_some() {
+            self.vendor_fingerprint = p.vendor_fingerprint.clone();
+        }
+        if p.build_id.is_some() {
+            self.build_id = p.build_id.clone();
+        }
+        if p.display_id.is_some() {
+            self.display_id = p.display_id.clone();
+        }
+        if p.incremental.is_some() {
+            self.incremental = p.incremental.clone();
+        }
+        if p.security_patch.is_some() {
+            self.security_patch = p.security_patch.clone();
+        }
+        if p.serial.is_some() {
+            self.serial = p.serial.clone();
+        }
+        if p.characteristics.is_some() {
+            self.characteristics = p.characteristics.clone();
+        }
+        if p.android_version.is_some() {
+            self.android_version = p.android_version.clone();
+        }
+        if p.sdk_int.is_some() {
+            self.sdk_int = p.sdk_int;
+        }
+        if p.first_api_level.is_some() {
+            self.first_api_level = p.first_api_level;
+        }
+        if p.drm_security_level.is_some() {
+            self.drm_security_level = p.drm_security_level.clone();
+        }
+        if let Some(dpi) = valid_dpi(p.dpi) {
+            self.dpi = Some(dpi);
+        }
+        if p.locale.is_some() {
+            self.locale = p.locale.clone();
+        }
+        if p.timezone.is_some() {
+            self.timezone = p.timezone.clone();
+        }
+        if let Some(hv) = p.hide_vpn {
+            self.hide_vpn = hv;
+        }
+        if let Some(ha) = p.hide_adb {
+            self.hide_adb = ha;
+        }
+        if p.spoof_installer.is_some() {
+            self.spoof_installer = p.spoof_installer.clone();
+        }
+        if let Some(bs) = p.browser_spoof {
+            self.browser_spoof = bs;
+        }
+        if p.gpu_vendor.is_some() {
+            self.gpu_vendor = p.gpu_vendor.clone();
+        }
+        if p.gpu_renderer.is_some() {
+            self.gpu_renderer = p.gpu_renderer.clone();
+        }
+        if p.android_id.is_some() {
+            self.android_id = p.android_id.clone();
+        }
+        if p.ram_gb.is_some() {
+            self.ram_gb = p.ram_gb;
+        }
+        if p.storage_gb.is_some() {
+            self.storage_gb = p.storage_gb;
+        }
+        if p.battery_mah.is_some() {
+            self.battery_mah = p.battery_mah;
+        }
+        if p.vulkan_vendor_id.is_some() {
+            self.vulkan_vendor_id = p.vulkan_vendor_id.clone();
+        }
+        if p.vulkan_device_id.is_some() {
+            self.vulkan_device_id = p.vulkan_device_id.clone();
+        }
+        if p.gl_version.is_some() {
+            self.gl_version = p.gl_version.clone();
+        }
+        if p.boot_id.is_some() {
+            self.boot_id = p.boot_id.clone();
+        }
+        if p.uptime_secs.is_some() {
+            self.uptime_secs = p.uptime_secs;
+        }
+        if p.wifi_mac.is_some() {
+            self.wifi_mac = p.wifi_mac.clone();
+        }
+        if p.location_lat.is_some() {
+            self.location_lat = p.location_lat;
+        }
+        if p.location_lon.is_some() {
+            self.location_lon = p.location_lon;
+        }
+        if let Some(force) = p.force_denylist_unmount {
+            self.force_denylist_unmount = force;
+        }
+        if let Some(hide_maps) = p.hide_maps {
+            self.hide_maps = hide_maps.clone();
+        }
+        if let Some(cr) = p.companion_resetprop {
+            self.companion_resetprop = cr;
+        }
         if let Some(extra_props) = p.custom_props {
             let props = self.custom_props.get_or_insert_with(HashMap::new);
             for (k, v) in extra_props {
@@ -568,7 +662,6 @@ fn real_framework_sdk() -> Option<u32> {
     })
 }
 
-
 impl MergedAppConfig {
     /// Effective Java/Android locale tag (`locale` field or `persist.sys.locale` / `ro.product.locale`).
     pub fn effective_locale(&self) -> Option<&str> {
@@ -579,7 +672,10 @@ impl MergedAppConfig {
         for key in ["persist.sys.locale", "ro.product.locale"] {
             if let Some(val) = props.get(key) {
                 let t = val.trim();
-                if !t.is_empty() && t != super::fields::EMPTY_MARKER && t != super::fields::DELETE_MARKER {
+                if !t.is_empty()
+                    && t != super::fields::EMPTY_MARKER
+                    && t != super::fields::DELETE_MARKER
+                {
                     return Some(t);
                 }
             }
@@ -595,7 +691,10 @@ impl MergedAppConfig {
         let props = self.custom_props.as_ref()?;
         if let Some(val) = props.get("persist.sys.timezone") {
             let t = val.trim();
-            if !t.is_empty() && t != super::fields::EMPTY_MARKER && t != super::fields::DELETE_MARKER {
+            if !t.is_empty()
+                && t != super::fields::EMPTY_MARKER
+                && t != super::fields::DELETE_MARKER
+            {
                 return Some(t);
             }
         }
@@ -611,7 +710,10 @@ impl MergedAppConfig {
             for k in keys {
                 if let Some(v) = props.get(*k) {
                     let t = v.trim();
-                    if !t.is_empty() && t != super::fields::EMPTY_MARKER && t != super::fields::DELETE_MARKER {
+                    if !t.is_empty()
+                        && t != super::fields::EMPTY_MARKER
+                        && t != super::fields::DELETE_MARKER
+                    {
                         return Some(t);
                     }
                 }
@@ -711,21 +813,35 @@ pub fn resolve_generator_tokens(input: &str, seed_key: &str) -> String {
         let mac = format!(
             "{}2:{}{}:{}{}:{}{}:{}{}:{}{}",
             b[0] as char,
-            b[2] as char, b[3] as char,
-            b[4] as char, b[5] as char,
-            b[6] as char, b[7] as char,
-            b[8] as char, b[9] as char,
-            b[10] as char, b[11] as char
+            b[2] as char,
+            b[3] as char,
+            b[4] as char,
+            b[5] as char,
+            b[6] as char,
+            b[7] as char,
+            b[8] as char,
+            b[9] as char,
+            b[10] as char,
+            b[11] as char
         );
         out.replace_range(pos..pos + "${RANDOM_MAC}".len(), &mac);
     }
     while let Some(pos) = out.find("${RANDOM_UUID}") {
         let h = gen_hex(&mut st, 32);
-        let uuid = format!("{}-{}-4{}-a{}-{}", &h[0..8], &h[8..12], &h[13..16], &h[17..20], &h[20..32]);
+        let uuid = format!(
+            "{}-{}-4{}-a{}-{}",
+            &h[0..8],
+            &h[8..12],
+            &h[13..16],
+            &h[17..20],
+            &h[20..32]
+        );
         out.replace_range(pos..pos + "${RANDOM_UUID}".len(), &uuid);
     }
     while let Some(pos) = out.find("${RANDOM_IMEI}") {
-        const TACS: [&str; 6] = ["86194205", "86743206", "35418912", "35897211", "86391405", "35621810"];
+        const TACS: [&str; 6] = [
+            "86194205", "86743206", "35418912", "35897211", "86391405", "35621810",
+        ];
         let tac = TACS[(next_prng(&mut st) as usize) % TACS.len()];
         let mut digits = Vec::with_capacity(15);
         for b in tac.bytes() {
@@ -739,7 +855,9 @@ pub fn resolve_generator_tokens(input: &str, seed_key: &str) -> String {
             let mut v = u32::from(d);
             if idx % 2 == 1 {
                 v *= 2;
-                if v > 9 { v -= 9; }
+                if v > 9 {
+                    v -= 9;
+                }
             }
             sum += v;
         }
@@ -750,7 +868,9 @@ pub fn resolve_generator_tokens(input: &str, seed_key: &str) -> String {
     }
     while let Some(pos) = out.find("${RANDOM_HEX") {
         let rest = &out[pos + "${RANDOM_HEX".len()..];
-        let Some(end_rel) = rest.find('}') else { break; };
+        let Some(end_rel) = rest.find('}') else {
+            break;
+        };
         let spec = &rest[..end_rel];
         let count = if let Some(num_s) = spec.strip_prefix(':') {
             num_s.trim().parse::<usize>().unwrap_or(16).clamp(4, 128)
@@ -770,7 +890,10 @@ fn parse_hex_u32(raw: Option<&str>) -> Option<u32> {
     if s.is_empty() {
         return None;
     }
-    let clean = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
+    let clean = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
     u32::from_str_radix(clean, 16).ok()
 }
 
@@ -811,43 +934,147 @@ impl MergedAppConfig {
         let explicit_vk_vendor = parse_hex_u32(field_str(&self.vulkan_vendor_id));
         let explicit_vk_device = parse_hex_u32(field_str(&self.vulkan_device_id));
 
-        let soc = field_str(&self.soc_model).unwrap_or("").to_ascii_lowercase();
-        let plat = field_str(&self.soc_platform).unwrap_or("").to_ascii_lowercase();
+        let soc = field_str(&self.soc_model)
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let plat = field_str(&self.soc_platform)
+            .unwrap_or("")
+            .to_ascii_lowercase();
         let hw = field_str(&self.hardware).unwrap_or("").to_ascii_lowercase();
         let brand = field_str(&self.brand).unwrap_or("").to_ascii_lowercase();
 
         let (def_v, def_r, def_gl, def_vkv, def_vkd) = if soc.contains("8850") || plat == "canoe" {
-            ("Qualcomm", "Adreno (TM) 840", "OpenGL ES 3.2 V@0840.0", 0x5143u32, 0x4400_8400u32)
+            (
+                "Qualcomm",
+                "Adreno (TM) 840",
+                "OpenGL ES 3.2 V@0840.0",
+                0x5143u32,
+                0x4400_8400u32,
+            )
         } else if soc.contains("8750") || plat == "sun" {
-            ("Qualcomm", "Adreno (TM) 830", "OpenGL ES 3.2 V@0800.0", 0x5143, 0x4305_1000)
+            (
+                "Qualcomm",
+                "Adreno (TM) 830",
+                "OpenGL ES 3.2 V@0800.0",
+                0x5143,
+                0x4305_1000,
+            )
         } else if soc.contains("8650") || plat == "pineapple" {
-            ("Qualcomm", "Adreno (TM) 750", "OpenGL ES 3.2 V@0762.0", 0x5143, 0x4305_0a01)
+            (
+                "Qualcomm",
+                "Adreno (TM) 750",
+                "OpenGL ES 3.2 V@0762.0",
+                0x5143,
+                0x4305_0a01,
+            )
         } else if soc.contains("8550") || plat == "kalama" {
-            ("Qualcomm", "Adreno (TM) 740", "OpenGL ES 3.2 V@0702.0", 0x5143, 0x4305_0a00)
+            (
+                "Qualcomm",
+                "Adreno (TM) 740",
+                "OpenGL ES 3.2 V@0702.0",
+                0x5143,
+                0x4305_0a00,
+            )
         } else if soc.contains("8450") || soc.contains("8475") || plat == "taro" {
-            ("Qualcomm", "Adreno (TM) 730", "OpenGL ES 3.2 V@0676.0", 0x5143, 0x0730_0000)
+            (
+                "Qualcomm",
+                "Adreno (TM) 730",
+                "OpenGL ES 3.2 V@0676.0",
+                0x5143,
+                0x0730_0000,
+            )
         } else if soc.contains("765") || soc.contains("7+ gen") {
-            ("Qualcomm", "Adreno (TM) 732", "OpenGL ES 3.2 V@0700.0", 0x5143, 0x0732_0000)
+            (
+                "Qualcomm",
+                "Adreno (TM) 732",
+                "OpenGL ES 3.2 V@0700.0",
+                0x5143,
+                0x0732_0000,
+            )
         } else if soc.contains("tensor g6") || plat == "laguna" || hw.contains("kodiak") {
-            ("Imagination Technologies", "PowerVR DXT-48-1536", "OpenGL ES 3.2 build 25.1@6812304", 0x1010, 0x3610_1001)
+            (
+                "Imagination Technologies",
+                "PowerVR DXT-48-1536",
+                "OpenGL ES 3.2 build 25.1@6812304",
+                0x1010,
+                0x3610_1001,
+            )
         } else if soc.contains("tensor g4") || plat == "zumapro" {
-            ("ARM", "Mali-G715", "OpenGL ES 3.2 v1.r49p0", 0x13B5, 0xb8a2_0000)
+            (
+                "ARM",
+                "Mali-G715",
+                "OpenGL ES 3.2 v1.r49p0",
+                0x13B5,
+                0xb8a2_0000,
+            )
         } else if soc.contains("tensor g3") || plat == "zuma" {
-            ("ARM", "Mali-G715", "OpenGL ES 3.2 v1.r47p0", 0x13B5, 0xb8a0_0000)
+            (
+                "ARM",
+                "Mali-G715",
+                "OpenGL ES 3.2 v1.r47p0",
+                0x13B5,
+                0xb8a0_0000,
+            )
         } else if soc.contains("tensor") || hw.contains("oriole") || hw.contains("cheetah") {
-            ("ARM", "Mali-G710", "OpenGL ES 3.2 v1.r44p0", 0x13B5, 0xa860_0000)
+            (
+                "ARM",
+                "Mali-G710",
+                "OpenGL ES 3.2 v1.r44p0",
+                0x13B5,
+                0xa860_0000,
+            )
         } else if soc.contains("6991") || plat.contains("mt6991") {
-            ("ARM", "Immortalis-G925 MC12", "OpenGL ES 3.2 v1.r51p0", 0x13B5, 0xc86b_0000)
-        } else if soc.contains("6989") || plat.contains("mt6989") || soc.contains("dimensity") || hw.starts_with("mt") {
-            ("ARM", "Mali-G720-Immortalis MC12", "OpenGL ES 3.2 v1.r48p0", 0x13B5, 0xc86a_0000)
+            (
+                "ARM",
+                "Immortalis-G925 MC12",
+                "OpenGL ES 3.2 v1.r51p0",
+                0x13B5,
+                0xc86b_0000,
+            )
+        } else if soc.contains("6989")
+            || plat.contains("mt6989")
+            || soc.contains("dimensity")
+            || hw.starts_with("mt")
+        {
+            (
+                "ARM",
+                "Mali-G720-Immortalis MC12",
+                "OpenGL ES 3.2 v1.r48p0",
+                0x13B5,
+                0xc86a_0000,
+            )
         } else if soc.contains("2400") || plat.contains("s5e9945") {
-            ("Samsung", "Samsung Xclipse 940", "OpenGL ES 3.2", 0x144D, 0x9400_0000)
+            (
+                "Samsung",
+                "Samsung Xclipse 940",
+                "OpenGL ES 3.2",
+                0x144D,
+                0x9400_0000,
+            )
         } else if soc.contains("exynos") || plat.contains("exynos") || plat.contains("s5e") {
-            ("ARM", "Mali-G78", "OpenGL ES 3.2 v1.r38p1", 0x13B5, 0x9202_0010)
+            (
+                "ARM",
+                "Mali-G78",
+                "OpenGL ES 3.2 v1.r38p1",
+                0x13B5,
+                0x9202_0010,
+            )
         } else if brand == "google" {
-            ("ARM", "Mali-G715", "OpenGL ES 3.2 v1.r49p0", 0x13B5, 0xb8a2_0000)
+            (
+                "ARM",
+                "Mali-G715",
+                "OpenGL ES 3.2 v1.r49p0",
+                0x13B5,
+                0xb8a2_0000,
+            )
         } else {
-            ("Qualcomm", "Adreno (TM) 750", "OpenGL ES 3.2 V@0762.0", 0x5143, 0x4305_0a01)
+            (
+                "Qualcomm",
+                "Adreno (TM) 750",
+                "OpenGL ES 3.2 V@0762.0",
+                0x5143,
+                0x4305_0a01,
+            )
         };
 
         GpuDetails {
@@ -857,12 +1084,6 @@ impl MergedAppConfig {
             vulkan_vendor_id: explicit_vk_vendor.unwrap_or(def_vkv),
             vulkan_device_id: explicit_vk_device.unwrap_or(def_vkd),
         }
-    }
-
-    /// Effective OpenGL/WebGL `(vendor, renderer)` inferred from SoC/hardware or explicit overrides.
-    pub fn effective_gpu_info(&self) -> (String, String) {
-        let d = self.effective_gpu_details();
-        (d.vendor, d.renderer)
     }
 
     /// Effective boot UUID for `/proc/sys/kernel/random/boot_id` when configured or browser shield active.
@@ -878,7 +1099,10 @@ impl MergedAppConfig {
                 self.device.as_deref().unwrap_or(""),
                 self.fingerprint.as_deref().unwrap_or("")
             );
-            return Some(resolve_generator_tokens("${RANDOM_UUID}", &format!("{seed}|auto_boot_id")));
+            return Some(resolve_generator_tokens(
+                "${RANDOM_UUID}",
+                &format!("{seed}|auto_boot_id"),
+            ));
         }
         None
     }
@@ -896,7 +1120,14 @@ impl MergedAppConfig {
     /// Effective `(lat, lon)` pair when GPS location spoofing is configured.
     pub fn effective_location(&self) -> Option<(f64, f64)> {
         match (self.location_lat, self.location_lon) {
-            (Some(lat), Some(lon)) if lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) => Some((lat, lon)),
+            (Some(lat), Some(lon))
+                if lat.is_finite()
+                    && lon.is_finite()
+                    && (-90.0..=90.0).contains(&lat)
+                    && (-180.0..=180.0).contains(&lon) =>
+            {
+                Some((lat, lon))
+            }
             _ => None,
         }
     }

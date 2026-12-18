@@ -5,6 +5,43 @@
     subtitle="Auto-Recovery, profile safety check &amp; logs"
     @update:model-value="$emit('update:modelValue', $event)"
   >
+    <!-- 0. Config Health Warning -->
+    <article v-if="configStore.configHealthError" class="hl-card hl-card--error">
+      <div class="hl-head">
+        <div class="hl-title-wrap">
+          <span
+            class="material-symbols-outlined hl-ico hl-ico--err"
+            style="font-size: 22px"
+            aria-hidden="true"
+          >
+            error
+          </span>
+          <div>
+            <h3 class="t-title-md hl-title">Configuration Problem</h3>
+            <p class="t-body-sm hl-sub">{{ configStore.configHealthError }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="hl-log-actions">
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--primary"
+          :disabled="repairingConfig"
+          @click="onRepairConfig"
+        >
+          {{ repairingConfig ? 'Restoring...' : 'Restore Clean Defaults' }}
+        </button>
+        <button
+          type="button"
+          class="st-pill-btn st-pill-btn--surface"
+          :disabled="repairingConfig"
+          @click="onRetryLoadConfig"
+        >
+          Retry
+        </button>
+      </div>
+    </article>
+
     <!-- 1. Auto-Recovery Status -->
     <article class="hl-card">
       <div class="hl-head">
@@ -34,6 +71,12 @@
           :model-value="ssaidStore.bootGuardEnabled"
           @update:model-value="onToggleBootGuard"
         />
+      </div>
+
+      <div v-if="ssaidStore.lastError" class="hl-banner hl-banner--warn">
+        <span class="t-body-sm">
+          Could not read Boot-Guard status: {{ ssaidStore.lastError }}
+        </span>
       </div>
 
       <div v-if="ssaidStore.safeMode" class="hl-banner hl-banner--warn">
@@ -146,6 +189,7 @@ const ssaidStore = useSsaidStore()
 const logSource = ref<'main' | 'guard'>('main')
 const logContent = ref('Loading logs...')
 const logLoading = ref(false)
+const repairingConfig = ref(false)
 
 interface AuditRow {
   key: string
@@ -213,7 +257,7 @@ async function loadLogs() {
   logLoading.value = true
   const path = activeLogPath()
   try {
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       logContent.value =
         logSource.value === 'main'
           ? '[DEV PREVIEW] /data/adb/hollowx/logs/hollowx.log\n[HollowX] Zygisk hook ready (per-process COW + VFS + Binder)'
@@ -221,7 +265,7 @@ async function loadLogs() {
       return
     }
     const out = await execCommand(
-      `tail -n 80 ${path} 2>/dev/null || echo "No entries in ${path} yet."`
+      `tail -n 80 '${path}' 2>/dev/null || echo "No entries in ${path} yet."`
     )
     logContent.value = out.trim() || `No entries in ${path} yet.`
   } catch {
@@ -234,8 +278,8 @@ async function loadLogs() {
 async function clearActiveLog() {
   const path = activeLogPath()
   try {
-    if (!import.meta.env?.DEV) {
-      await execCommand(`: > ${path} 2>/dev/null || true`)
+    if (!import.meta.env.DEV) {
+      await execCommand(`: > '${path}' 2>/dev/null || true`)
     }
     logContent.value = `Cleared ${path}`
     showToast('Log cleared')
@@ -269,6 +313,26 @@ async function onResumeSafeMode() {
     showToast('Safe Mode cleared — restart your phone to resume', 'success')
   } catch {
     showToast('Could not clear Safe Mode', 'error')
+  }
+}
+
+async function onRepairConfig() {
+  repairingConfig.value = true
+  try {
+    await configStore.resetToDefaultConfig()
+    showToast('Restored clean default configuration', 'success')
+    await loadLogs()
+  } catch {
+    showToast('Could not write default configuration', 'error')
+  } finally {
+    repairingConfig.value = false
+  }
+}
+
+async function onRetryLoadConfig() {
+  await configStore.loadConfig()
+  if (!configStore.configHealthError) {
+    showToast('Configuration loaded cleanly', 'success')
   }
 }
 </script>
@@ -311,12 +375,26 @@ async function onResumeSafeMode() {
   margin-top: 2px;
 }
 
+.hl-card--error {
+  background: var(--md-error-container);
+  border-color: transparent;
+}
+
+.hl-card--error .hl-title,
+.hl-card--error .hl-sub {
+  color: var(--md-on-error-container);
+}
+
 .hl-ico--ok {
   color: var(--md-success);
 }
 
 .hl-ico--warn {
   color: var(--md-warning);
+}
+
+.hl-ico--err {
+  color: var(--md-error);
 }
 
 .hl-title {

@@ -10,18 +10,18 @@ BACKUP_FILE="${STATE_DIR}/stealth_backup.conf"
 BG_LOG_FILE="${BASE_DIR}/ssaid_bootguard.log"
 
 mkdir -p "$STATE_DIR" 2>/dev/null
-# Keep 755 so Zygisk app processes can stat() safe_mode reliably
-chmod 755 "$STATE_DIR" 2>/dev/null
+# Keep 755 on base and state dirs so Zygisk app processes can stat() safe_mode reliably
+chmod 755 "$BASE_DIR" "$STATE_DIR" 2>/dev/null
 
 stealth_log() {
-    printf "[%s] [stealth] %s\n" "$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo boot)" "$1" >> "$BG_LOG_FILE" 2>/dev/null
+    printf "[%s] [HollowX] [stealth] %s\n" "$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo boot)" "$1" >> "$BG_LOG_FILE" 2>/dev/null
     chmod 600 "$BG_LOG_FILE" 2>/dev/null
 }
 
 find_resetprop() {
-    for bin in /data/adb/ksu/bin/resetprop /data/adb/ap/bin/resetprop /data/adb/magisk/resetprop "$(command -v resetprop 2>/dev/null)"; do
-        if [ -n "$bin" ] && [ -x "$bin" ]; then
-            printf "%s" "$bin"
+    for _rp_bin in /data/adb/ksu/bin/resetprop /data/adb/ap/bin/resetprop /data/adb/magisk/resetprop "$(command -v resetprop 2>/dev/null)"; do
+        if [ -n "$_rp_bin" ] && [ -x "$_rp_bin" ]; then
+            printf "%s" "$_rp_bin"
             return 0
         fi
     done
@@ -31,16 +31,17 @@ find_resetprop() {
 RESETPROP_BIN="$(find_resetprop)"
 
 backup_prop_once() {
-    local cat="$1" prop="$2" cur
+    _bp_cat="$1"
+    _bp_prop="$2"
     [ -f "$BACKUP_FILE" ] || { : > "$BACKUP_FILE"; chmod 600 "$BACKUP_FILE" 2>/dev/null; }
-    if grep -qF "|${prop}|" "$BACKUP_FILE" 2>/dev/null; then
+    if grep -qF "|${_bp_prop}|" "$BACKUP_FILE" 2>/dev/null; then
         return 0
     fi
-    cur=$(getprop "$prop" 2>/dev/null)
-    if [ -z "$cur" ]; then
-        printf "%s|%s|__ABSENT__\n" "$cat" "$prop" >> "$BACKUP_FILE"
+    _bp_cur=$(getprop "$_bp_prop" 2>/dev/null)
+    if [ -z "$_bp_cur" ]; then
+        printf "%s|%s|__ABSENT__\n" "$_bp_cat" "$_bp_prop" >> "$BACKUP_FILE"
     else
-        printf "%s|%s|%s\n" "$cat" "$prop" "$cur" >> "$BACKUP_FILE"
+        printf "%s|%s|%s\n" "$_bp_cat" "$_bp_prop" "$_bp_cur" >> "$BACKUP_FILE"
     fi
 }
 
@@ -48,14 +49,15 @@ backup_prop_once() {
 # NEVER fall back to bare resetprop on persist.*, sys.*, or init.* props to prevent permanent
 # ADB/USB lockout across reboots.
 write_prop_safe() {
-    local prop="$1" val="$2"
+    _wp_prop="$1"
+    _wp_val="$2"
     [ -n "$RESETPROP_BIN" ] || return 0
-    if "$RESETPROP_BIN" -n "$prop" "$val" 2>/dev/null; then
+    if "$RESETPROP_BIN" -n "$_wp_prop" "$_wp_val" 2>/dev/null; then
         return 0
     fi
-    case "$prop" in
+    case "$_wp_prop" in
         ro.*|vendor.boot.*)
-            "$RESETPROP_BIN" "$prop" "$val" 2>/dev/null
+            "$RESETPROP_BIN" "$_wp_prop" "$_wp_val" 2>/dev/null
             ;;
         *)
             return 0
@@ -63,54 +65,66 @@ write_prop_safe() {
     esac
 }
 
-set_prop() {
-    local cat="$1" prop="$2" val="$3"
+delete_prop_safe() {
+    _dp_prop="$1"
     [ -n "$RESETPROP_BIN" ] || return 0
-    backup_prop_once "$cat" "$prop"
-    write_prop_safe "$prop" "$val"
+    "$RESETPROP_BIN" -n --delete "$_dp_prop" 2>/dev/null \
+        || "$RESETPROP_BIN" -n -d "$_dp_prop" 2>/dev/null \
+        || "$RESETPROP_BIN" --delete "$_dp_prop" 2>/dev/null \
+        || "$RESETPROP_BIN" -d "$_dp_prop" 2>/dev/null \
+        || true
+}
+
+set_prop() {
+    _sp_cat="$1"
+    _sp_prop="$2"
+    _sp_val="$3"
+    [ -n "$RESETPROP_BIN" ] || return 0
+    backup_prop_once "$_sp_cat" "$_sp_prop"
+    write_prop_safe "$_sp_prop" "$_sp_val"
 }
 
 delete_prop_if_present() {
-    local cat="$1" prop="$2" cur
+    _dip_cat="$1"
+    _dip_prop="$2"
     [ -n "$RESETPROP_BIN" ] || return 0
-    cur=$(getprop "$prop" 2>/dev/null)
-    [ -n "$cur" ] || return 0
-    backup_prop_once "$cat" "$prop"
-    "$RESETPROP_BIN" -n --delete "$prop" 2>/dev/null || "$RESETPROP_BIN" --delete "$prop" 2>/dev/null || true
+    _dip_cur=$(getprop "$_dip_prop" 2>/dev/null)
+    [ -n "$_dip_cur" ] || return 0
+    backup_prop_once "$_dip_cat" "$_dip_prop"
+    delete_prop_safe "$_dip_prop"
 }
 
 revert_category() {
-    local target_cat="$1" tmp cat prop val
+    _rc_target="$1"
     [ -n "$RESETPROP_BIN" ] || return 0
     [ -f "$BACKUP_FILE" ] || return 0
-    tmp="${BACKUP_FILE}.tmp.$$"
-    : > "$tmp"
-    while IFS="|" read -r cat prop val || [ -n "$cat" ]; do
-        [ -n "$cat" ] && [ -n "$prop" ] || continue
-        if [ "$target_cat" = "all" ] || [ "$cat" = "$target_cat" ]; then
-            if [ "$val" = "__ABSENT__" ]; then
-                "$RESETPROP_BIN" -n --delete "$prop" 2>/dev/null || "$RESETPROP_BIN" --delete "$prop" 2>/dev/null || true
+    _rc_tmp="${BACKUP_FILE}.tmp.$$"
+    : > "$_rc_tmp"
+    while IFS="|" read -r _rc_cat _rc_prop _rc_val || [ -n "$_rc_cat" ]; do
+        if [ -z "$_rc_cat" ] || [ -z "$_rc_prop" ]; then continue; fi
+        if [ "$_rc_target" = "all" ] || [ "$_rc_cat" = "$_rc_target" ]; then
+            if [ "$_rc_val" = "__ABSENT__" ]; then
+                delete_prop_safe "$_rc_prop"
             else
-                write_prop_safe "$prop" "$val"
+                write_prop_safe "$_rc_prop" "$_rc_val"
             fi
         else
-            printf "%s|%s|%s\n" "$cat" "$prop" "$val" >> "$tmp"
+            printf "%s|%s|%s\n" "$_rc_cat" "$_rc_prop" "$_rc_val" >> "$_rc_tmp"
         fi
     done < "$BACKUP_FILE"
-    mv -f "$tmp" "$BACKUP_FILE"
+    mv -f "$_rc_tmp" "$BACKUP_FILE"
     chmod 600 "$BACKUP_FILE" 2>/dev/null
 }
 
 read_bool() {
     [ -f "$CONFIG_FILE" ] || { echo "false"; return 0; }
-    local val
-    val=$(sed '/^[[:space:]]*\[/q' "$CONFIG_FILE" 2>/dev/null \
+    _rb_val=$(sed '/^[[:space:]]*\[/q' "$CONFIG_FILE" 2>/dev/null \
         | sed 's/#.*$//' \
         | grep -E "^[[:space:]]*$1[[:space:]]*=" \
         | head -n 1 \
         | sed 's/^[^=]*=//' \
         | tr -d ' \t\r\n')
-    if [ "$val" = "true" ]; then
+    if [ "$_rb_val" = "true" ]; then
         echo "true"
     else
         echo "false"

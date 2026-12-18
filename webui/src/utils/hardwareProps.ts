@@ -31,7 +31,7 @@ function parseOrigConf(raw: string): Record<string, string> {
   for (const line of raw.split(/\r?\n/)) {
     const idx = line.indexOf('=')
     if (idx <= 0) continue
-    const key = line.slice(0, idx).trim()
+    const key = line.slice(0, idx).trim().toUpperCase()
     const val = line.slice(idx + 1).trim()
     if (key && val) map[key] = val
   }
@@ -41,26 +41,9 @@ function parseOrigConf(raw: string): Record<string, string> {
 export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
   if (cachedHardware) return cachedHardware
 
-  if (import.meta.env?.DEV) {
-    cachedHardware = {
-      model: 'CPH2645',
-      brand: 'OnePlus',
-      manufacturer: 'OnePlus',
-      device: 'OP5D3BL1',
-      name: 'CPH2645',
-      fingerprint:
-        'OnePlus/CPH2645/OP5D3BL1:15/UKQ1.231108.001/V.R4T3.220ef38-2f6786-311918:user/release-keys',
-      vendorFingerprint:
-        'OnePlus/CPH2645/OP5D3BL1:15/UKQ1.231108.001/V.R4T3.220ef38-2f6786-311918:user/release-keys',
-      buildId: 'UKQ1.231108.001',
-      securityPatch: '2026-11-05',
-      serial: '3B15B701GQT00000',
-      socPlatform: 'pineapple',
-      hardware: 'qcom',
-      androidVersion: '15',
-      sdkInt: '35',
-      androidId: '9f2b14c8d70e3a51',
-    }
+  if (import.meta.env.DEV) {
+    const { mockHardwareInfo } = await import('./mockData')
+    cachedHardware = { ...mockHardwareInfo }
     return cachedHardware
   }
 
@@ -141,13 +124,13 @@ export async function readRealHardwareInfo(): Promise<RealHardwareInfo> {
 export async function relaunchPackage(packageName: string): Promise<void> {
   const bare = packageName.split('@')[0].trim()
   if (!/^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$/.test(bare)) return
-  if (import.meta.env?.DEV) return
+  if (import.meta.env.DEV) return
   await execCommand(
     `am force-stop ${shellQuote(bare)} && monkey -p ${shellQuote(bare)} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`
   )
 }
 
 export async function rebootAndroidDevice(): Promise<void> {
-  if (import.meta.env?.DEV) return
+  if (import.meta.env.DEV) return
   await execCommand('svc power reboot || reboot')
 }

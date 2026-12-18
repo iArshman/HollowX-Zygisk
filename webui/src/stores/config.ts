@@ -49,6 +49,7 @@ export const useConfigStore = defineStore('config', () => {
   const moduleAuthor = ref('Arshman')
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const configHealthError = ref<string | null>(null)
   const bootstrapping = ref(false)
   const configReady = ref(false)
   const moduleMetaReady = ref(false)
@@ -61,9 +62,31 @@ export const useConfigStore = defineStore('config', () => {
     localStorage.setItem(CONFIG_BACKUP_KEY, content)
   }
 
-  function loadConfigBackup(): string | null {
-    if (typeof localStorage === 'undefined') return null
-    return localStorage.getItem(CONFIG_BACKUP_KEY)
+  function cloneConfig(source: Config): Config {
+    return JSON.parse(JSON.stringify(source)) as Config
+  }
+
+  async function logConfigErrorToFile(message: string) {
+    if (import.meta.env.DEV) return
+    const safeMsg = message.replace(/[\r\n]+/g, ' ').replace(/'/g, "'\\''")
+    try {
+      await execCommand(
+        `mkdir -p '/data/adb/hollowx/logs' && printf '[%s] [ERROR] [HollowX] [webui] %s\\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo webui)" '${safeMsg}' >> '/data/adb/hollowx/logs/hollowx.log'`
+      )
+    } catch {
+      // Non-fatal if log file is not writable
+    }
+  }
+
+  async function syncStealthProps(): Promise<boolean> {
+    if (import.meta.env.DEV) return true
+    try {
+      const script = `${getModuleDir()}/common/stealth.sh`.replace(/'/g, "'\\''")
+      await execCommand(`sh '${script}' apply`)
+      return true
+    } catch {
+      return false
+    }
   }
 
   function rebuildTemplateOrder() {
@@ -73,7 +96,15 @@ export const useConfigStore = defineStore('config', () => {
   async function loadConfig() {
     loading.value = true
     error.value = null
+    configHealthError.value = null
     try {
+      if (import.meta.env.DEV) {
+        const { mockDevConfig } = await import('../utils/mockData')
+        config.value = cloneConfig(mockDevConfig as Config)
+        rebuildTemplateOrder()
+        return
+      }
+
       let content: string | null = null
       try {
         content = await readFile(CONFIG_PATH)
@@ -82,111 +113,50 @@ export const useConfigStore = defineStore('config', () => {
       }
 
       if (content && content.trim().length > 0) {
-        config.value = parseToml(content) as Config
-        rebuildTemplateOrder()
-        saveConfigBackup(content)
-        return
+        try {
+          config.value = parseToml(content) as Config
+          rebuildTemplateOrder()
+          saveConfigBackup(content)
+          return
+        } catch (parseErr) {
+          const detail = parseErr instanceof Error ? parseErr.message : String(parseErr)
+          const msg = `Invalid config.toml syntax (${detail}). Falling back to safe empty defaults.`
+          config.value = {}
+          rebuildTemplateOrder()
+          error.value = msg
+          configHealthError.value = msg
+          showToast('Invalid config.toml — using safe defaults', 'error')
+          await logConfigErrorToFile(msg)
+          return
+        }
       }
 
       const fileStatus = await checkFileExistsStrictly(CONFIG_PATH)
-      const backup = loadConfigBackup()
-      if (fileStatus === 'missing' && !backup) {
-        await mkdir(CONFIG_DIR)
-        config.value = {}
-        rebuildTemplateOrder()
-        await saveConfig()
-        return
-      }
-      throw new Error(t('config.load_failed'))
+      const msg =
+        fileStatus === 'missing'
+          ? `Config file missing at ${CONFIG_PATH}. Falling back to safe empty defaults.`
+          : fileStatus === 'exists'
+            ? `Config file at ${CONFIG_PATH} is empty. Falling back to safe empty defaults.`
+            : `${t('config.load_failed')}. Falling back to safe empty defaults.`
+      config.value = {}
+      rebuildTemplateOrder()
+      error.value = msg
+      configHealthError.value = msg
+      showToast(
+        fileStatus === 'missing'
+          ? 'config.toml is missing — using safe defaults'
+          : 'config.toml is empty or unreadable — using safe defaults',
+        'error'
+      )
+      await logConfigErrorToFile(msg)
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
-      const backup = loadConfigBackup()
-      if (backup) {
-        try {
-          config.value = parseToml(backup) as Config
-          rebuildTemplateOrder()
-          error.value = null
-          showToast(t('config.backup_used'))
-          return
-        } catch {
-          // fallthrough
-        }
-      }
-      if (import.meta.env?.DEV) {
-        config.value = {
-          debug: false,
-          default_force_denylist_unmount: false,
-          global: {
-            enabled: true,
-            manufacturer: 'Google',
-            brand: 'google',
-            marketname: 'Pixel 9 Pro XL',
-            model: 'Pixel 9 Pro XL',
-            device: 'komodo',
-            product: 'komodo',
-            fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
-            build_id: 'AP4A.250205.002',
-            android_version: '15',
-            sdk_int: 35,
-            soc_model: 'Tensor G4',
-            exclude_packages: ['com.android.settings'],
-            custom_props: {
-              'gsm.sim.operator.alpha': 'T-Mobile',
-              'gsm.sim.operator.numeric': '310260',
-              'gsm.sim.operator.iso-country': 'us',
-              'persist.sys.timezone': 'America/New_York',
-              'persist.sys.locale': 'en-US',
-            },
-          },
-          templates: {
-            rog_phone_9_pro: {
-              manufacturer: 'asus',
-              brand: 'asus',
-              marketname: 'ROG Phone 9 Pro',
-              model: 'ASUS_AI2501',
-              device: 'AI2501',
-              product: 'WW_AI2501',
-              fingerprint:
-                'asus/WW_AI2501/AI2501:15/AQ3A.240812.002/35.1810.1810.228:user/release-keys',
-              android_version: '15',
-              sdk_int: 35,
-              soc_model: 'SM8750',
-              packages: ['com.tencent.tmgp.sgame'],
-            },
-            galaxy_s25_ultra: {
-              manufacturer: 'samsung',
-              brand: 'samsung',
-              marketname: 'Galaxy S25 Ultra',
-              model: 'SM-S938B',
-              device: 'pa3q',
-              product: 'pa3qxxx',
-              android_version: '15',
-              sdk_int: 35,
-              soc_model: 'SM8750',
-              packages: [],
-            },
-          },
-          apps: [
-            {
-              package: 'com.zhiliaoapp.musically',
-              manufacturer: 'samsung',
-              brand: 'samsung',
-              marketname: 'Galaxy S25 Ultra',
-              model: 'SM-S938B',
-              device: 'pa3q',
-              custom_props: {
-                'gsm.sim.operator.alpha': 'NTT DOCOMO',
-                'gsm.sim.operator.numeric': '44010',
-                'gsm.sim.operator.iso-country': 'jp',
-                'persist.sys.timezone': 'Asia/Tokyo',
-                'persist.sys.locale': 'ja-JP',
-              },
-            },
-          ],
-        }
-        rebuildTemplateOrder()
-        error.value = null
-      }
+      const detail = e instanceof Error ? e.message : String(e)
+      config.value = {}
+      rebuildTemplateOrder()
+      error.value = detail
+      configHealthError.value = `Failed to load ${CONFIG_PATH}: ${detail}`
+      showToast(t('config.load_failed'), 'error')
+      await logConfigErrorToFile(configHealthError.value)
     } finally {
       loading.value = false
     }
@@ -202,6 +172,7 @@ export const useConfigStore = defineStore('config', () => {
       await mkdir(CONFIG_DIR)
       await writeFile(CONFIG_PATH, content)
       config.value = configToSave
+      configHealthError.value = null
       rebuildTemplateOrder()
       saveConfigBackup(content)
     } catch (e) {
@@ -210,6 +181,18 @@ export const useConfigStore = defineStore('config', () => {
       throw e
     } finally {
       loading.value = false
+    }
+  }
+
+  async function mutateAndSave(mutator: () => void) {
+    const snapshot = cloneConfig(config.value)
+    try {
+      mutator()
+      await saveConfig()
+    } catch (e) {
+      config.value = snapshot
+      rebuildTemplateOrder()
+      throw e
     }
   }
 
@@ -284,17 +267,19 @@ export const useConfigStore = defineStore('config', () => {
 
   async function setGlobalConfig(next: GlobalConfig) {
     const sanitized = sanitizeGlobalConfig(next)
-    config.value.global = sanitized
-    await saveConfig()
+    await mutateAndSave(() => {
+      config.value.global = sanitized
+    })
   }
 
   async function setGlobalEnabled(enabled: boolean) {
-    const current: GlobalConfig = {
-      ...(config.value.global || { enabled: false }),
-      enabled,
-    }
-    config.value.global = current
-    await saveConfig()
+    await mutateAndSave(() => {
+      const current: GlobalConfig = {
+        ...(config.value.global || { enabled: false }),
+        enabled,
+      }
+      config.value.global = current
+    })
   }
 
   async function setGlobalFromTemplate(templateName: string) {
@@ -309,29 +294,31 @@ export const useConfigStore = defineStore('config', () => {
       description: _d,
       ...fields
     } = tpl
-    config.value.global = {
-      ...fields,
-      enabled: true,
-      template: templateName,
-      exclude_packages: config.value.global?.exclude_packages || [],
-    }
-    await saveConfig()
+    await mutateAndSave(() => {
+      config.value.global = {
+        ...fields,
+        enabled: true,
+        template: templateName,
+        exclude_packages: config.value.global?.exclude_packages || [],
+      }
+    })
   }
 
   async function setPackageGlobalExclusion(pkg: string, excluded: boolean) {
-    const list = new Set(config.value.global?.exclude_packages || [])
-    if (excluded) {
-      list.add(pkg)
-    } else {
-      for (const key of ownConfigKeys(pkg)) {
-        list.delete(key)
+    await mutateAndSave(() => {
+      const list = new Set(config.value.global?.exclude_packages || [])
+      if (excluded) {
+        list.add(pkg)
+      } else {
+        for (const key of ownConfigKeys(pkg)) {
+          list.delete(key)
+        }
       }
-    }
-    config.value.global = {
-      ...(config.value.global || { enabled: false }),
-      exclude_packages: Array.from(list),
-    }
-    await saveConfig()
+      config.value.global = {
+        ...(config.value.global || { enabled: false }),
+        exclude_packages: Array.from(list),
+      }
+    })
   }
 
   // --- Templates ---
@@ -344,35 +331,42 @@ export const useConfigStore = defineStore('config', () => {
   }
 
   async function setTemplate(name: string, template: Template) {
-    if (!config.value.templates) config.value.templates = {}
-    config.value.templates[name] = mergeTemplateWithExisting(template, config.value.templates[name])
-    rebuildTemplateOrder()
-    await saveConfig()
+    await mutateAndSave(() => {
+      if (!config.value.templates) config.value.templates = {}
+      config.value.templates[name] = mergeTemplateWithExisting(
+        template,
+        config.value.templates[name]
+      )
+      rebuildTemplateOrder()
+    })
   }
 
   async function renameTemplate(oldName: string, newName: string, template: Template) {
-    if (!config.value.templates) config.value.templates = {}
-    const existing = config.value.templates[oldName]
-    const merged = mergeTemplateWithExisting(template, existing)
-    if (oldName !== newName) {
-      delete config.value.templates[oldName]
-      if (config.value.global?.template === oldName) {
-        config.value.global.template = newName
+    await mutateAndSave(() => {
+      if (!config.value.templates) config.value.templates = {}
+      const existing = config.value.templates[oldName]
+      const merged = mergeTemplateWithExisting(template, existing)
+      if (oldName !== newName) {
+        delete config.value.templates[oldName]
+        if (config.value.global?.template === oldName) {
+          config.value.global.template = newName
+        }
       }
-    }
-    config.value.templates[newName] = merged
-    rebuildTemplateOrder()
-    await saveConfig()
+      config.value.templates[newName] = merged
+      rebuildTemplateOrder()
+    })
   }
 
   async function deleteTemplate(name: string) {
     if (!config.value.templates) return
-    delete config.value.templates[name]
-    if (config.value.global?.template === name) {
-      delete config.value.global.template
-    }
-    rebuildTemplateOrder()
-    await saveConfig()
+    await mutateAndSave(() => {
+      if (!config.value.templates) return
+      delete config.value.templates[name]
+      if (config.value.global?.template === name) {
+        delete config.value.global.template
+      }
+      rebuildTemplateOrder()
+    })
   }
 
   function getTemplateEntries() {
@@ -452,172 +446,180 @@ export const useConfigStore = defineStore('config', () => {
   }
 
   async function setAppConfig(appConfig: AppConfig) {
-    if (!config.value.apps) config.value.apps = []
-    const ownKeys = new Set(ownConfigKeys(appConfig.package))
-    const existingOwn = config.value.apps.find((a) => ownKeys.has(a.package))
-    const writeKey = configWriteKey(appConfig.package, existingOwn?.package)
+    await mutateAndSave(() => {
+      if (!config.value.apps) config.value.apps = []
+      const ownKeys = new Set(ownConfigKeys(appConfig.package))
+      const existingOwn = config.value.apps.find((a) => ownKeys.has(a.package))
+      const writeKey = configWriteKey(appConfig.package, existingOwn?.package)
 
-    // Remove this instance's own keys from template packages (never touching user 0 from a clone)
-    if (config.value.templates) {
-      for (const tpl of Object.values(config.value.templates)) {
-        if (tpl.packages) {
-          tpl.packages = filterOutOwnConfigKeys(tpl.packages, appConfig.package)
+      // Remove this instance's own keys from template packages (never touching user 0 from a clone)
+      if (config.value.templates) {
+        for (const tpl of Object.values(config.value.templates)) {
+          if (tpl.packages) {
+            tpl.packages = filterOutOwnConfigKeys(tpl.packages, appConfig.package)
+          }
         }
       }
-    }
-    // Also un-exclude this instance's own keys from global
-    if (config.value.global?.exclude_packages) {
-      config.value.global.exclude_packages = filterOutOwnConfigKeys(
-        config.value.global.exclude_packages,
-        appConfig.package
-      )
-    }
+      // Also un-exclude this instance's own keys from global
+      if (config.value.global?.exclude_packages) {
+        config.value.global.exclude_packages = filterOutOwnConfigKeys(
+          config.value.global.exclude_packages,
+          appConfig.package
+        )
+      }
 
-    const merged = mergeAppConfigWithExisting(
-      { ...appConfig, package: writeKey },
-      existingOwn || null
-    )
-    const remaining = config.value.apps.filter((a) => !ownKeys.has(a.package))
-    remaining.push(merged)
-    config.value.apps = remaining
-    await saveConfig()
+      const merged = mergeAppConfigWithExisting(
+        { ...appConfig, package: writeKey },
+        existingOwn || null
+      )
+      const remaining = config.value.apps.filter((a) => !ownKeys.has(a.package))
+      remaining.push(merged)
+      config.value.apps = remaining
+    })
   }
 
   async function assignAppToTemplate(packageName: string, templateName: string) {
     if (!config.value.templates?.[templateName]) return
-    const ownKeys = new Set(ownConfigKeys(packageName))
-    const writeKey = configWriteKey(packageName)
+    await mutateAndSave(() => {
+      if (!config.value.templates?.[templateName]) return
+      const ownKeys = new Set(ownConfigKeys(packageName))
+      const writeKey = configWriteKey(packageName)
 
-    if (config.value.apps) {
-      config.value.apps = config.value.apps.filter((a) => !ownKeys.has(a.package))
-    }
-    for (const [name, tpl] of Object.entries(config.value.templates)) {
-      const cleaned = tpl.packages ? filterOutOwnConfigKeys(tpl.packages, packageName) : []
-      if (name === templateName) {
-        const set = new Set(cleaned)
-        set.add(writeKey)
-        tpl.packages = Array.from(set)
-      } else if (tpl.packages) {
-        tpl.packages = cleaned
+      if (config.value.apps) {
+        config.value.apps = config.value.apps.filter((a) => !ownKeys.has(a.package))
       }
-    }
-    if (config.value.global?.exclude_packages) {
-      config.value.global.exclude_packages = filterOutOwnConfigKeys(
-        config.value.global.exclude_packages,
-        packageName
-      )
-    }
-    await saveConfig()
+      for (const [name, tpl] of Object.entries(config.value.templates)) {
+        const cleaned = tpl.packages ? filterOutOwnConfigKeys(tpl.packages, packageName) : []
+        if (name === templateName) {
+          const set = new Set(cleaned)
+          set.add(writeKey)
+          tpl.packages = Array.from(set)
+        } else if (tpl.packages) {
+          tpl.packages = cleaned
+        }
+      }
+      if (config.value.global?.exclude_packages) {
+        config.value.global.exclude_packages = filterOutOwnConfigKeys(
+          config.value.global.exclude_packages,
+          packageName
+        )
+      }
+    })
   }
 
   async function setTemplatePackages(templateName: string, packages: string[]) {
     if (!config.value.templates?.[templateName]) return
-    const cleanSet = new Set(packages.filter(Boolean))
-    if (config.value.apps) {
-      config.value.apps = config.value.apps.filter((a) => !cleanSet.has(a.package))
-    }
-    for (const [name, tpl] of Object.entries(config.value.templates)) {
-      if (name === templateName) {
-        tpl.packages = Array.from(cleanSet)
-      } else if (tpl.packages) {
-        tpl.packages = tpl.packages.filter((p) => !cleanSet.has(p))
+    await mutateAndSave(() => {
+      if (!config.value.templates?.[templateName]) return
+      const cleanSet = new Set(packages.filter(Boolean))
+      if (config.value.apps) {
+        config.value.apps = config.value.apps.filter((a) => !cleanSet.has(a.package))
       }
-    }
-    if (config.value.global?.exclude_packages) {
-      config.value.global.exclude_packages = config.value.global.exclude_packages.filter(
-        (p) => !cleanSet.has(p)
-      )
-    }
-    await saveConfig()
+      for (const [name, tpl] of Object.entries(config.value.templates)) {
+        if (name === templateName) {
+          tpl.packages = Array.from(cleanSet)
+        } else if (tpl.packages) {
+          tpl.packages = tpl.packages.filter((p) => !cleanSet.has(p))
+        }
+      }
+      if (config.value.global?.exclude_packages) {
+        config.value.global.exclude_packages = config.value.global.exclude_packages.filter(
+          (p) => !cleanSet.has(p)
+        )
+      }
+    })
   }
 
   async function clearAppConfig(packageName: string) {
-    const ownKeys = new Set(ownConfigKeys(packageName))
-    if (config.value.apps) {
-      config.value.apps = config.value.apps.filter((a) => !ownKeys.has(a.package))
-    }
-    if (config.value.templates) {
-      for (const tpl of Object.values(config.value.templates)) {
-        if (tpl.packages) {
-          tpl.packages = filterOutOwnConfigKeys(tpl.packages, packageName)
+    await mutateAndSave(() => {
+      const ownKeys = new Set(ownConfigKeys(packageName))
+      if (config.value.apps) {
+        config.value.apps = config.value.apps.filter((a) => !ownKeys.has(a.package))
+      }
+      if (config.value.templates) {
+        for (const tpl of Object.values(config.value.templates)) {
+          if (tpl.packages) {
+            tpl.packages = filterOutOwnConfigKeys(tpl.packages, packageName)
+          }
         }
       }
-    }
-    await saveConfig()
+    })
   }
 
   async function setDebug(enabled: boolean) {
-    config.value.debug = enabled
-    await saveConfig()
+    await mutateAndSave(() => {
+      config.value.debug = enabled
+    })
   }
 
   async function setDefaultForceDenylistUnmount(enabled: boolean) {
-    config.value.default_force_denylist_unmount = enabled
-    await saveConfig()
+    await mutateAndSave(() => {
+      config.value.default_force_denylist_unmount = enabled
+    })
   }
 
   async function setStealthFlag(
     flag: 'stealth_boot_state' | 'stealth_selinux' | 'stealth_adb_usb' | 'stealth_anti_emulator',
     enabled: boolean
-  ) {
-    config.value[flag] = enabled
-    await saveConfig()
-    if (!import.meta.env?.DEV) {
-      try {
-        const script = `${getModuleDir()}/common/stealth.sh`.replace(/'/g, "'\\''")
-        await execCommand(`sh '${script}' apply`)
-      } catch {
-        // Applies cleanly on next reboot if live resetprop is unavailable
-      }
-    }
+  ): Promise<{ liveSynced: boolean }> {
+    await mutateAndSave(() => {
+      config.value[flag] = enabled
+    })
+    const liveSynced = await syncStealthProps()
+    return { liveSynced }
   }
 
   async function replaceConfig(nextConfig: Config) {
-    config.value = sanitizeConfigForSave(nextConfig)
-    rebuildTemplateOrder()
-    await saveConfig()
+    await mutateAndSave(() => {
+      config.value = sanitizeConfigForSave(nextConfig)
+      rebuildTemplateOrder()
+    })
+    await syncStealthProps()
   }
 
   async function resetToDefaultConfig() {
-    config.value = {
-      default_force_denylist_unmount: false,
-      debug: false,
-      stealth_boot_state: false,
-      stealth_selinux: false,
-      stealth_adb_usb: false,
-      stealth_anti_emulator: false,
-      global: {
-        enabled: false,
-        exclude_packages: [],
-      },
-      templates: {
-        pixel_9_pro_xl: {
-          manufacturer: 'Google',
-          brand: 'google',
-          marketname: 'Pixel 9 Pro XL',
-          model: 'Pixel 9 Pro XL',
-          name: 'komodo',
-          device: 'komodo',
-          product: 'komodo',
-          hardware: 'komodo',
-          board: 'komodo',
-          fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
-          vendor_fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
-          build_id: 'AP4A.250205.002',
-          incremental: '12821495',
-          security_patch: '2025-11-05',
-          android_version: '15',
-          sdk_int: 35,
-          first_api_level: 35,
-          dpi: 480,
-          soc_model: 'Tensor G4',
-          soc_platform: 'zumapro',
-          packages: [],
+    await mutateAndSave(() => {
+      config.value = {
+        default_force_denylist_unmount: false,
+        debug: false,
+        stealth_boot_state: false,
+        stealth_selinux: false,
+        stealth_adb_usb: false,
+        stealth_anti_emulator: false,
+        global: {
+          enabled: false,
+          exclude_packages: [],
         },
-      },
-      apps: [],
-    }
-    await saveConfig()
+        templates: {
+          pixel_9_pro_xl: {
+            manufacturer: 'Google',
+            brand: 'google',
+            marketname: 'Pixel 9 Pro XL',
+            model: 'Pixel 9 Pro XL',
+            name: 'komodo',
+            device: 'komodo',
+            product: 'komodo',
+            hardware: 'komodo',
+            board: 'komodo',
+            fingerprint: 'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
+            vendor_fingerprint:
+              'google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-keys',
+            build_id: 'AP4A.250205.002',
+            incremental: '12821495',
+            security_patch: '2025-11-05',
+            android_version: '15',
+            sdk_int: 35,
+            first_api_level: 35,
+            dpi: 480,
+            soc_model: 'Tensor G4',
+            soc_platform: 'zumapro',
+            packages: [],
+          },
+        },
+        apps: [],
+      }
+    })
+    await syncStealthProps()
   }
 
   // --- Computed Metrics ---
@@ -648,6 +650,7 @@ export const useConfigStore = defineStore('config', () => {
     moduleAuthor,
     loading,
     error,
+    configHealthError,
     bootstrapping,
     configReady,
     moduleMetaReady,

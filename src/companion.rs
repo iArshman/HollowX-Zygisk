@@ -161,7 +161,10 @@ pub fn handle_companion_request(stream: &mut UnixStream) {
         CompanionRequest::GetSpec(request) => {
             let mut response = CompanionResponse::ok();
             if safe_mode {
-                warn!("Boot-Guard safe_mode active: withholding Zygisk spec for {:?}", request.keys);
+                warn!(
+                    "Boot-Guard safe_mode active: withholding Zygisk spec for {:?}",
+                    request.keys
+                );
             } else {
                 response.spec = crate::spec::lookup_first(&request.keys);
             }

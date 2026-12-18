@@ -19,20 +19,20 @@ HW_ORIG_FILE="${STATE_DIR}/hardware_orig.conf"
 LOG_FILE="${BASE_DIR}/ssaid_bootguard.log"
 
 mkdir -p "$STATE_DIR" 2>/dev/null
-# 755 so app processes (Zygisk) can stat() safe_mode reliably without root
-chmod 755 "$STATE_DIR" 2>/dev/null
+# 755 on base and state dirs so app processes (Zygisk) can stat() safe_mode reliably without root
+chmod 755 "$BASE_DIR" "$STATE_DIR" 2>/dev/null
 
 # Fresh boot resets runtime stealth backup snapshot so backups capture pristine props
 rm -f "$STEALTH_BACKUP_FILE" 2>/dev/null
 
 bg_log() {
-    printf "[%s] [post-fs-data] %s\n" "$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo boot)" "$1" >> "$LOG_FILE" 2>/dev/null
+    printf "[%s] [HollowX] [post-fs-data] %s\n" "$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo boot)" "$1" >> "$LOG_FILE" 2>/dev/null
     chmod 600 "$LOG_FILE" 2>/dev/null
 }
 
 snapshot_original_hardware() {
     # Capture real pre-spoof hardware properties on every boot before stealth.sh or companion runs.
-    local TMP="${HW_ORIG_FILE}.tmp.$$"
+    TMP="${HW_ORIG_FILE}.tmp.$$"
     {
         printf 'model=%s\n' "$(getprop ro.product.model)"
         printf 'brand=%s\n' "$(getprop ro.product.brand)"
@@ -101,9 +101,9 @@ check_boot_guard() {
         return 0
     fi
 
-    local COUNT=0
+    COUNT=0
     if [ -f "$BOOT_ATTEMPTS_FILE" ]; then
-        COUNT=$(cat "$BOOT_ATTEMPTS_FILE" 2>/dev/null | tr -dc "0-9")
+        COUNT=$(tr -dc "0-9" < "$BOOT_ATTEMPTS_FILE" 2>/dev/null)
         [ -n "$COUNT" ] || COUNT=0
     fi
 
@@ -127,22 +127,22 @@ snapshot_original_hardware
 
 if [ -f "${MODDIR}/disable" ]; then
     bg_log "Module disabled - reverting any applied SSAIDs"
-    sh "${MODDIR}/common/ssaid.sh" boot-revert 2>/dev/null
+    sh "${MODDIR}/common/ssaid.sh" boot-revert >> "$LOG_FILE" 2>&1 || bg_log "Warning: ssaid.sh boot-revert failed"
     exit 0
 fi
 
 if ! check_boot_guard; then
-    sh "${MODDIR}/common/ssaid.sh" boot-revert 2>/dev/null
+    sh "${MODDIR}/common/ssaid.sh" boot-revert >> "$LOG_FILE" 2>&1 || bg_log "Warning: ssaid.sh boot-revert failed in safe_mode"
     exit 0
 fi
 
 # Apply early pre-zygote stealth props (ro.boot.*, ro.debuggable, etc.)
 if [ -f "${MODDIR}/common/stealth.sh" ]; then
-    sh "${MODDIR}/common/stealth.sh" apply-early 2>/dev/null
+    sh "${MODDIR}/common/stealth.sh" apply-early >> "$LOG_FILE" 2>&1 || bg_log "Warning: stealth.sh apply-early failed"
 fi
 
 if [ -f "${MODDIR}/common/ssaid.sh" ]; then
-    sh "${MODDIR}/common/ssaid.sh" boot-reconcile 2>/dev/null
+    sh "${MODDIR}/common/ssaid.sh" boot-reconcile >> "$LOG_FILE" 2>&1 || bg_log "Warning: ssaid.sh boot-reconcile failed"
 fi
 
 exit 0

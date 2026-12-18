@@ -29,12 +29,12 @@ AI_SKIPPED_PKGS=""
 ensure_dirs() {
     mkdir -p "$SSAID_DIR" "$STATE_DIR" "$BACKUP_DIR" 2>/dev/null
     chmod 700 "$SSAID_DIR" "$BACKUP_DIR" 2>/dev/null
-    chmod 755 "$STATE_DIR" 2>/dev/null
+    chmod 755 "$BASE_DIR" "$STATE_DIR" 2>/dev/null
 }
 
 ssaid_log() {
     ensure_dirs
-    printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo 'boot')" "$1" >> "$LOG_FILE" 2>/dev/null
+    printf '[%s] [HollowX] [ssaid] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo 'boot')" "$1" >> "$LOG_FILE" 2>/dev/null
     chmod 600 "$LOG_FILE" 2>/dev/null
 }
 
@@ -504,6 +504,7 @@ case "$1" in
         ensure_dirs
         if [ "$2" = "0" ] || [ "$2" = "false" ]; then
             touch "$BOOT_GUARD_OFF_FILE"
+            chmod 644 "$BOOT_GUARD_OFF_FILE" 2>/dev/null
         else
             rm -f "$BOOT_GUARD_OFF_FILE"
         fi

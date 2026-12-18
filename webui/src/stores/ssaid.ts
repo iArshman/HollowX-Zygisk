@@ -38,7 +38,10 @@ function shellArg(val: string): string {
   return `'${val.replace(/'/g, `'\\''`)}'`
 }
 
-function loadDevState(): SsaidStatusPayload {
+async function loadDevState(): Promise<SsaidStatusPayload> {
+  if (!import.meta.env.DEV) {
+    throw new Error('Dev state unavailable in production build')
+  }
   try {
     const raw = localStorage.getItem(DEV_STORAGE_KEY)
     if (raw) {
@@ -47,19 +50,10 @@ function loadDevState(): SsaidStatusPayload {
   } catch {
     // ignore storage errors
   }
+  const { mockSsaidState } = await import('../utils/mockData')
   return {
-    enabled: true,
-    safeMode: false,
-    bootGuardEnabled: true,
-    bootGuardReady: true,
-    bootAttempts: 0,
-    abxSupported: true,
-    targetCount: 2,
-    appliedCount: 2,
-    targets: [
-      { package: 'com.tencent.tmgp.sgame', ssaid: 'a4f9c2810b7e34d1' },
-      { package: 'com.zhiliaoapp.musically', ssaid: '7c1e9053d284ab6f' },
-    ],
+    ...mockSsaidState,
+    targets: mockSsaidState.targets.map((t) => ({ ...t })),
   }
 }
 
@@ -118,8 +112,8 @@ export const useSsaidStore = defineStore('ssaid', () => {
     loading.value = true
     lastError.value = null
     try {
-      if (import.meta.env?.DEV) {
-        applyPayload(loadDevState())
+      if (import.meta.env.DEV) {
+        applyPayload(await loadDevState())
         loaded.value = true
         return
       }
@@ -136,7 +130,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
   }
 
   async function setEnabled(next: boolean) {
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       enabled.value = next
       pendingReboot.value = true
       saveDevState(snapshotDev())
@@ -156,7 +150,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
     if (!isValidSsaid(cleanHex)) {
       throw new Error('Private ID must be 16 characters (0-9, a-f)')
     }
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       const nextList = targets.value.filter((t) => t.package !== cleanPkg)
       nextList.unshift({ package: cleanPkg, ssaid: cleanHex })
       targets.value = nextList
@@ -178,7 +172,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
   async function removeTarget(pkg: string) {
     const cleanPkg = pkg.trim()
     if (!isValidPkg(cleanPkg)) return
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       targets.value = targets.value.filter((t) => t.package !== cleanPkg)
       if (targets.value.length === 0) enabled.value = false
       pendingReboot.value = true
@@ -198,7 +192,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
   }
 
   async function setBootGuard(next: boolean) {
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       bootGuardEnabled.value = next
       saveDevState(snapshotDev())
       return
@@ -208,7 +202,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
   }
 
   async function clearSafeMode() {
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       safeMode.value = false
       bootAttempts.value = 0
       saveDevState(snapshotDev())
@@ -220,7 +214,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
   }
 
   async function restoreAll() {
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       appliedCount.value = 0
       enabled.value = false
       pendingReboot.value = true
@@ -237,7 +231,7 @@ export const useSsaidStore = defineStore('ssaid', () => {
   async function readLiveSsaid(pkg: string): Promise<string> {
     const cleanPkg = pkg.trim()
     if (!isValidPkg(cleanPkg)) return ''
-    if (import.meta.env?.DEV) {
+    if (import.meta.env.DEV) {
       const existing = targets.value.find((t) => t.package === cleanPkg)
       return existing ? existing.ssaid : '3b9f14e2a8c06712'
     }

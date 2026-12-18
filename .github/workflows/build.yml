@@ -59,8 +59,6 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rust-src
-          toolchain: nightly
           targets: aarch64-linux-android, armv7-linux-androideabi
 
       - name: Setup Node.js

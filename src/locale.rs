@@ -64,7 +64,7 @@ fn apply_inner(
         {
             let clean = tag.trim();
             if let Err(err) = set_java_locale(jenv, clean, mcc_mnc, update_resources) {
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
                 debug!("Locale override skipped for '{clean}': {err:?}");
             } else {
                 info!("Java Locale + ULocale + LocaleList spoofed to '{clean}'");
@@ -79,7 +79,7 @@ fn apply_inner(
             let clean = tz.trim();
             crate::sys::setenv_tz(clean);
             if let Err(err) = set_java_timezone(jenv, clean) {
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
                 debug!("TimeZone override skipped for '{clean}': {err:?}");
             } else {
                 info!("Java + Native TimeZone spoofed to '{clean}'");
@@ -93,11 +93,11 @@ fn apply_inner(
 
 fn set_java_sysprop(jenv: &mut Env, key: &str, val: &str) {
     let Ok(sys_cls) = jenv.find_class(jni_str!("java/lang/System")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         return;
     };
     let (Ok(k), Ok(v)) = (jenv.new_string(key), jenv.new_string(val)) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         return;
     };
     let _ = jenv.call_static_method(
@@ -106,16 +106,16 @@ fn set_java_sysprop(jenv: &mut Env, key: &str, val: &str) {
         jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
         &[JValue::Object(&k), JValue::Object(&v)],
     );
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
 }
 
 fn try_set_ulocale(jenv: &mut Env, bcp47: &str) {
     let Ok(uloc_cls) = jenv.find_class(jni_str!("android/icu/util/ULocale")) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         return;
     };
     let Ok(tag_jstr) = jenv.new_string(bcp47) else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
         return;
     };
     if let Ok(uloc_obj) = jenv
@@ -135,7 +135,7 @@ fn try_set_ulocale(jenv: &mut Env, bcp47: &str) {
             &[JValue::Object(&uloc_obj)],
         );
     }
-    let _ = jenv.exception_clear();
+    jenv.exception_clear();
 }
 
 fn update_resources_mcc_mnc(
@@ -171,7 +171,7 @@ fn update_resources_mcc_mnc(
                     jni_sig!("(Landroid/os/LocaleList;)V"),
                     &[JValue::Object(ll)],
                 );
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
             }
             if let Some(loc) = locale_obj {
                 let _ = jenv.call_method(
@@ -180,12 +180,12 @@ fn update_resources_mcc_mnc(
                     jni_sig!("(Ljava/util/Locale;)V"),
                     &[JValue::Object(loc)],
                 );
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
             }
             if let Some((mcc, mnc)) = mcc_mnc {
                 let _ = jenv.set_field(&cfg_obj, jni_str!("mcc"), jni_sig!("I"), JValue::Int(mcc));
                 let _ = jenv.set_field(&cfg_obj, jni_str!("mnc"), jni_sig!("I"), JValue::Int(mnc));
-                let _ = jenv.exception_clear();
+                jenv.exception_clear();
             }
             let metrics = jenv
                 .call_method(
@@ -203,9 +203,9 @@ fn update_resources_mcc_mnc(
                 &[JValue::Object(&cfg_obj), JValue::Object(&metrics)],
             );
         }
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     } else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
 }
 
@@ -268,9 +268,9 @@ fn set_java_locale(
             );
             locale_list_obj = Some(ll);
         }
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     } else {
-        let _ = jenv.exception_clear();
+        jenv.exception_clear();
     }
 
     if update_resources {

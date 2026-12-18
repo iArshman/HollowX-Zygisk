@@ -16,7 +16,7 @@ unsafe_props_allowed() {
 
 is_blocked_global_prop() {
     case "$1" in
-        ro.build.version.security_patch|        ro.vendor.build.security_patch|        ro.odm.build.security_patch|        ro.crypto.*|        ro.dalvik.*|        ro.zygote|        init.svc.zygote*|        sys.boot_completed|        ro.hardware.keystore|        ro.hardware.gatekeeper)
+        *.build.version.security_patch|*.build.security_patch|ro.crypto.*|ro.dalvik.*|ro.zygote|init.svc.zygote*|sys.boot_completed|ro.hardware.keystore|ro.hardware.gatekeeper)
             return 0
             ;;
     esac

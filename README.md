@@ -53,10 +53,10 @@ Whether you want your entire phone to appear as a flagship Pixel, disguise a gam
   Search over **54,800 Google Play certified devices**, pick from **16 flagship presets**, apply **1,670 global carrier/SIM/timezone profiles** completely offline, or tap a **Quick Location** city preset—plus share reusable `.persona` profiles.
 - **Live "What Apps See" Inspector**  
   Verify **Model**, **Brand**, **Device**, **Build ID**, **Security Patch**, **System Fingerprint**, **Streaming Quality**, **Hardware Specs**, **Graphics**, **Wi-Fi Address**, and more right on the Home screen with an **Active / Real** comparison toggle and 1-tap copy.
-- **System Stealth & Auto-Recovery**  
-  Enable **Hide Unlocked Bootloader**, **Normal Security Status**, **Hide USB Debugging**, and **Hide Custom ROM & Emulator Traces** in Settings. Built-in **Auto-Recovery Protection** automatically pauses HollowX if your device fails to boot twice.
+- **System Stealth & Auto-Recovery (Boot-Guard)**  
+  Enable **Hide Unlocked Bootloader**, **Normal Security Status**, **Hide USB Debugging**, and **Hide Custom ROM & Emulator Traces** in Settings. Built-in **Boot-Guard Auto-Recovery** tracks incomplete Android startups after `post-fs-data` and automatically enters `safe_mode` after 2 consecutive failed boots (reverting SSAID edits, skipping stealth props, and pausing Zygisk/companion spoofing; it does not cover pre-`post-fs-data` kernel/bootloader panics).
 - **Instant Changes — No Reboot Required**  
-  Switch phones, toggle shields, or assign per-app profiles and simply tap **Relaunch**—changes take effect right away.
+  Switch phones, toggle shields, or assign per-app profiles and simply tap **Relaunch**—changes take effect right away (permanent SSAID edits require a reboot).
 
 ---
 
@@ -103,9 +103,9 @@ Whether you want your entire phone to appear as a flagship Pixel, disguise a gam
 
 ## Quick Start
 
-1. **Download** the latest flashable ZIP (`HollowX-v*.zip`) from [**GitHub Releases**](https://github.com/iArshman/HollowX-Zygisk/releases/latest).
-2. **Flash** the ZIP in **KernelSU**, **APatch**, or **Magisk** (with **ZygiskNext** or **ReZygisk** active) and reboot once.
-3. **Open WebUI** directly from your root manager's module card.
+1. **Download** the CI-built flashable ZIP (`HollowX-v*.zip`) from [**GitHub Releases**](https://github.com/iArshman/HollowX-Zygisk/releases/latest) (do **not** flash GitHub's raw source archive — compiled `arm64-v8a.so` / `armeabi-v7a.so` binaries are built by CI or `cargo run -p xtask -- build -r`).
+2. **Flash** the ZIP in **KernelSU**, **KernelSU-Next**, **APatch**, or **Magisk** (with **ZygiskNext**, **ReZygisk**, or built-in Magisk Zygisk enabled) and reboot once.
+3. **Open WebUI**: Built-in on **KernelSU**, **KernelSU-Next**, and **APatch**. **Magisk has no built-in WebUI** — install **KsuWebUIStandalone** or **MMRL / WebUI-X** (then launch from that app, Magisk's Action button, or `hollowx open-webui`).
 4. **Pick a Profile** (Main Profile, per-app overrides, or both) and tap **Relaunch** on your target apps—changes apply immediately.
 
 ---
@@ -115,8 +115,8 @@ Whether you want your entire phone to appear as a flagship Pixel, disguise a gam
 | Requirement | Supported |
 | :--- | :--- |
 | **Android Version** | Android 10 – 16 |
-| **Root Manager** | KernelSU, KernelSU-Next, APatch, Magisk |
-| **Zygisk Provider** | ZygiskNext, ReZygisk, built-in Zygisk |
+| **Root Manager** | KernelSU, KernelSU-Next, APatch (built-in WebUI); Magisk (WebUI via KsuWebUIStandalone or MMRL / WebUI-X) |
+| **Zygisk Provider** | ZygiskNext, ReZygisk, built-in Magisk Zygisk |
 | **LSPosed** | **Not required** |
 
 ---

@@ -1,2 +1,12 @@
 #!/system/bin/sh
-exec sh /data/adb/modules/hollowx/common/hollowx.sh "$@"
+# SPDX-License-Identifier: GPL-3.0-or-later
+MODDIR="/data/adb/modules/hollowx"
+if [ ! -d "$MODDIR" ] || [ -f "${MODDIR}/disable" ] || [ -f "${MODDIR}/remove" ]; then
+    echo "[HollowX] Module is disabled or not installed." >&2
+    exit 1
+fi
+if [ ! -f "${MODDIR}/common/hollowx.sh" ]; then
+    echo "[HollowX] Module script missing: ${MODDIR}/common/hollowx.sh" >&2
+    exit 1
+fi
+exec sh "${MODDIR}/common/hollowx.sh" "$@"

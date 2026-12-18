@@ -28,14 +28,10 @@ fn is_blocked_global_prop(key: &str) -> bool {
     }
     matches!(
         key,
-        "ro.build.version.security_patch"
-            | "ro.vendor.build.security_patch"
-            | "ro.odm.build.security_patch"
-            | "ro.zygote"
-            | "sys.boot_completed"
-            | "ro.hardware.keystore"
-            | "ro.hardware.gatekeeper"
-    ) || key.starts_with("ro.crypto.")
+        "ro.zygote" | "sys.boot_completed" | "ro.hardware.keystore" | "ro.hardware.gatekeeper"
+    ) || key.ends_with(".build.version.security_patch")
+        || key.ends_with(".build.security_patch")
+        || key.starts_with("ro.crypto.")
         || key.starts_with("ro.dalvik.")
         || key.starts_with("init.svc.zygote")
 }
@@ -139,7 +135,9 @@ pub(super) fn apply_resetprop_session(mut request: ResetpropSessionRequest) -> a
     // 收割 CPU spoof 等 fork 子进程的僵尸（轻量兜底）。
     reap_zombie_children();
 
-    let mut guard = SESSION.lock().unwrap();
+    let mut guard = SESSION
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     // 同包去重：同包 + 旧进程存活 + dpi 未变 → 幂等，沿用已登记的会话。
     // 存活判定带 starttime 校验（`session_process_alive`）：只看 `kill(pid, 0)` 的话，

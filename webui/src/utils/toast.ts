@@ -23,7 +23,7 @@ export function showToast(text: string, tone: ToastTone = 'default', duration = 
     timer = null
   }, duration)
 
-  if (!import.meta.env?.DEV) {
+  if (!import.meta.env.DEV) {
     try {
       ksuToast(text)
     } catch {

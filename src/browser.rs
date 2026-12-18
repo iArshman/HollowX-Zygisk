@@ -51,7 +51,7 @@ pub fn reapply_in_post_specialize(env: &mut EnvUnowned) {
 fn set_http_agent(env: &mut EnvUnowned, agent: &str) {
     env.with_env(|jenv| -> Result<(), jni::errors::Error> {
         if let Err(err) = set_sys_prop(jenv, "http.agent", agent) {
-            let _ = jenv.exception_clear();
+            jenv.exception_clear();
             debug!("Browser http.agent override skipped: {err:?}");
         } else {
             info!("Browser http.agent spoofed to '{agent}'");

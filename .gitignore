@@ -7,3 +7,7 @@ target/
 website/node_modules/
 website/docs/.vitepress/dist/
 website/docs/.vitepress/cache/
+
+# Built Zygisk native binaries
+module/zygisk/*.so
+

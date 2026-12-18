@@ -39,8 +39,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 #[cfg(target_arch = "aarch64")]
-use log::{debug, error};
-use log::info;
+use log::debug;
+use log::{error, info};
 #[cfg(target_arch = "aarch64")]
 use rsbinder::{ProcessState, Strong, hub};
 
@@ -68,10 +68,14 @@ static CURRENT_TOP: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// 返回当前 TOP 包名集合的副本（空 = 过渡/未知）。
 pub fn current_top() -> Vec<String> {
-    CURRENT_TOP.lock().unwrap().clone()
+    CURRENT_TOP
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
 }
 
 /// AMS 进程状态：前台（top resumed activity 所在进程）。
+#[cfg(target_arch = "aarch64")]
 pub const PROCESS_STATE_TOP: i32 = 2;
 /// `ActivityManager.UID_OBSERVER_PROCSTATE = 1 << 0`（Android 定义）。
 #[cfg(target_arch = "aarch64")]
@@ -114,7 +118,10 @@ impl UidObserverState {
     fn on_top_change(&self, uid: i32, is_top: bool) {
         // ① 更新 TOP 集合（幂等：状态没变就什么都不发布）。
         let uids: Vec<i32> = {
-            let mut top = self.top_uids.lock().unwrap();
+            let mut top = self
+                .top_uids
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             let changed = if is_top {
                 top.insert(uid)
             } else {
@@ -138,7 +145,10 @@ impl UidObserverState {
     /// app 进入 TOP 才恢复）。GONE 是一次性的确定性通知，不存在刷屏，故不去重。
     fn on_process_gone(&self, uid: i32) {
         let uids: Vec<i32> = {
-            let mut top = self.top_uids.lock().unwrap();
+            let mut top = self
+                .top_uids
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             top.remove(&uid);
             top.iter().copied().collect()
         };
@@ -150,7 +160,10 @@ impl UidObserverState {
     /// 再喂 companion（Apply 用 `current_top()` 关掉竞态）。
     fn publish(&self, uids: &[i32], changed_uid: i32, event: TopEvent) {
         let (changed_pkg, pkgs) = {
-            let mut map = self.uid_to_pkg.lock().unwrap();
+            let mut map = self
+                .uid_to_pkg
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             let changed_pkg = pkg_for_uid(&mut map, changed_uid).unwrap_or_else(|| "-".to_string());
             let mut pkgs: Vec<String> = Vec::with_capacity(uids.len());
             for &u in uids {
@@ -174,7 +187,9 @@ impl UidObserverState {
                 info!("fg observer: uid {changed_uid} gone -> {changed_pkg} (top={pkgs:?})");
             }
         }
-        *CURRENT_TOP.lock().unwrap() = pkgs.clone();
+        *CURRENT_TOP
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = pkgs.clone();
         (self.sink)(&pkgs);
     }
 }
@@ -244,13 +259,15 @@ impl IUidObserver for UidObserverState {
 /// 启动前台源：先试 UidObserver（事件驱动），失败退 0.5s 轮询。
 /// 顶层调用一次；内部线程常驻。
 pub fn spawn_fg_source(sink: FgSink) {
-    std::thread::Builder::new()
+    if let Err(e) = std::thread::Builder::new()
         .name("fg-observer".into())
         .spawn(move || {
             #[cfg(target_arch = "aarch64")]
             {
                 if let Err(e) = register_observer(sink.clone()) {
-                    error!("UidObserver registration failed ({e}); falling back to 0.5s dumpsys poll");
+                    error!(
+                        "[HollowX] UidObserver registration failed ({e}); falling back to 0.5s dumpsys poll"
+                    );
                     poll_loop(sink);
                 }
             }
@@ -259,7 +276,9 @@ pub fn spawn_fg_source(sink: FgSink) {
                 poll_loop(sink);
             }
         })
-        .expect("failed to spawn fg-observer thread");
+    {
+        error!("[HollowX] failed to spawn fg-observer thread: {e}");
+    }
 }
 
 /// 注册 UidObserver 并启动 binder 线程池接收回调。返回 Ok 表示已接管前台源。
@@ -338,7 +357,9 @@ fn poll_loop(sink: FgSink) {
             } else {
                 vec![focus.clone()]
             };
-            *CURRENT_TOP.lock().unwrap() = pkgs.clone();
+            *CURRENT_TOP
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = pkgs.clone();
             info!("fg poll focus -> {focus}");
             (sink)(&pkgs);
         }

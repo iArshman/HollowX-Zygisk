@@ -32,14 +32,18 @@ pub extern "C" fn __cxa_atexit(
         return -1;
     };
 
-    let mut state = ATEXIT_STATE.lock().unwrap();
+    let mut state = ATEXIT_STATE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     state.push(AtexitEntry { func, arg });
     0
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn __cxa_finalize(_dso: *mut c_void) {
-    let mut state = ATEXIT_STATE.lock().unwrap();
+    let mut state = ATEXIT_STATE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     loop {
         let entries: Vec<AtexitEntry> = state.drain(..).collect();
@@ -50,6 +54,8 @@ pub extern "C" fn __cxa_finalize(_dso: *mut c_void) {
         for entry in entries.into_iter().rev() {
             unsafe { (entry.func)(entry.arg) };
         }
-        state = ATEXIT_STATE.lock().unwrap();
+        state = ATEXIT_STATE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
     }
 }
