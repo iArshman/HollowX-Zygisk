@@ -122,12 +122,21 @@ cmd_safe_mode() {
 }
 
 cmd_logs() {
+    _cl_lines="${2:-80}"
+    case "$_cl_lines" in
+        ''|*[!0-9]*) _cl_lines=80 ;;
+    esac
+    if [ "$_cl_lines" -lt 1 ]; then
+        _cl_lines=1
+    elif [ "$_cl_lines" -gt 1000 ]; then
+        _cl_lines=1000
+    fi
     case "$1" in
         boot|guard|ssaid)
-            tail -n "${2:-80}" "$BG_LOG" 2>/dev/null || echo "[HollowX] No Boot-Guard log yet"
+            tail -n "$_cl_lines" "$BG_LOG" 2>/dev/null || echo "[HollowX] No Boot-Guard log yet"
             ;;
         *)
-            tail -n "${2:-80}" "$MAIN_LOG" 2>/dev/null || echo "[HollowX] No HollowX main log yet"
+            tail -n "$_cl_lines" "$MAIN_LOG" 2>/dev/null || echo "[HollowX] No HollowX main log yet"
             ;;
     esac
 }

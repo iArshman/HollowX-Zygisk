@@ -9,7 +9,6 @@ import { getAppsInfo, getInstalledApps } from '../utils/ksu'
 import {
   classifyUserProfile,
   formatUserProfileLabel,
-  normalizePackageName,
   packageDisplayName,
   packageInstanceKey,
   parsePackageUser,
@@ -80,7 +79,7 @@ export const useAppsStore = defineStore('apps', () => {
     for (const app of apps) {
       const key = packageInstanceKey(app.packageName)
       appMap.set(key, mergeInstalledApp(appMap.get(key), app))
-      resolvedPackages.add(normalizePackageName(app.packageName))
+      resolvedPackages.add(key)
     }
 
     installedApps.value = Array.from(appMap.values())
@@ -93,7 +92,7 @@ export const useAppsStore = defineStore('apps', () => {
     for (const app of apps) {
       const displayPkg = packageDisplayName(app.packageName)
       nextInfo[displayPkg] = mergeInstalledApp(nextInfo[displayPkg], app)
-      resolvedPackages.add(normalizePackageName(app.packageName))
+      resolvedPackages.add(packageInstanceKey(app.packageName))
     }
 
     resolvedPackageInfo.value = nextInfo
@@ -106,8 +105,8 @@ export const useAppsStore = defineStore('apps', () => {
           .map((pkg) => pkg.trim())
           .filter(Boolean)
           .filter((pkg) => {
-            const normalized = normalizePackageName(pkg)
-            return !resolvedPackages.has(normalized) && !resolvingPackages.has(normalized)
+            const key = packageInstanceKey(pkg)
+            return !resolvedPackages.has(key) && !resolvingPackages.has(key)
           })
       )
     )
@@ -116,15 +115,15 @@ export const useAppsStore = defineStore('apps', () => {
       return
     }
 
-    const normalizedPackages = unresolved.map((pkg) => normalizePackageName(pkg))
-    normalizedPackages.forEach((pkg) => resolvingPackages.add(pkg))
+    const instanceKeys = unresolved.map((pkg) => packageInstanceKey(pkg))
+    instanceKeys.forEach((key) => resolvingPackages.add(key))
 
     await runWithLoading(async () => {
       const apps = await getAppsInfo(unresolved)
-      normalizedPackages.forEach((pkg) => resolvedPackages.add(pkg))
+      instanceKeys.forEach((key) => resolvedPackages.add(key))
       upsertResolvedPackageInfo(apps)
     }).finally(() => {
-      normalizedPackages.forEach((pkg) => resolvingPackages.delete(pkg))
+      instanceKeys.forEach((key) => resolvingPackages.delete(key))
     })
   }
 

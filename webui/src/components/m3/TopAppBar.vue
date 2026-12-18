@@ -85,11 +85,11 @@ const ssaidStore = useSsaidStore()
 const rebootConfirmOpen = ref(false)
 const isScrolled = ref(false)
 
-/** Strip commit hashes/build metadata (e.g. "v2.0.3 (b2b1f6f)" or "v2.0.3-g1234" -> "v2.0.3"). */
+/** Strip commit hashes/build metadata (e.g. "v2.0.4 (b2b1f6f)" or "v2.0.4-g1234" -> "v2.0.4"). */
 const cleanVersion = computed(() => {
-  const raw = (configStore.moduleVersion || 'v2.0.3').trim()
+  const raw = (configStore.moduleVersion || 'v2.0.4').trim()
   const match = raw.match(/^(v?\d+\.\d+(?:\.\d+)?)/i)
-  return match ? match[1] : raw.split(/[\s(-]/)[0] || 'v2.0.3'
+  return match ? match[1] : raw.split(/[\s(-]/)[0] || 'v2.0.4'
 })
 
 const isEngineLive = computed(

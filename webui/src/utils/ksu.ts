@@ -267,21 +267,23 @@ function pickHeredocDelimiter(content: string): string {
 
 /** @deprecated 旧版兼容路径（TODO(legacy-compat)：io 接口普及时删除） */
 async function writeFileViaShell(path: string, content: string): Promise<void> {
-  const delimiter = pickHeredocDelimiter(content)
-  const escapedPath = escapeShellPath(path)
-  const tempPath = escapeShellPath(`${path}.tmp.${Date.now()}`)
+  const normalized = content.endsWith('\n') ? content : `${content}\n`
+  const delimiter = pickHeredocDelimiter(normalized)
+  const quotedPath = shellQuotePath(path)
+  const rawTempPath = `${path}.tmp.${Date.now()}`
+  const quotedTempPath = shellQuotePath(rawTempPath)
   const script = [
-    `cat << '${delimiter}' > '${tempPath}'`,
-    content,
+    `cat << '${delimiter}' > ${quotedTempPath}`,
+    normalized.slice(0, -1),
     delimiter,
-    `sync '${tempPath}' || true`,
-    `mv -f '${tempPath}' '${escapedPath}'`,
+    `sync ${quotedTempPath} || true`,
+    `mv -f ${quotedTempPath} ${quotedPath}`,
   ].join('\n')
 
   try {
     await execCommand(script)
   } catch (err) {
-    await execCommand(`rm -f '${tempPath}'`).catch(() => {})
+    await execCommand(`rm -f ${quotedTempPath}`).catch(() => {})
     throw err
   }
 }

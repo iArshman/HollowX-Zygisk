@@ -57,6 +57,16 @@ pub(super) fn handle_fg_event(top: &[String]) {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
 
+    if std::path::Path::new(crate::SAFE_MODE_PATH).exists() {
+        if let Some(mut taken) = guard.take()
+            && taken.activated
+        {
+            info!("Safe mode active; restoring props for '{}'", taken.package);
+            deactivate_session(&mut taken, "safe_mode");
+        }
+        return;
+    }
+
     // 惰性回收（D5 搭车式）：进程已死则收敛——未激活直接丢弃；已激活先恢复，
     // 否则伪装值会永久留在全局（没有任何进程再等焦点移交）。
     let dead_session = guard.as_ref().and_then(|sess| {
@@ -97,6 +107,13 @@ pub(super) fn handle_fg_event(top: &[String]) {
 }
 
 pub(super) fn activate_session(sess: &mut Session) {
+    if std::path::Path::new(crate::SAFE_MODE_PATH).exists() {
+        info!(
+            "Safe mode active; refusing to activate session for '{}'",
+            sess.package
+        );
+        return;
+    }
     if let Err(e) = apply_props_batch(&sess.spec.props, &sess.spec.delete_props) {
         // 标记已激活（即使部分失败），保证失活路径总能恢复到采样基线。
         error!(

@@ -244,11 +244,15 @@ fn set_java_locale(
     {
         set_java_sysprop(jenv, "user.language", lang);
     }
-    if let Some(country) = parts.next()
-        && country.len() == 2
-        && country.bytes().all(|b| b.is_ascii_alphabetic())
-    {
-        set_java_sysprop(jenv, "user.country", &country.to_ascii_uppercase());
+    // Scan past optional BCP-47 script subtags (e.g. zh-Hans-CN, sr-Latn-RS), stopping before extensions.
+    for sub in parts {
+        if sub.len() == 1 {
+            break;
+        }
+        if sub.len() == 2 && sub.bytes().all(|b| b.is_ascii_alphabetic()) {
+            set_java_sysprop(jenv, "user.country", &sub.to_ascii_uppercase());
+            break;
+        }
     }
 
     let mut locale_list_obj: Option<JObject> = None;

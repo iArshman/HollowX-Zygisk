@@ -12,13 +12,70 @@ use crate::config::{MergedAppConfig, field_str};
 
 static PENDING_HTTP_AGENT: Mutex<Option<String>> = Mutex::new(None);
 
-fn build_http_agent(merged: &MergedAppConfig) -> Option<String> {
+fn read_build_string_field(
+    jenv: &mut Env,
+    class_name: &jni::strings::JNIStr,
+    field_name: &jni::strings::JNIStr,
+) -> Option<String> {
+    let cls = jenv.find_class(class_name).ok()?;
+    let obj = jenv
+        .get_static_field(&cls, field_name, jni_sig!("Ljava/lang/String;"))
+        .and_then(|v| v.l())
+        .ok()?;
+    if obj.is_null() {
+        jenv.exception_clear();
+        return None;
+    }
+    let jstr = unsafe { jni::objects::JString::from_raw(jenv, obj.into_raw()) };
+    let val = jstr.try_to_string(jenv).ok();
+    jenv.exception_clear();
+    val.filter(|s| !s.is_empty() && s != "unknown")
+}
+
+fn build_http_agent(env: &mut EnvUnowned, merged: &MergedAppConfig) -> Option<String> {
     if !merged.browser_spoof {
         return None;
     }
-    let rel = field_str(&merged.android_version).unwrap_or("14");
-    let model = field_str(&merged.model).unwrap_or("Pixel 8 Pro");
-    let build_id = field_str(&merged.build_id).unwrap_or("AP2A.240905.003");
+    let cfg_rel = field_str(&merged.android_version).map(str::to_string);
+    let cfg_model = field_str(&merged.model).map(str::to_string);
+    let cfg_build_id = field_str(&merged.build_id).map(str::to_string);
+    if cfg_rel.is_none() && cfg_model.is_none() && cfg_build_id.is_none() {
+        // Avoid inventing a mismatched Pixel 8 Pro / Android 14 identity when unset.
+        return None;
+    }
+
+    let mut host_rel = None;
+    let mut host_model = None;
+    let mut host_build_id = None;
+    env.with_env(|jenv| -> Result<(), jni::errors::Error> {
+        if cfg_rel.is_none() {
+            host_rel = read_build_string_field(
+                jenv,
+                jni_str!("android/os/Build$VERSION"),
+                jni_str!("RELEASE"),
+            );
+        }
+        if cfg_model.is_none() {
+            host_model = read_build_string_field(
+                jenv,
+                jni_str!("android/os/Build"),
+                jni_str!("MODEL"),
+            );
+        }
+        if cfg_build_id.is_none() {
+            host_build_id = read_build_string_field(
+                jenv,
+                jni_str!("android/os/Build"),
+                jni_str!("ID"),
+            );
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
+
+    let rel = cfg_rel.or(host_rel)?;
+    let model = cfg_model.or(host_model)?;
+    let build_id = cfg_build_id.or(host_build_id)?;
     Some(format!(
         "Dalvik/2.1.0 (Linux; U; Android {rel}; {model} Build/{build_id})"
     ))
@@ -26,7 +83,7 @@ fn build_http_agent(merged: &MergedAppConfig) -> Option<String> {
 
 /// Applies Java-layer Browser / WebView identity properties (`http.agent`) during `pre_app_specialize`.
 pub fn apply_browser_spoof(env: &mut EnvUnowned, merged: &MergedAppConfig) {
-    let Some(agent) = build_http_agent(merged) else {
+    let Some(agent) = build_http_agent(env, merged) else {
         return;
     };
 

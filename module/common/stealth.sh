@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # HollowX Stealth & Anti-Detection Property Controller (Safe-Mode, Backup/Revert & -n Safe)
 
+_ST_DIR="${0%/*}"
+[ -f "${_ST_DIR}/prop_safety.sh" ] && . "${_ST_DIR}/prop_safety.sh"
+
 BASE_DIR="/data/adb/hollowx"
 CONFIG_FILE="${BASE_DIR}/config/config.toml"
 STATE_DIR="${BASE_DIR}/state"
@@ -141,7 +144,11 @@ apply_boot_state() {
     set_prop boot_state ro.oem_unlock_supported 0
     set_prop boot_state ro.boot.warranty_bit 0
     set_prop boot_state ro.warranty_bit 0
-    set_prop boot_state ro.crypto.state encrypted
+    if [ "$(getprop ro.crypto.state 2>/dev/null)" != "encrypted" ] \
+        && command -v unsafe_props_allowed >/dev/null 2>&1 \
+        && unsafe_props_allowed; then
+        set_prop boot_state ro.crypto.state encrypted
+    fi
     set_prop boot_state vendor.boot.vbmeta.device_state locked
     set_prop boot_state vendor.boot.verifiedbootstate green
 }

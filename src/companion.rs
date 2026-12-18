@@ -99,6 +99,9 @@ pub fn send_companion_command(
             let mut len_buf = [0u8; 4];
             stream.read_exact(&mut len_buf)?;
             let resp_len = u32::from_le_bytes(len_buf) as usize;
+            if resp_len == 0 || resp_len > protocol::MAX_FRAME_BYTES {
+                anyhow::bail!("invalid companion response length: {resp_len}");
+            }
             let mut resp_buf = vec![0u8; resp_len];
             stream.read_exact(&mut resp_buf)?;
 

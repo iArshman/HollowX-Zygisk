@@ -170,20 +170,10 @@ impl Config {
             explicit.insert("persist.sys.timezone".to_string());
         }
 
-        let allow_unsafe =
-            std::path::Path::new("/data/adb/hollowx/state/allow_unsafe_props").exists();
-        let is_catastrophic = |k: &str| -> bool {
-            !allow_unsafe
-                && (k == "ro.zygote"
-                    || k == "sys.boot_completed"
-                    || k.starts_with("ro.crypto.")
-                    || k.starts_with("ro.dalvik.")
-                    || k.starts_with("init.svc.zygote"))
-        };
         // 自定义属性：已知属性族先整族展开，精确 key 随后覆盖（优先级最高）
         if let Some(custom_props) = &merged.custom_props {
             for (key, value) in custom_props {
-                if value == DELETE_MARKER || is_catastrophic(key) {
+                if value == DELETE_MARKER || Self::is_catastrophic_prop(key) {
                     continue;
                 }
                 let final_value = if value == EMPTY_MARKER { "" } else { value };
@@ -196,7 +186,7 @@ impl Config {
                 }
             }
             for (key, value) in custom_props {
-                if value == DELETE_MARKER || is_catastrophic(key) {
+                if value == DELETE_MARKER || Self::is_catastrophic_prop(key) {
                     continue;
                 }
                 let final_value = if value == EMPTY_MARKER { "" } else { value };
@@ -281,12 +271,25 @@ impl Config {
 
         if let Some(custom_props) = &merged.custom_props {
             for (key, value) in custom_props {
-                if value == DELETE_MARKER {
+                if value == DELETE_MARKER && !Self::is_catastrophic_prop(key) {
                     delete_props.push(key.clone());
                 }
             }
         }
 
         delete_props
+    }
+
+    /// Unified hard safety block shared across per-process COW and companion global paths.
+    pub fn is_catastrophic_prop(key: &str) -> bool {
+        if std::path::Path::new("/data/adb/hollowx/state/allow_unsafe_props").exists() {
+            return false;
+        }
+        matches!(
+            key,
+            "ro.zygote" | "sys.boot_completed" | "ro.hardware.keystore" | "ro.hardware.gatekeeper"
+        ) || key.starts_with("ro.crypto.")
+            || key.starts_with("ro.dalvik.")
+            || key.starts_with("init.svc.zygote")
     }
 }

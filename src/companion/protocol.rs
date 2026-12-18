@@ -17,12 +17,17 @@ pub struct WriteLogRequest {
     pub lines: Vec<String>,
 }
 
+pub(crate) const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+
 pub(super) fn read_companion_request(stream: &mut UnixStream) -> anyhow::Result<CompanionRequest> {
     let mut len_buf = [0u8; 4];
     stream.read_exact(&mut len_buf)?;
     let payload_len = u32::from_le_bytes(len_buf) as usize;
     if payload_len == 0 {
         anyhow::bail!("empty request payload");
+    }
+    if payload_len > MAX_FRAME_BYTES {
+        anyhow::bail!("request payload too large: {payload_len} bytes");
     }
 
     let mut payload = vec![0u8; payload_len];

@@ -38,6 +38,9 @@ struct NativeConfig {
     spoof_gpu: bool,
     spoof_uname_proc: bool,
     spoof_soc_sys: bool,
+    need_vfs: bool,
+    need_sysinfo: bool,
+    need_statfs: bool,
     gpu_vendor: CString,
     gpu_renderer: CString,
     gl_version: CString,
@@ -52,13 +55,38 @@ struct NativeConfig {
     proc_version_bytes: Vec<u8>,
     ram_gb: Option<u32>,
     storage_gb: Option<u32>,
-    uptime_secs: Option<u64>,
+    uptime_base_secs: Option<u64>,
+    uptime_install_mono_ns: u64,
     meminfo_bytes: Option<Vec<u8>>,
-    uptime_bytes: Option<Vec<u8>>,
     boot_id_bytes: Option<Vec<u8>>,
     wifi_mac_bytes: Option<Vec<u8>>,
     soc_nodes: HashMap<&'static str, Vec<u8>>,
     battery_nodes: HashMap<&'static str, Vec<u8>>,
+}
+
+fn monotonic_now_ns() -> u64 {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) } == 0
+        && ts.tv_sec >= 0
+        && ts.tv_nsec >= 0
+    {
+        (ts.tv_sec as u64)
+            .saturating_mul(1_000_000_000)
+            .saturating_add(ts.tv_nsec as u64)
+    } else {
+        0
+    }
+}
+
+fn current_spoofed_uptime(cfg: &NativeConfig) -> Option<(u64, u32)> {
+    let base = cfg.uptime_base_secs.filter(|&u| u > 0)?;
+    let elapsed_ns = monotonic_now_ns().saturating_sub(cfg.uptime_install_mono_ns);
+    let elapsed_secs = elapsed_ns / 1_000_000_000;
+    let centis = ((elapsed_ns % 1_000_000_000) / 10_000_000) as u32;
+    Some((base.saturating_add(elapsed_secs), centis))
 }
 
 struct SavedIfaddrs {
@@ -68,6 +96,7 @@ struct SavedIfaddrs {
 
 static NATIVE_CFG: OnceLock<NativeConfig> = OnceLock::new();
 static IFADDRS_REGISTRY: OnceLock<Mutex<HashMap<usize, SavedIfaddrs>>> = OnceLock::new();
+static SEEN_PLT_FILES: OnceLock<Mutex<HashSet<(u64, u64)>>> = OnceLock::new();
 
 static ORIG_GLES20_GLGETSTRING: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 static ORIG_GETIFADDRS: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
@@ -363,47 +392,83 @@ unsafe extern "C" fn hooked_dlsym(handle: *mut c_void, symbol: *const c_char) ->
     if res.is_null() || symbol.is_null() {
         return res;
     }
-    if let Some(cfg) = NATIVE_CFG.get()
-        && cfg.spoof_gpu
-    {
+    if let Some(cfg) = NATIVE_CFG.get() {
         let sym_bytes = unsafe { CStr::from_ptr(symbol) }.to_bytes();
-        if sym_bytes == b"glGetString" {
-            let _ = ORIG_GL_GET_STRING.compare_exchange(
+        let swap = |atomic: &AtomicPtr<c_void>, hook: *mut c_void| -> *mut c_void {
+            let _ = atomic.compare_exchange(
                 core::ptr::null_mut(),
                 res,
                 Ordering::Release,
                 Ordering::Acquire,
             );
-            return hooked_gl_get_string as *mut c_void;
+            hook
+        };
+        if cfg.spoof_gpu {
+            if sym_bytes == b"glGetString" {
+                return swap(&ORIG_GL_GET_STRING, hooked_gl_get_string as *mut c_void);
+            }
+            if sym_bytes == b"eglGetProcAddress" {
+                return swap(
+                    &ORIG_EGL_GET_PROC_ADDR,
+                    hooked_egl_get_proc_address as *mut c_void,
+                );
+            }
+            if sym_bytes == b"vkGetInstanceProcAddr" {
+                return swap(
+                    &ORIG_VK_GET_INSTANCE_PROC_ADDR,
+                    hooked_vk_get_instance_proc_addr as *mut c_void,
+                );
+            }
+            if sym_bytes == b"vkGetPhysicalDeviceProperties" {
+                return swap(
+                    &ORIG_VK_GET_PROPS,
+                    hooked_vk_get_physical_device_properties as *mut c_void,
+                );
+            }
+            if sym_bytes == b"vkGetPhysicalDeviceProperties2"
+                || sym_bytes == b"vkGetPhysicalDeviceProperties2KHR"
+            {
+                return swap(
+                    &ORIG_VK_GET_PROPS2,
+                    hooked_vk_get_physical_device_properties2 as *mut c_void,
+                );
+            }
         }
-        if sym_bytes == b"vkGetInstanceProcAddr" {
-            let _ = ORIG_VK_GET_INSTANCE_PROC_ADDR.compare_exchange(
-                core::ptr::null_mut(),
-                res,
-                Ordering::Release,
-                Ordering::Acquire,
-            );
-            return hooked_vk_get_instance_proc_addr as *mut c_void;
+        if cfg.need_vfs {
+            match sym_bytes {
+                b"openat" => return swap(&ORIG_OPENAT, hooked_openat as *mut c_void),
+                b"openat64" => return swap(&ORIG_OPENAT64, hooked_openat64 as *mut c_void),
+                b"__openat_2" => return swap(&ORIG_OPENAT_2, hooked_openat_2 as *mut c_void),
+                b"open" => return swap(&ORIG_OPEN, hooked_open as *mut c_void),
+                b"open64" => return swap(&ORIG_OPEN64, hooked_open64 as *mut c_void),
+                b"__open_2" => return swap(&ORIG_OPEN_2, hooked_open_2 as *mut c_void),
+                b"fopen" => return swap(&ORIG_FOPEN, hooked_fopen as *mut c_void),
+                b"fopen64" => return swap(&ORIG_FOPEN64, hooked_fopen64 as *mut c_void),
+                _ => {}
+            }
         }
-        if sym_bytes == b"vkGetPhysicalDeviceProperties" {
-            let _ = ORIG_VK_GET_PROPS.compare_exchange(
-                core::ptr::null_mut(),
-                res,
-                Ordering::Release,
-                Ordering::Acquire,
-            );
-            return hooked_vk_get_physical_device_properties as *mut c_void;
+        if cfg.hide_vpn {
+            if sym_bytes == b"getifaddrs" {
+                return swap(&ORIG_GETIFADDRS, hooked_getifaddrs as *mut c_void);
+            }
+            if sym_bytes == b"freeifaddrs" {
+                return swap(&ORIG_FREEIFADDRS, hooked_freeifaddrs as *mut c_void);
+            }
         }
-        if sym_bytes == b"vkGetPhysicalDeviceProperties2"
-            || sym_bytes == b"vkGetPhysicalDeviceProperties2KHR"
-        {
-            let _ = ORIG_VK_GET_PROPS2.compare_exchange(
-                core::ptr::null_mut(),
-                res,
-                Ordering::Release,
-                Ordering::Acquire,
-            );
-            return hooked_vk_get_physical_device_properties2 as *mut c_void;
+        if cfg.spoof_uname_proc && sym_bytes == b"uname" {
+            return swap(&ORIG_UNAME, hooked_uname as *mut c_void);
+        }
+        if cfg.need_sysinfo && sym_bytes == b"sysinfo" {
+            return swap(&ORIG_SYSINFO, hooked_sysinfo as *mut c_void);
+        }
+        if cfg.need_statfs {
+            match sym_bytes {
+                b"statfs" => return swap(&ORIG_STATFS, hooked_statfs as *mut c_void),
+                b"statfs64" => return swap(&ORIG_STATFS64, hooked_statfs64 as *mut c_void),
+                b"statvfs" => return swap(&ORIG_STATVFS, hooked_statvfs as *mut c_void),
+                b"statvfs64" => return swap(&ORIG_STATVFS64, hooked_statvfs64 as *mut c_void),
+                _ => {}
+            }
         }
     }
     res
@@ -471,9 +536,7 @@ unsafe extern "C" fn hooked_sysinfo(info: *mut libc::sysinfo) -> c_int {
                 (*info).bufferram = ((total_bytes * 6 / 100) / unit) as c_ulong;
             }
         }
-        if let Some(up) = cfg.uptime_secs
-            && up > 0
-        {
+        if let Some((up, _)) = current_spoofed_uptime(cfg) {
             unsafe {
                 (*info).uptime = up.min(c_long::MAX as u64) as c_long;
             }
@@ -709,6 +772,9 @@ unsafe extern "C" fn hooked_getifaddrs(ifap: *mut *mut libc::ifaddrs) -> c_int {
     unsafe { *ifap = new_head };
     let registry = IFADDRS_REGISTRY.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(mut guard) = registry.lock() {
+        if guard.len() > 256 {
+            guard.clear();
+        }
         guard.insert(
             new_head as usize,
             SavedIfaddrs {
@@ -772,7 +838,62 @@ unsafe fn read_all_fd(fd: c_int) -> Vec<u8> {
     buf
 }
 
+fn resolve_relative_dirfd(dirfd: c_int, rel_path: &[u8]) -> Option<Vec<u8>> {
+    if dirfd < 0 || dirfd == libc::AT_FDCWD || rel_path.is_empty() || rel_path.starts_with(b"/") {
+        return None;
+    }
+    let link_path = format!("/proc/self/fd/{dirfd}\0");
+    let mut buf = [0u8; 512];
+    let n = unsafe {
+        libc::readlink(
+            link_path.as_ptr().cast::<c_char>(),
+            buf.as_mut_ptr().cast::<c_char>(),
+            buf.len(),
+        )
+    };
+    if n <= 0 || (n as usize) >= buf.len() {
+        return None;
+    }
+    let base = &buf[..n as usize];
+    if !base.starts_with(b"/proc") && !base.starts_with(b"/sys") {
+        return None;
+    }
+    let mut joined = Vec::with_capacity(base.len() + 1 + rel_path.len());
+    joined.extend_from_slice(base);
+    if !base.ends_with(b"/") {
+        joined.push(b'/');
+    }
+    let rel_trimmed = rel_path.strip_prefix(b"./").unwrap_or(rel_path);
+    joined.extend_from_slice(rel_trimmed);
+    Some(joined)
+}
+
+fn canonical_proc_net_name(path: &[u8]) -> Option<&'static [u8]> {
+    let rest = path.strip_prefix(b"/proc/")?;
+    let net_tail = if let Some(t) = rest.strip_prefix(b"net/") {
+        t
+    } else if let Some(t) = rest.strip_prefix(b"self/net/") {
+        t
+    } else if let Some(t) = rest.strip_prefix(b"thread-self/net/") {
+        t
+    } else {
+        let slash = rest.iter().position(|&b| b == b'/')?;
+        let pid_part = &rest[..slash];
+        if pid_part.is_empty() || !pid_part.iter().all(u8::is_ascii_digit) {
+            return None;
+        }
+        rest[slash + 1..].strip_prefix(b"net/")?
+    };
+    match net_tail {
+        b"route" => Some(b"route"),
+        b"ipv6_route" => Some(b"ipv6_route"),
+        b"dev" => Some(b"dev"),
+        _ => None,
+    }
+}
+
 fn maybe_virtual_fs_fd(
+    dirfd: c_int,
     path_bytes: &[u8],
     flags: c_int,
     open_real: impl FnOnce() -> c_int,
@@ -781,75 +902,86 @@ fn maybe_virtual_fs_fd(
     if (flags & libc::O_ACCMODE) != libc::O_RDONLY {
         return None;
     }
-    if !path_bytes.starts_with(b"/proc/") && !path_bytes.starts_with(b"/sys/") {
+    let resolved_buf;
+    let effective_path: &[u8] = if path_bytes.starts_with(b"/") {
+        path_bytes
+    } else if let Some(joined) = resolve_relative_dirfd(dirfd, path_bytes) {
+        resolved_buf = joined;
+        &resolved_buf
+    } else {
+        return None;
+    };
+    if !effective_path.starts_with(b"/proc/") && !effective_path.starts_with(b"/sys/") {
         return None;
     }
 
     if cfg.spoof_uname_proc {
-        if path_bytes == b"/proc/cpuinfo" {
-            return sys::memfd_create_bytes(c"cpuinfo", &cfg.cpuinfo_bytes);
+        if effective_path == b"/proc/cpuinfo" && !cfg.cpuinfo_bytes.is_empty() {
+            return sys::memfd_create_bytes(c"", &cfg.cpuinfo_bytes);
         }
-        if path_bytes == b"/proc/version" {
-            return sys::memfd_create_bytes(c"version", &cfg.proc_version_bytes);
+        if effective_path == b"/proc/version" {
+            return sys::memfd_create_bytes(c"", &cfg.proc_version_bytes);
         }
     }
 
     if let Some(ref meminfo) = cfg.meminfo_bytes
-        && path_bytes == b"/proc/meminfo"
+        && effective_path == b"/proc/meminfo"
     {
-        return sys::memfd_create_bytes(c"meminfo", meminfo);
+        return sys::memfd_create_bytes(c"", meminfo);
     }
 
-    if let Some(ref uptime) = cfg.uptime_bytes
-        && path_bytes == b"/proc/uptime"
+    if effective_path == b"/proc/uptime"
+        && let Some((up_secs, centis)) = current_spoofed_uptime(cfg)
     {
-        return sys::memfd_create_bytes(c"uptime", uptime);
+        let idle_secs = up_secs.saturating_mul(6);
+        let idle_centis = (centis.saturating_mul(6)) % 100;
+        let line = format!("{up_secs}.{centis:02} {idle_secs}.{idle_centis:02}\n");
+        return sys::memfd_create_bytes(c"", line.as_bytes());
     }
 
     if let Some(ref boot_id) = cfg.boot_id_bytes
-        && path_bytes == b"/proc/sys/kernel/random/boot_id"
+        && effective_path == b"/proc/sys/kernel/random/boot_id"
     {
-        return sys::memfd_create_bytes(c"boot_id", boot_id);
+        return sys::memfd_create_bytes(c"", boot_id);
     }
 
     if let Some(ref mac) = cfg.wifi_mac_bytes
         && matches!(
-            path_bytes,
+            effective_path,
             b"/sys/class/net/wlan0/address"
                 | b"/sys/class/net/wlan1/address"
                 | b"/sys/class/net/eth0/address"
                 | b"/sys/class/net/p2p0/address"
         )
     {
-        return sys::memfd_create_bytes(c"net_addr", mac);
+        return sys::memfd_create_bytes(c"", mac);
     }
 
     if cfg.spoof_soc_sys
-        && let Ok(path_str) = core::str::from_utf8(path_bytes)
+        && !cfg.soc_nodes.is_empty()
+        && let Ok(path_str) = core::str::from_utf8(effective_path)
         && let Some(data) = cfg.soc_nodes.get(path_str)
     {
-        return sys::memfd_create_bytes(c"soc_node", data);
+        return sys::memfd_create_bytes(c"", data);
     }
 
     if !cfg.battery_nodes.is_empty()
-        && let Ok(path_str) = core::str::from_utf8(path_bytes)
+        && let Ok(path_str) = core::str::from_utf8(effective_path)
         && let Some(data) = cfg.battery_nodes.get(path_str)
     {
-        return sys::memfd_create_bytes(c"bat_node", data);
+        return sys::memfd_create_bytes(c"", data);
     }
 
     if cfg.hide_vpn
-        && (path_bytes == b"/proc/net/route"
-            || path_bytes == b"/proc/net/ipv6_route"
-            || path_bytes == b"/proc/net/dev")
+        && let Some(net_name) = canonical_proc_net_name(effective_path)
     {
         let real_fd = open_real();
         if real_fd >= 0 {
             let raw = unsafe { read_all_fd(real_fd) };
             unsafe { libc::close(real_fd) };
-            let is_ipv6_route = path_bytes == b"/proc/net/ipv6_route";
+            let is_ipv6_route = net_name == b"ipv6_route";
             let filtered = filter_proc_net_lines(&raw, is_ipv6_route);
-            return sys::memfd_create_bytes(c"net_proc", &filtered);
+            return sys::memfd_create_bytes(c"", &filtered);
         }
     }
     None
@@ -879,7 +1011,7 @@ unsafe fn openat_impl(
         return call_orig(dirfd, pathname, flags, mode);
     };
     let bytes = unsafe { CStr::from_ptr(pathname) }.to_bytes();
-    if let Some(vfd) = maybe_virtual_fs_fd(bytes, flags, || call_orig(dirfd, pathname, flags, mode))
+    if let Some(vfd) = maybe_virtual_fs_fd(dirfd, bytes, flags, || call_orig(dirfd, pathname, flags, mode))
     {
         return vfd;
     }
@@ -925,7 +1057,7 @@ unsafe extern "C" fn hooked_openat_2(dirfd: c_int, pathname: *const c_char, flag
     };
 
     let bytes = unsafe { CStr::from_ptr(pathname) }.to_bytes();
-    if let Some(vfd) = maybe_virtual_fs_fd(bytes, flags, || call_orig(dirfd, pathname, flags)) {
+    if let Some(vfd) = maybe_virtual_fs_fd(dirfd, bytes, flags, || call_orig(dirfd, pathname, flags)) {
         return vfd;
     }
 
@@ -955,7 +1087,7 @@ unsafe fn open_impl(
         return call_orig(pathname, flags, mode);
     };
     let bytes = unsafe { CStr::from_ptr(pathname) }.to_bytes();
-    if let Some(vfd) = maybe_virtual_fs_fd(bytes, flags, || call_orig(pathname, flags, mode)) {
+    if let Some(vfd) = maybe_virtual_fs_fd(libc::AT_FDCWD, bytes, flags, || call_orig(pathname, flags, mode)) {
         return vfd;
     }
     call_orig(pathname, flags, mode)
@@ -990,7 +1122,7 @@ unsafe extern "C" fn hooked_open_2(pathname: *const c_char, flags: c_int) -> c_i
     };
 
     let bytes = unsafe { CStr::from_ptr(pathname) }.to_bytes();
-    if let Some(vfd) = maybe_virtual_fs_fd(bytes, flags, || call_orig(pathname, flags)) {
+    if let Some(vfd) = maybe_virtual_fs_fd(libc::AT_FDCWD, bytes, flags, || call_orig(pathname, flags)) {
         return vfd;
     }
 
@@ -1023,7 +1155,7 @@ unsafe fn fopen_impl(
         return call_orig(pathname, mode);
     };
     let bytes = unsafe { CStr::from_ptr(pathname) }.to_bytes();
-    if let Some(vfd) = maybe_virtual_fs_fd(bytes, libc::O_RDONLY, || unsafe {
+    if let Some(vfd) = maybe_virtual_fs_fd(libc::AT_FDCWD, bytes, libc::O_RDONLY, || unsafe {
         libc::openat(libc::AT_FDCWD, pathname, libc::O_RDONLY, 0)
     }) {
         let file = unsafe { libc::fdopen(vfd, mode) };
@@ -1110,10 +1242,29 @@ fn build_uname_strings(merged: &MergedAppConfig) -> (String, String) {
 }
 
 fn build_cpuinfo(merged: &MergedAppConfig) -> Vec<u8> {
+    let hw_override = field_str(&merged.hardware).or_else(|| field_str(&merged.soc_model));
+    let Some(hw) = hw_override else {
+        // Leave real /proc/cpuinfo intact when no hardware/SoC identity is configured.
+        return Vec::new();
+    };
+    if let Ok(real) = std::fs::read_to_string("/proc/cpuinfo") {
+        let mut out = String::with_capacity(real.len() + 64);
+        let mut replaced_hw = false;
+        for line in real.lines() {
+            if line.starts_with("Hardware\t:") || line.starts_with("Hardware:") {
+                out.push_str(&format!("Hardware\t: {hw}\n"));
+                replaced_hw = true;
+            } else {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+        if !replaced_hw {
+            out.push_str(&format!("Hardware\t: {hw}\n"));
+        }
+        return out.into_bytes();
+    }
     let cores = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) }.clamp(1, 16) as usize;
-    let hw = field_str(&merged.hardware)
-        .or_else(|| field_str(&merged.soc_model))
-        .unwrap_or("qcom");
     let mut out = String::with_capacity(1024);
     for idx in 0..cores {
         #[cfg(target_arch = "arm")]
@@ -1163,28 +1314,60 @@ fn build_meminfo(ram_gb: u32) -> Vec<u8> {
 
 fn build_soc_nodes(merged: &MergedAppConfig, gpu_renderer: &str) -> HashMap<&'static str, Vec<u8>> {
     let mut map = HashMap::new();
-    let soc_model = field_str(&merged.soc_model).unwrap_or("SM8650");
+    let Some(soc_model) = field_str(&merged.soc_model).or_else(|| field_str(&merged.soc_platform))
+    else {
+        // Avoid inventing a mismatched SM8650 / Qualcomm identity when no SoC is configured.
+        return map;
+    };
     let soc_lower = soc_model.to_ascii_lowercase();
     let brand_lower = field_str(&merged.brand).unwrap_or("").to_ascii_lowercase();
-    let (family, vendor, soc_id) = if soc_lower.contains("tensor") || brand_lower == "google" {
-        ("Google Tensor", "Google", "530")
+    let meta = if soc_lower.contains("tensor")
+        || soc_lower.contains("zuma")
+        || soc_lower.contains("laguna")
+        || brand_lower == "google"
+    {
+        Some(("Google Tensor", "Google", "530"))
     } else if soc_lower.contains("6991")
         || soc_lower.contains("dimensity")
         || soc_lower.starts_with("mt")
     {
-        ("Dimensity", "MediaTek", "6991")
-    } else if soc_lower.contains("exynos") {
-        ("Exynos", "Samsung", "9945")
-    } else {
-        let id = if soc_lower.contains("8850") {
+        Some(("Dimensity", "MediaTek", "6991"))
+    } else if soc_lower.contains("exynos") || soc_lower.starts_with("s5e") {
+        Some(("Exynos", "Samsung", "9945"))
+    } else if soc_lower.contains("sm")
+        || soc_lower.contains("snapdragon")
+        || soc_lower.contains("pineapple")
+        || soc_lower.contains("kalama")
+        || soc_lower.contains("taro")
+        || soc_lower.contains("sun")
+        || soc_lower.contains("canoe")
+    {
+        let id = if soc_lower.contains("8850") || soc_lower.contains("canoe") {
             "688"
-        } else if soc_lower.contains("8750") {
+        } else if soc_lower.contains("8750") || soc_lower.contains("sun") {
             "652"
         } else {
             "603"
         };
-        ("Snapdragon", "Qualcomm", id)
+        Some(("Snapdragon", "Qualcomm", id))
+    } else {
+        None
     };
+
+    if let Some((family, vendor, soc_id)) = meta {
+        map.insert(
+            "/sys/devices/soc0/family",
+            format!("{family}\n").into_bytes(),
+        );
+        map.insert(
+            "/sys/devices/soc0/soc_id",
+            format!("{soc_id}\n").into_bytes(),
+        );
+        map.insert(
+            "/sys/devices/soc0/vendor",
+            format!("{vendor}\n").into_bytes(),
+        );
+    }
     let seed = format!(
         "{}|{}|{}|soc0",
         merged.brand.as_deref().unwrap_or(""),
@@ -1194,10 +1377,6 @@ fn build_soc_nodes(merged: &MergedAppConfig, gpu_renderer: &str) -> HashMap<&'st
     let serial_num = resolve_generator_tokens("${RANDOM_HEX:10}", &seed);
 
     map.insert(
-        "/sys/devices/soc0/family",
-        format!("{family}\n").into_bytes(),
-    );
-    map.insert(
         "/sys/devices/soc0/machine",
         format!("{soc_model}\n").into_bytes(),
     );
@@ -1205,26 +1384,16 @@ fn build_soc_nodes(merged: &MergedAppConfig, gpu_renderer: &str) -> HashMap<&'st
         "/sys/devices/soc0/chip_name",
         format!("{soc_model}\n").into_bytes(),
     );
-    map.insert(
-        "/sys/devices/soc0/soc_id",
-        format!("{soc_id}\n").into_bytes(),
-    );
-    map.insert(
-        "/sys/devices/soc0/vendor",
-        format!("{vendor}\n").into_bytes(),
-    );
-    map.insert(
-        "/sys/devices/soc0/gpu",
-        format!("{gpu_renderer}\n").into_bytes(),
-    );
+    if !gpu_renderer.is_empty() {
+        map.insert(
+            "/sys/devices/soc0/gpu",
+            format!("{gpu_renderer}\n").into_bytes(),
+        );
+    }
     map.insert(
         "/sys/devices/soc0/serial_number",
         format!("0x{serial_num}\n").into_bytes(),
     );
-    map.insert("/sys/devices/system/cpu/online", b"0-7\n".to_vec());
-    map.insert("/sys/devices/system/cpu/possible", b"0-7\n".to_vec());
-    map.insert("/sys/devices/system/cpu/present", b"0-7\n".to_vec());
-    map.insert("/sys/devices/system/cpu/kernel_max", b"7\n".to_vec());
     map
 }
 
@@ -1328,8 +1497,22 @@ pub fn install_native_hooks(
         CString::new(gpu.gl_version.as_str()).unwrap_or_else(|_| c"OpenGL ES 3.2 V@0762.0".into());
 
     let (uname_release, uname_version) = build_uname_strings(merged);
+    let sdk = merged.sdk_int.and_then(NumberSetting::value).unwrap_or(34);
+    let default_clang = match sdk {
+        36.. => "19.0.0",
+        35 => "18.0.0",
+        _ => "17.0.2",
+    };
+    let clang_ver = std::fs::read_to_string("/proc/version")
+        .ok()
+        .and_then(|pv| {
+            let start = pv.find("clang version ")? + "clang version ".len();
+            let token = pv[start..].split(|c: char| !c.is_ascii_digit() && c != '.').next()?;
+            (!token.is_empty()).then(|| token.to_string())
+        })
+        .unwrap_or_else(|| default_clang.to_string());
     let proc_version_bytes = format!(
-        "Linux version {uname_release} (build-user@build-host) (Android clang version 17.0.2) {uname_version}\n"
+        "Linux version {uname_release} (build-user@build-host) (Android clang version {clang_ver}) {uname_version}\n"
     )
     .into_bytes();
     let cpuinfo_bytes = build_cpuinfo(merged);
@@ -1337,20 +1520,17 @@ pub fn install_native_hooks(
     let ram_gb = merged.ram_gb.filter(|&r| r > 0);
     let storage_gb = merged.storage_gb.filter(|&s| s > 0);
     let battery_mah = merged.battery_mah.filter(|&b| b > 0);
-    let uptime_secs = merged.uptime_secs.filter(|&u| u > 0);
+    let uptime_base_secs = merged.uptime_secs.filter(|&u| u > 0);
+    let uptime_install_mono_ns = monotonic_now_ns();
 
     let meminfo_bytes = ram_gb.map(build_meminfo);
-    let uptime_bytes = uptime_secs.map(|u| {
-        let idle = u.saturating_mul(6);
-        format!("{u}.42 {idle}.18\n").into_bytes()
-    });
     let boot_id_bytes = merged
         .effective_boot_id()
         .map(|b| format!("{b}\n").into_bytes());
     let wifi_mac_bytes = merged
         .effective_wifi_mac()
         .map(|m| format!("{m}\n").into_bytes());
-    let spoof_soc_sys = merged.browser_spoof || has_soc;
+    let spoof_soc_sys = has_soc;
     let spoof_uname_proc = merged.browser_spoof || has_soc;
     let soc_nodes = if spoof_soc_sys {
         build_soc_nodes(merged, &gpu.renderer)
@@ -1362,13 +1542,13 @@ pub fn install_native_hooks(
     let need_vfs = spoof_uname_proc
         || merged.hide_vpn
         || meminfo_bytes.is_some()
-        || uptime_bytes.is_some()
+        || uptime_base_secs.is_some()
         || boot_id_bytes.is_some()
         || wifi_mac_bytes.is_some()
         || !soc_nodes.is_empty()
         || !battery_nodes.is_empty();
 
-    let need_sysinfo = ram_gb.is_some() || uptime_secs.is_some();
+    let need_sysinfo = ram_gb.is_some() || uptime_base_secs.is_some();
     let need_statfs = storage_gb.is_some();
 
     let cfg = NativeConfig {
@@ -1376,6 +1556,9 @@ pub fn install_native_hooks(
         spoof_gpu,
         spoof_uname_proc,
         spoof_soc_sys,
+        need_vfs,
+        need_sysinfo,
+        need_statfs,
         gpu_vendor,
         gpu_renderer,
         gl_version,
@@ -1390,9 +1573,9 @@ pub fn install_native_hooks(
         proc_version_bytes,
         ram_gb,
         storage_gb,
-        uptime_secs,
+        uptime_base_secs,
+        uptime_install_mono_ns,
         meminfo_bytes,
-        uptime_bytes,
         boot_id_bytes,
         wifi_mac_bytes,
         soc_nodes,
@@ -1440,17 +1623,59 @@ pub fn install_native_hooks(
     }
 
     // 2) Register PLT hooks on mapped shared libraries in /proc/self/maps
+    let plt_hooked = register_plt_hooks_for_unseen(api);
+
+    let any_installed = gles_hooked || plt_hooked > 0;
+    if any_installed {
+        info!(
+            "Installed native shield (hide_vpn={}, browser_spoof={}, gles={}, plt={plt_hooked}, gpu='{} / {}', uname='{uname_release}', ram={ram_gb:?}GB, storage={storage_gb:?}GB, bat={battery_mah:?}mAh)",
+            merged.hide_vpn, merged.browser_spoof, gles_hooked, gpu.vendor, gpu.renderer
+        );
+    } else {
+        warn!(
+            "native_hook: no GLES or PLT hooks succeeded; module will not stay resident for native shield"
+        );
+    }
+    any_installed
+}
+
+/// Re-scans `/proc/self/maps` during `post_app_specialize` to PLT-hook libraries
+/// mapped between `pre_app_specialize` and `post_app_specialize`.
+pub fn refresh_late_plt_hooks(api: &mut ZygiskApi<V4>) {
+    if NATIVE_CFG.get().is_some() {
+        let extra = register_plt_hooks_for_unseen(api);
+        if extra > 0 {
+            debug!("native_hook late PLT pass hooked {extra} additional symbols");
+        }
+    }
+}
+
+fn register_plt_hooks_for_unseen(api: &mut ZygiskApi<V4>) -> usize {
+    let Some(cfg) = NATIVE_CFG.get() else {
+        return 0;
+    };
     let Ok(maps_text) = std::fs::read_to_string(procmaps::SELF_MAPS) else {
         warn!("native_hook: unable to read /proc/self/maps for PLT registration");
-        return gles_hooked;
+        return 0;
     };
     let self_addr = install_native_hooks as *const () as usize;
     let parsed: Vec<procmaps::Region<'_>> = procmaps::regions(&maps_text).collect();
     let self_file = parsed.iter().copied().find(|r| r.contains(self_addr));
 
-    let mut seen_files: HashSet<(u64, u64)> = HashSet::new();
+    let seen_lock = SEEN_PLT_FILES.get_or_init(|| Mutex::new(HashSet::new()));
+    let mut seen_guard = seen_lock
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut newly_added = 0usize;
+
     // Heap-boxed slots keep stable addresses across Vec growth and drop cleanly after commit.
     let mut slots: Vec<(&'static AtomicPtr<c_void>, *const (), Box<*const ()>)> = Vec::new();
+    let hook_dlsym = cfg.hide_vpn
+        || cfg.need_vfs
+        || cfg.spoof_uname_proc
+        || cfg.need_sysinfo
+        || cfg.need_statfs
+        || cfg.spoof_gpu;
 
     for region in &parsed {
         if region.inode == 0 || !region.exec() {
@@ -1479,14 +1704,29 @@ pub fn install_native_hooks(
         let Some(dev) = encode_dev(region.dev) else {
             continue;
         };
-        if !seen_files.insert((dev, region.inode)) {
+        if !seen_guard.insert((dev, region.inode)) {
             continue;
         }
+        newly_added += 1;
 
         let dev_t_val = dev as _;
         let ino_t_val = region.inode as _;
 
-        if merged.hide_vpn {
+        if hook_dlsym {
+            let mut slot = Box::new(core::ptr::null::<()>());
+            unsafe {
+                api.plt_hook_register(
+                    dev_t_val,
+                    ino_t_val,
+                    c"dlsym",
+                    hooked_dlsym as *const (),
+                    slot.as_mut(),
+                );
+            }
+            slots.push((&ORIG_DLSYM, hooked_dlsym as *const (), slot));
+        }
+
+        if cfg.hide_vpn {
             for (sym, atomic, hook_fn) in [
                 (
                     c"getifaddrs",
@@ -1507,7 +1747,7 @@ pub fn install_native_hooks(
             }
         }
 
-        if need_vfs {
+        if cfg.need_vfs {
             for (sym, atomic, hook_fn) in [
                 (c"openat", &ORIG_OPENAT, hooked_openat as *const ()),
                 (c"openat64", &ORIG_OPENAT64, hooked_openat64 as *const ()),
@@ -1526,7 +1766,7 @@ pub fn install_native_hooks(
             }
         }
 
-        if spoof_uname_proc {
+        if cfg.spoof_uname_proc {
             let mut slot = Box::new(core::ptr::null::<()>());
             unsafe {
                 api.plt_hook_register(
@@ -1540,7 +1780,7 @@ pub fn install_native_hooks(
             slots.push((&ORIG_UNAME, hooked_uname as *const (), slot));
         }
 
-        if need_sysinfo {
+        if cfg.need_sysinfo {
             let mut slot = Box::new(core::ptr::null::<()>());
             unsafe {
                 api.plt_hook_register(
@@ -1554,7 +1794,7 @@ pub fn install_native_hooks(
             slots.push((&ORIG_SYSINFO, hooked_sysinfo as *const (), slot));
         }
 
-        if need_statfs {
+        if cfg.need_statfs {
             for (sym, atomic, hook_fn) in [
                 (c"statfs", &ORIG_STATFS, hooked_statfs as *const ()),
                 (c"statfs64", &ORIG_STATFS64, hooked_statfs64 as *const ()),
@@ -1569,7 +1809,7 @@ pub fn install_native_hooks(
             }
         }
 
-        if spoof_gpu {
+        if cfg.spoof_gpu {
             for (sym, atomic, hook_fn) in [
                 (
                     c"glGetString",
@@ -1601,7 +1841,6 @@ pub fn install_native_hooks(
                     &ORIG_VK_GET_PROPS2,
                     hooked_vk_get_physical_device_properties2 as *const (),
                 ),
-                (c"dlsym", &ORIG_DLSYM, hooked_dlsym as *const ()),
             ] {
                 let mut slot = Box::new(core::ptr::null::<()>());
                 unsafe {
@@ -1610,6 +1849,11 @@ pub fn install_native_hooks(
                 slots.push((atomic, hook_fn, slot));
             }
         }
+    }
+
+    drop(seen_guard);
+    if slots.is_empty() {
+        return 0;
     }
 
     let mut plt_hooked = 0usize;
@@ -1629,21 +1873,8 @@ pub fn install_native_hooks(
             }
         }
         debug!(
-            "native_hook PLT committed ({plt_hooked} symbols across {} mapped libraries)",
-            seen_files.len()
+            "native_hook PLT committed ({plt_hooked} symbols across {newly_added} mapped libraries)"
         );
     }
-
-    let any_installed = gles_hooked || plt_hooked > 0;
-    if any_installed {
-        info!(
-            "Installed native shield (hide_vpn={}, browser_spoof={}, gles={}, plt={plt_hooked}, gpu='{} / {}', uname='{uname_release}', ram={ram_gb:?}GB, storage={storage_gb:?}GB, bat={battery_mah:?}mAh)",
-            merged.hide_vpn, merged.browser_spoof, gles_hooked, gpu.vendor, gpu.renderer
-        );
-    } else {
-        warn!(
-            "native_hook: no GLES or PLT hooks succeeded; module will not stay resident for native shield"
-        );
-    }
-    any_installed
+    plt_hooked
 }

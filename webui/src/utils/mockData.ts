@@ -97,8 +97,8 @@ fingerprint = "google/komodo/komodo:15/AP4A.250205.002/12821495:user/release-key
 export const mockModuleProp = `
 id=hollowx
 name=HollowX
-version=v2.0.3
-versionCode=20261217
+version=v2.0.4
+versionCode=20261218
 author=Arshman
 description=Device Identity & Privacy Engine
 `

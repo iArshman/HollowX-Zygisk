@@ -45,7 +45,7 @@ function parseModulePropValue(content: string, key: string): string {
 
 export const useConfigStore = defineStore('config', () => {
   const config = ref<Config>({})
-  const moduleVersion = ref('v2.0.3')
+  const moduleVersion = ref('v2.0.4')
   const moduleAuthor = ref('Arshman')
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -56,6 +56,7 @@ export const useConfigStore = defineStore('config', () => {
   const templateOrder = ref<string[]>([])
   const { t } = useI18n()
   let bootstrapPromise: Promise<void> | null = null
+  let corruptConfigNeedsBackup = false
 
   function saveConfigBackup(content: string) {
     if (typeof localStorage === 'undefined') return
@@ -115,12 +116,14 @@ export const useConfigStore = defineStore('config', () => {
       if (content && content.trim().length > 0) {
         try {
           config.value = parseToml(content) as Config
+          corruptConfigNeedsBackup = false
           rebuildTemplateOrder()
           saveConfigBackup(content)
           return
         } catch (parseErr) {
           const detail = parseErr instanceof Error ? parseErr.message : String(parseErr)
           const msg = `Invalid config.toml syntax (${detail}). Falling back to safe empty defaults.`
+          corruptConfigNeedsBackup = true
           config.value = {}
           rebuildTemplateOrder()
           error.value = msg
@@ -170,6 +173,14 @@ export const useConfigStore = defineStore('config', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const content = stringifyToml(configToSave as any)
       await mkdir(CONFIG_DIR)
+      if (corruptConfigNeedsBackup && !import.meta.env.DEV) {
+        const backupPath = `${CONFIG_PATH}.corrupt.${Date.now()}`
+        const qSrc = `'${CONFIG_PATH.replace(/'/g, "'\''")}'`
+        const qDst = `'${backupPath.replace(/'/g, "'\''")}'`
+        await execCommand(`cp -f ${qSrc} ${qDst}`)
+        corruptConfigNeedsBackup = false
+        showToast(`Backed up invalid config to ${backupPath}`, 'default')
+      }
       await writeFile(CONFIG_PATH, content)
       config.value = configToSave
       configHealthError.value = null
@@ -569,15 +580,16 @@ export const useConfigStore = defineStore('config', () => {
     return { liveSynced }
   }
 
-  async function replaceConfig(nextConfig: Config) {
+  async function replaceConfig(nextConfig: Config): Promise<{ liveSynced: boolean }> {
     await mutateAndSave(() => {
       config.value = sanitizeConfigForSave(nextConfig)
       rebuildTemplateOrder()
     })
-    await syncStealthProps()
+    const liveSynced = await syncStealthProps()
+    return { liveSynced }
   }
 
-  async function resetToDefaultConfig() {
+  async function resetToDefaultConfig(): Promise<{ liveSynced: boolean }> {
     await mutateAndSave(() => {
       config.value = {
         default_force_denylist_unmount: false,
@@ -619,7 +631,8 @@ export const useConfigStore = defineStore('config', () => {
         apps: [],
       }
     })
-    await syncStealthProps()
+    const liveSynced = await syncStealthProps()
+    return { liveSynced }
   }
 
   // --- Computed Metrics ---

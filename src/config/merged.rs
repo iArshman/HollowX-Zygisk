@@ -202,10 +202,10 @@ impl Config {
     /// Resolve effective config for a package: direct per-app config first, then assigned template.
     pub fn get_merged_config(&self, package_name: &str) -> Option<MergedAppConfig> {
         if let Some(app) = self.get_app_config(package_name) {
-            return Some(self.merge_profile(app.profile()));
+            return Some(self.merge_profile_for(app.profile(), Some(package_name)));
         }
         let template = self.find_template_for_package(package_name)?;
-        Some(self.merge_profile(template.profile()))
+        Some(self.merge_profile_for(template.profile(), Some(package_name)))
     }
 
     /// Resolve the active global profile when `[global] enabled = true`.
@@ -215,21 +215,19 @@ impl Config {
         if !global.enabled {
             return None;
         }
-        let mut merged = if let Some(tpl_name) = global.template.as_deref()
+        let merged = if let Some(tpl_name) = global.template.as_deref()
             && let Some(template) = self.templates.get(tpl_name)
         {
             let mut base = self.build_raw_merged(template.profile());
             base.apply_profile_overlay(global.profile());
-            base.complete_device_profile();
+            base.complete_device_profile_for(Some("global"));
             base
         } else {
-            self.merge_profile(global.profile())
+            self.merge_profile_for(global.profile(), Some("global"))
         };
         if !merged.has_any_spoof_field() {
             return None;
         }
-        // Keep derived_props accurate after overlay
-        let _ = &mut merged;
         Some(merged)
     }
 
@@ -292,9 +290,9 @@ impl Config {
         }
     }
 
-    fn merge_profile(&self, p: Profile<'_>) -> MergedAppConfig {
+    fn merge_profile_for(&self, p: Profile<'_>, package_seed: Option<&str>) -> MergedAppConfig {
         let mut merged = self.build_raw_merged(p);
-        merged.complete_device_profile();
+        merged.complete_device_profile_for(package_seed);
         merged
     }
 }
@@ -566,8 +564,8 @@ impl MergedAppConfig {
     /// 显式模板字段始终优先；指纹只负责补空，不会覆盖用户主动设置的
     /// 品牌、设备代号等。指纹携带的 incremental/type/tags 以 custom_props
     /// 条目形式补入（不覆盖用户显式配置），随后按属性族展开生效。
-    fn complete_device_profile(&mut self) {
-        self.resolve_tokens();
+    fn complete_device_profile_for(&mut self, package_seed: Option<&str>) {
+        self.resolve_tokens_for(package_seed);
         if let Some(NumberSetting::Value(target_sdk)) = self.sdk_int
             && let Some(real_sdk) = real_framework_sdk()
             && target_sdk > real_sdk
@@ -866,8 +864,11 @@ pub fn resolve_generator_tokens(input: &str, seed_key: &str) -> String {
         let imei: String = digits.into_iter().map(|d| (b'0' + d) as char).collect();
         out.replace_range(pos..pos + "${RANDOM_IMEI}".len(), &imei);
     }
-    while let Some(pos) = out.find("${RANDOM_HEX") {
-        let rest = &out[pos + "${RANDOM_HEX".len()..];
+    let mut search_from = 0usize;
+    while let Some(rel_pos) = out[search_from..].find("${RANDOM_HEX") {
+        let pos = search_from + rel_pos;
+        let token_start = pos + "${RANDOM_HEX".len();
+        let rest = &out[token_start..];
         let Some(end_rel) = rest.find('}') else {
             break;
         };
@@ -877,10 +878,13 @@ pub fn resolve_generator_tokens(input: &str, seed_key: &str) -> String {
         } else if spec.is_empty() {
             16
         } else {
-            break;
+            // Skip malformed placeholder so subsequent valid tokens still expand.
+            search_from = token_start + end_rel + 1;
+            continue;
         };
         let hex = gen_hex(&mut st, count);
-        out.replace_range(pos..pos + "${RANDOM_HEX".len() + end_rel + 1, &hex);
+        out.replace_range(pos..token_start + end_rel + 1, &hex);
+        search_from = pos + hex.len();
     }
     out
 }
@@ -898,9 +902,10 @@ fn parse_hex_u32(raw: Option<&str>) -> Option<u32> {
 }
 
 impl MergedAppConfig {
-    pub fn resolve_tokens(&mut self) {
+    pub fn resolve_tokens_for(&mut self, package_seed: Option<&str>) {
+        let pkg = package_seed.unwrap_or("default");
         let seed = format!(
-            "{}|{}|{}|{}",
+            "{pkg}|{}|{}|{}|{}",
             self.brand.as_deref().unwrap_or(""),
             self.model.as_deref().unwrap_or(""),
             self.device.as_deref().unwrap_or(""),
@@ -914,6 +919,11 @@ impl MergedAppConfig {
         }
         if let Some(ref mut v) = self.boot_id {
             *v = resolve_generator_tokens(v, &format!("{seed}|boot_id"));
+        } else if self.browser_spoof {
+            self.boot_id = Some(resolve_generator_tokens(
+                "${RANDOM_UUID}",
+                &format!("{seed}|auto_boot_id"),
+            ));
         }
         if let Some(ref mut v) = self.wifi_mac {
             *v = resolve_generator_tokens(v, &format!("{seed}|wifi_mac"));

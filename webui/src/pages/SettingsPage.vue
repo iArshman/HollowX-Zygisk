@@ -444,9 +444,9 @@ const convertInput = ref<{ click: () => void; value: string } | null>(null)
 const backupInput = ref<{ click: () => void; value: string } | null>(null)
 
 const cleanVersion = computed(() => {
-  const raw = (configStore.moduleVersion || 'v2.0.3').trim()
+  const raw = (configStore.moduleVersion || 'v2.0.4').trim()
   const match = raw.match(/^(v?\d+\.\d+(?:\.\d+)?)/i)
-  return match ? match[1] : raw.split(/[\s(-]/)[0] || 'v2.0.3'
+  return match ? match[1] : raw.split(/[\s(-]/)[0] || 'v2.0.4'
 })
 
 const activeSeedLabel = computed(() => {
@@ -507,9 +507,14 @@ async function onRestoreSsaid() {
 async function confirmResetConfig() {
   resettingConfig.value = true
   try {
-    await configStore.resetToDefaultConfig()
+    const { liveSynced } = await configStore.resetToDefaultConfig()
     resetConfirmOpen.value = false
-    showToast('Config reset to clean defaults', 'success')
+    showToast(
+      liveSynced
+        ? 'Config reset to clean defaults'
+        : 'Config reset — live stealth restore failed; reboot to apply',
+      liveSynced ? 'success' : 'error'
+    )
   } catch {
     showToast('Could not reset config', 'error')
   } finally {
@@ -597,7 +602,7 @@ async function onRestoreBackupFile(e: Event) {
     if (!parsed || typeof parsed !== 'object' || !parsed.config) {
       throw new Error('Invalid HollowX backup file')
     }
-    await configStore.replaceConfig(parsed.config)
+    const { liveSynced } = await configStore.replaceConfig(parsed.config)
     if (Array.isArray(parsed.ssaidTargets)) {
       for (const item of parsed.ssaidTargets) {
         if (item?.package && item?.ssaid) {
@@ -608,7 +613,12 @@ async function onRestoreBackupFile(e: Event) {
     if (typeof parsed.ssaidEnabled === 'boolean') {
       await ssaidStore.setEnabled(parsed.ssaidEnabled)
     }
-    showToast('Backup restored successfully', 'success')
+    showToast(
+      liveSynced
+        ? 'Backup restored successfully'
+        : 'Backup restored — live stealth sync failed; reboot to apply',
+      liveSynced ? 'success' : 'error'
+    )
   } catch (err) {
     showToast(err instanceof Error ? err.message : 'Failed to restore backup', 'error')
   } finally {

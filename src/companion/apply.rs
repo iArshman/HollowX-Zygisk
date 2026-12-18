@@ -26,14 +26,9 @@ fn is_blocked_global_prop(key: &str) -> bool {
     if std::path::Path::new("/data/adb/hollowx/state/allow_unsafe_props").exists() {
         return false;
     }
-    matches!(
-        key,
-        "ro.zygote" | "sys.boot_completed" | "ro.hardware.keystore" | "ro.hardware.gatekeeper"
-    ) || key.ends_with(".build.version.security_patch")
+    crate::config::Config::is_catastrophic_prop(key)
+        || key.ends_with(".build.version.security_patch")
         || key.ends_with(".build.security_patch")
-        || key.starts_with("ro.crypto.")
-        || key.starts_with("ro.dalvik.")
-        || key.starts_with("init.svc.zygote")
 }
 
 pub(super) fn apply_resetprop_session(mut request: ResetpropSessionRequest) -> anyhow::Result<()> {

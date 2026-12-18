@@ -544,13 +544,7 @@ fn fallback_tx_name(
         ],
         ServiceKind::Activity => &[(jni_str!("TRANSACTION_getMemoryInfo"), "getMemoryInfo")],
         ServiceKind::Location => &[(jni_str!("TRANSACTION_getLastLocation"), "getLastLocation")],
-        ServiceKind::Locale => &[
-            (jni_str!("TRANSACTION_getSystemLocales"), "getSystemLocales"),
-            (
-                jni_str!("TRANSACTION_getApplicationLocales"),
-                "getApplicationLocales",
-            ),
-        ],
+        ServiceKind::Locale => &[(jni_str!("TRANSACTION_getSystemLocales"), "getSystemLocales")],
         ServiceKind::Wifi => &[(
             jni_str!("TRANSACTION_getConnectionInfo"),
             "getConnectionInfo",
@@ -750,9 +744,7 @@ fn resolve_action(
         }
         (ServiceKind::Activity, "getMemoryInfo") => MethodAction::GetMemoryInfo,
         (ServiceKind::Location, "getLastLocation") => MethodAction::GetLastLocation,
-        (ServiceKind::Locale, "getSystemLocales" | "getApplicationLocales") => {
-            MethodAction::GetLocaleList
-        }
+        (ServiceKind::Locale, "getSystemLocales") => MethodAction::GetLocaleList,
         (ServiceKind::Wifi, "getConnectionInfo") => MethodAction::GetWifiConnectionInfo,
         _ => MethodAction::None,
     };
@@ -2111,7 +2103,7 @@ fn patch_location_reply(jenv: &mut Env, reply: &JObject, lat: f64, lon: f64) {
         };
         obj
     } else {
-        let Ok(prov) = jenv.new_string("gps") else {
+        let Ok(prov) = jenv.new_string("fused") else {
             reset_reply_cursor(jenv, reply);
             return;
         };
@@ -2329,6 +2321,21 @@ fn patch_wifi_info_reply(jenv: &mut Env, reply: &JObject, wifi_mac: &str) {
         reset_reply_cursor(jenv, reply);
         return;
     };
+    // Preserve Android 11+ privacy redaction (`02:00:00:00:00:00`) when caller lacks LOCAL_MAC_ADDRESS.
+    let existing_mac = jenv
+        .get_field(&wi_obj, jni_str!("mMacAddress"), jni_sig!("Ljava/lang/String;"))
+        .and_then(|v| v.l())
+        .ok()
+        .filter(|o| !o.is_null())
+        .and_then(|o| {
+            let jstr = unsafe { JString::from_raw(jenv, o.into_raw()) };
+            jstr.try_to_string(jenv).ok()
+        });
+    jenv.exception_clear();
+    if existing_mac.as_deref() == Some("02:00:00:00:00:00") {
+        reset_reply_cursor(jenv, reply);
+        return;
+    }
     if let Ok(mac_str) = jenv.new_string(wifi_mac) {
         let _ = jenv.set_field(
             &wi_obj,

@@ -95,6 +95,7 @@ impl ZygiskModule for MyModule {
         locale::reapply_in_post_specialize(&mut env);
         browser::reapply_in_post_specialize(&mut env);
         if KEEP_RESIDENT.load(Ordering::Acquire) {
+            native_hook::refresh_late_plt_hooks(&mut api);
             stealth::hide_resident_module();
         } else {
             api.set_option(ZygiskOption::DlCloseModuleLibrary);
@@ -133,11 +134,7 @@ impl MyModule {
         env: &mut EnvUnowned,
         args: &mut <V4 as ZygiskRaw>::AppSpecializeArgs,
     ) -> anyhow::Result<()> {
-        if std::path::Path::new(SAFE_MODE_PATH).exists() {
-            api.set_option(ZygiskOption::DlCloseModuleLibrary);
-            return Ok(());
-        }
-
+        // SAFE_MODE_PATH is enforced by the root companion (unprivileged app processes cannot stat /data/adb).
         let (package_name, is_isolated) = Self::extract_process_identity(env, args)?;
         let user_id = Self::extract_android_user_id(args);
         let package_with_user = format!("{package_name}@{user_id}");

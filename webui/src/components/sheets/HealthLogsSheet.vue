@@ -266,9 +266,14 @@ function activeLogPath(): string {
     : '/data/adb/hollowx/ssaid_bootguard.log'
 }
 
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, "'\''")}'`
+}
+
 async function loadLogs() {
   logLoading.value = true
   const path = activeLogPath()
+  const quotedPath = shellQuote(path)
   try {
     if (import.meta.env.DEV) {
       logContent.value =
@@ -278,7 +283,7 @@ async function loadLogs() {
       return
     }
     const out = await execCommand(
-      `tail -n 80 '${path}' 2>/dev/null || echo "No entries in ${path} yet."`
+      `tail -n 80 ${quotedPath} 2>/dev/null || echo "No entries in ${path} yet."`
     )
     logContent.value = out.trim() || `No entries in ${path} yet.`
   } catch {
@@ -292,7 +297,7 @@ async function clearActiveLog() {
   const path = activeLogPath()
   try {
     if (!import.meta.env.DEV) {
-      await execCommand(`: > '${path}' 2>/dev/null || true`)
+      await execCommand(`: > ${shellQuote(path)} 2>/dev/null || true`)
     }
     logContent.value = `Cleared ${path}`
     showToast('Log cleared')

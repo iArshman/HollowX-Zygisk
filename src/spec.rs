@@ -199,7 +199,8 @@ fn app_table(merged: &MergedAppConfig, package: &str) -> toml::Value {
         );
     }
     if let Some(up) = merged.uptime_secs {
-        app.insert("uptime_secs".to_string(), toml::Value::Integer(up as i64));
+        let clamped = up.min(i64::MAX as u64) as i64;
+        app.insert("uptime_secs".to_string(), toml::Value::Integer(clamped));
     }
     if let Some(lat) = merged.location_lat {
         app.insert("location_lat".to_string(), toml::Value::Float(lat));
