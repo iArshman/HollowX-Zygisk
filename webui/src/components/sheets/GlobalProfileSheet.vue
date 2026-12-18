@@ -1,8 +1,7 @@
 <template>
   <M3Sheet
     :model-value="modelValue"
-    title="Main Profile"
-    subtitle="Default phone identity used across your apps"
+    title="Global Spoof"
     full-height
     @update:model-value="$emit('update:modelValue', $event)"
   >
@@ -10,13 +9,17 @@
     <article class="gp-card">
       <div class="gp-row">
         <div class="gp-copy">
-          <span class="t-title-md gp-title">Enable Main Profile</span>
+          <span class="t-title-md gp-title">Enable Global Spoof</span>
           <span class="t-body-sm gp-sub">
-            Disguises your phone for all apps unless customized individually. Core system &amp; root
-            apps stay untouched.
+            Spoof device identity for all non-system apps unless overridden per app.
           </span>
         </div>
-        <M3Switch v-model="enabled" size="md" aria-label="Enable Main Profile" />
+        <M3Switch
+          :model-value="enabled"
+          size="md"
+          aria-label="Enable Global Spoof"
+          @update:model-value="onToggleEnabled"
+        />
       </div>
     </article>
 
@@ -40,7 +43,7 @@
             </span>
           </M3ShapeBadge>
           <div class="gp-copy">
-            <span class="t-label-md gp-kicker">DISGUISED AS</span>
+            <span class="t-label-md gp-kicker">SPOOFING AS</span>
             <span class="t-title-md gp-title truncate">{{ activeLabel }}</span>
           </div>
         </div>
@@ -54,54 +57,50 @@
       </div>
     </article>
 
-    <!-- Privacy Shields -->
+    <!-- Spoof & Anti-Leak Flags -->
     <article class="gp-card">
       <div class="gp-copy">
-        <h3 class="t-title-md gp-title">Privacy Shields</h3>
-        <p class="t-body-sm gp-sub">Simple one-tap protections applied across your apps</p>
+        <h3 class="t-title-md gp-title">Spoof &amp; Anti-Leak Flags</h3>
+        <p class="t-body-sm gp-sub">Applied globally to spoofed apps</p>
       </div>
       <div class="gp-row">
         <div class="gp-copy">
           <h4 class="t-title-sm gp-title">Hide VPN</h4>
-          <p class="t-body-sm gp-sub">Stops apps from detecting active VPN connections</p>
+          <p class="t-body-sm gp-sub">Mask active VPN transport flags from apps</p>
         </div>
         <M3Switch v-model="form.hide_vpn" size="md" aria-label="Hide VPN" />
       </div>
       <div class="gp-row">
         <div class="gp-copy">
           <h4 class="t-title-sm gp-title">Hide Developer Mode</h4>
-          <p class="t-body-sm gp-sub">Hides USB debugging and developer options from apps</p>
+          <p class="t-body-sm gp-sub">Hide ADB and Developer Options status from apps</p>
         </div>
         <M3Switch v-model="form.hide_adb" size="md" aria-label="Hide Developer Mode" />
       </div>
       <div class="gp-row">
         <div class="gp-copy">
-          <h4 class="t-title-sm gp-title">Browser &amp; Web Privacy</h4>
+          <h4 class="t-title-sm gp-title">Browser Fingerprint Spoof</h4>
           <p class="t-body-sm gp-sub">
-            Protects browsers and in-app web pages from hardware fingerprinting
+            Align WebView and browser GPU, UA, and hardware clues with the spoofed device
           </p>
         </div>
-        <M3Switch v-model="form.browser_spoof" size="md" aria-label="Browser and Web Privacy" />
+        <M3Switch v-model="form.browser_spoof" size="md" aria-label="Browser Fingerprint Spoof" />
       </div>
       <div class="gp-row">
         <div class="gp-copy">
-          <h4 class="t-title-sm gp-title">Pretend Installed from Play Store</h4>
-          <p class="t-body-sm gp-sub">Makes sideloaded apps appear installed from Google Play</p>
+          <h4 class="t-title-sm gp-title">Spoof Play Store Installer</h4>
+          <p class="t-body-sm gp-sub">Report com.android.vending as the installer package</p>
         </div>
-        <M3Switch
-          v-model="spoofInstallerPlay"
-          size="md"
-          aria-label="Pretend installed from Play Store"
-        />
+        <M3Switch v-model="spoofInstallerPlay" size="md" aria-label="Spoof Play Store Installer" />
       </div>
       <div class="gp-field">
-        <span class="t-label-md gp-label">Streaming Quality (Widevine)</span>
+        <span class="t-label-md gp-label">Widevine DRM Level</span>
         <M3Segmented
           v-model="drmLevel"
           :options="[
             { value: '', label: 'Default' },
-            { value: 'L1', label: 'HD (L1)' },
-            { value: 'L3', label: 'Standard (L3)' },
+            { value: 'L1', label: 'Widevine L1' },
+            { value: 'L3', label: 'Widevine L3' },
           ]"
         />
       </div>
@@ -172,10 +171,9 @@
 
     <!-- Excluded Packages Summary -->
     <article v-if="excludedPackages.length > 0" class="gp-card">
-      <h3 class="t-title-md gp-title">Apps Using Real Phone ({{ excludedPackages.length }})</h3>
+      <h3 class="t-title-md gp-title">Excluded Packages ({{ excludedPackages.length }})</h3>
       <p class="t-body-sm gp-sub">
-        These apps ignore the Main Profile and see your real phone. Tap one to remove it from this
-        list.
+        These packages bypass Global Spoof and see your real device. Tap to remove.
       </p>
       <div class="excl-chips">
         <button
@@ -327,14 +325,14 @@
           </div>
 
           <div class="gp-field">
-            <label class="t-label-md gp-label">Global Device ID</label>
+            <label class="t-label-md gp-label">Global Android ID (SSAID)</label>
             <div class="gp-inline">
               <input
                 v-model="form.android_id"
                 type="text"
                 maxlength="32"
                 class="st-input t-mono-md"
-                placeholder="16-character ID"
+                placeholder="16-char hex SSAID"
               />
               <button
                 type="button"
@@ -530,13 +528,13 @@
         :disabled="saving"
         @click="onSave"
       >
-        {{ saving ? 'Saving...' : 'Save Main Profile' }}
+        {{ saving ? 'Saving...' : 'Save Global Spoof' }}
       </button>
     </template>
 
     <DevicePickerSheet
       v-model="devicePickerOpen"
-      title="Choose Main Phone"
+      title="Select Global Spoof Device"
       @select="onPickDevice"
     />
 
@@ -725,6 +723,14 @@ watch(
   }
 )
 
+function onToggleEnabled(next: boolean) {
+  if (next && !templateRef.value && !form.model.trim() && !form.fingerprint.trim()) {
+    devicePickerOpen.value = true
+    return
+  }
+  enabled.value = next
+}
+
 async function onPickDevice(result: DevicePickResult) {
   if (result.source !== 'saved') {
     if (!configStore.getTemplate(result.name)) {
@@ -910,10 +916,10 @@ async function onSave() {
       ...(customProps ? { custom_props: customProps } : {}),
     }
     await configStore.setGlobalConfig(next)
-    showToast('Main Profile updated', 'success')
+    showToast('Global Spoof saved', 'success')
     emit('update:modelValue', false)
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to save Main Profile', 'error')
+    showToast(err instanceof Error ? err.message : 'Failed to save Global Spoof', 'error')
   } finally {
     saving.value = false
   }
@@ -923,12 +929,15 @@ async function onSave() {
 <style scoped>
 .gp-card {
   border-radius: var(--md-shape-lg);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
-  padding: 18px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 
 .gp-row {

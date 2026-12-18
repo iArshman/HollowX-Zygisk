@@ -2,154 +2,130 @@
   <TopAppBar />
 
   <main class="st-main m3-stagger">
-    <!-- 1. Sculptural Material 3 Expressive Hero Identity Stage -->
-    <section class="hero-stage" :class="heroToneClass" aria-labelledby="hero-device-heading">
-      <div class="hero-top">
-        <span class="hero-status-chip t-label-md">
-          <span
-            class="material-symbols-outlined is-filled"
-            style="font-size: 16px"
-            aria-hidden="true"
-          >
-            {{ heroStatusIcon }}
+    <!-- 1. Compact Global Device Spoof Card -->
+    <section class="global-card" :class="globalToneClass" aria-labelledby="global-spoof-heading">
+      <div class="global-head">
+        <div class="global-head-left">
+          <span id="global-spoof-heading" class="t-title-sm global-label">Global Spoof</span>
+          <span class="global-status-pill t-label-md">
+            <span class="status-dot" aria-hidden="true" />
+            <span>{{ globalStatusText }}</span>
           </span>
-          <span>{{ heroStatusText }}</span>
-        </span>
+        </div>
 
         <M3Switch
-          size="lg"
+          size="md"
           tone="on-container"
           :model-value="configStore.isGlobalEnabled"
-          aria-label="Toggle main profile spoofing"
+          aria-label="Toggle Global Device Spoof"
           @update:model-value="onToggleGlobal"
         />
       </div>
 
-      <div class="hero-identity">
+      <div class="global-device-row">
         <M3ShapeBadge
-          :shape="heroBadgeShape"
-          :size="60"
+          :shape="globalBadgeShape"
+          :size="44"
           bg="var(--hero-emblem-bg)"
           fg="var(--hero-emblem-fg)"
           animated
-          :slow-spin="configStore.isGlobalEnabled && !ssaidStore.safeMode"
         >
           <span
             class="material-symbols-outlined is-filled"
-            style="font-size: 28px"
+            style="font-size: 21px"
             aria-hidden="true"
           >
             {{ ssaidStore.safeMode ? 'gpp_maybe' : 'smartphone' }}
           </span>
         </M3ShapeBadge>
 
-        <div class="hero-copy">
-          <span class="t-label-sm hero-kicker">{{ heroKicker }}</span>
-          <h2 id="hero-device-heading" class="t-display hero-title">
-            {{ heroDeviceName }}
-          </h2>
-          <p class="t-body-sm hero-sub">{{ heroDeviceSubtitle }}</p>
+        <div class="global-device-copy">
+          <div class="t-title-lg global-device-name truncate">{{ globalDeviceName }}</div>
+          <div class="t-body-sm global-device-sub truncate">{{ globalDeviceSubtitle }}</div>
         </div>
       </div>
 
-      <!-- Glanceable Active Shields Strip -->
-      <div v-if="activeShieldTags.length > 0" class="hero-shields" aria-label="Active shields">
-        <span v-for="tag in activeShieldTags" :key="tag" class="hero-shield-tag t-label-md">
+      <div v-if="activeFlagTags.length > 0" class="global-flags" aria-label="Active flags">
+        <span v-for="tag in activeFlagTags" :key="tag" class="global-flag-pill t-label-md">
           {{ tag }}
         </span>
       </div>
 
-      <div class="m3-connected-group hero-actions">
+      <div class="m3-connected-group global-actions">
         <button
           type="button"
-          class="m3-conn-btn hero-btn hero-btn--primary"
-          @click="navStore.requestGlobalSheet()"
+          class="m3-conn-btn global-btn global-btn--primary"
+          @click="openGlobalDevicePicker"
         >
-          <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
+          <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
             swap_horiz
           </span>
-          <span>{{ configStore.isGlobalEnabled ? 'Switch Profile' : 'Choose Profile' }}</span>
+          <span>{{ configStore.isGlobalEnabled ? 'Change Device' : 'Select Device' }}</span>
         </button>
 
         <button
           type="button"
-          class="m3-conn-btn hero-btn hero-btn--tonal"
-          @click="navStore.navigateTo('apps')"
+          class="m3-conn-btn global-btn global-btn--tonal"
+          @click="navStore.requestGlobalSheet()"
         >
-          <span class="material-symbols-outlined" style="font-size: 19px" aria-hidden="true">
-            apps
+          <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">
+            tune
           </span>
-          <span>{{ heroAppsLabel }}</span>
+          <span>Configure</span>
         </button>
       </div>
     </section>
 
-    <!-- 2. Harmonious Tonal Bento Metrics -->
-    <section class="bento-grid" aria-label="Quick overview">
-      <button type="button" class="metric-tile" @click="navStore.navigateTo('apps')">
-        <div class="metric-top">
+    <!-- 2. Compact Per-App & SSAID Summary Tiles -->
+    <section class="stats-grid" aria-label="Spoof overview">
+      <button type="button" class="stat-tile" @click="navStore.navigateTo('apps')">
+        <div class="stat-top">
           <M3ShapeBadge
             shape="cookie4"
-            :size="44"
+            :size="36"
             bg="var(--md-primary-container)"
             fg="var(--md-on-primary-container)"
-            animated
           >
             <span
               class="material-symbols-outlined is-filled"
-              style="font-size: 20px"
+              style="font-size: 18px"
               aria-hidden="true"
             >
-              tune
+              apps
             </span>
           </M3ShapeBadge>
-          <span
-            class="material-symbols-outlined metric-arrow"
-            style="font-size: 18px"
-            aria-hidden="true"
-          >
-            north_east
-          </span>
+          <span class="t-headline-md stat-num tabular">{{ customAppsCount }}</span>
         </div>
-        <div class="metric-body">
-          <div class="t-display-lg metric-num tabular">{{ customAppsCount }}</div>
-          <div class="t-title-sm metric-title">Custom Apps</div>
-          <div class="t-body-sm metric-sub truncate">{{ customAppsPreview }}</div>
+        <div class="stat-body">
+          <div class="t-title-sm stat-title">Per-App Spoof</div>
+          <div class="t-body-sm stat-sub truncate">{{ customAppsPreview }}</div>
         </div>
       </button>
 
-      <button type="button" class="metric-tile" @click="navStore.navigateTo('identity')">
-        <div class="metric-top">
+      <button type="button" class="stat-tile" @click="navStore.navigateTo('apps')">
+        <div class="stat-top">
           <M3ShapeBadge
             shape="cookie9"
-            :size="44"
+            :size="36"
             bg="var(--md-tertiary-container)"
             fg="var(--md-on-tertiary-container)"
-            animated
           >
             <span
               class="material-symbols-outlined is-filled"
-              style="font-size: 20px"
+              style="font-size: 18px"
               aria-hidden="true"
             >
               fingerprint
             </span>
           </M3ShapeBadge>
-          <span
-            class="material-symbols-outlined metric-arrow"
-            style="font-size: 18px"
-            aria-hidden="true"
-          >
-            north_east
-          </span>
+          <span class="t-headline-md stat-num tabular">{{ ssaidStore.targetCount }}</span>
         </div>
-        <div class="metric-body">
-          <div class="t-display-lg metric-num tabular">{{ ssaidStore.targetCount }}</div>
-          <div class="t-title-sm metric-title">Private IDs</div>
-          <div class="t-body-sm metric-sub truncate">
+        <div class="stat-body">
+          <div class="t-title-sm stat-title">Android ID (SSAID)</div>
+          <div class="t-body-sm stat-sub truncate">
             {{
               ssaidStore.targetCount > 0
-                ? `${ssaidStore.appliedCount} active • ${configStore.templateCount} ${configStore.templateCount === 1 ? 'profile' : 'profiles'}`
+                ? `${ssaidStore.appliedCount} applied • ${configStore.templateCount} profiles`
                 : `${configStore.templateCount} saved profile${configStore.templateCount === 1 ? '' : 's'}`
             }}
           </div>
@@ -157,7 +133,7 @@
       </button>
     </section>
 
-    <!-- 3. System Health & Boot-Guard Bar -->
+    <!-- 3. Boot-Guard & Logs Bar -->
     <button
       type="button"
       class="health-bar"
@@ -166,7 +142,7 @@
     >
       <M3ShapeBadge
         :shape="hasHealthWarning || ssaidStore.pendingReboot ? 'sunny' : 'cookie9'"
-        :size="44"
+        :size="38"
         :bg="
           hasHealthWarning || ssaidStore.pendingReboot
             ? 'var(--md-warning)'
@@ -177,11 +153,10 @@
             ? 'var(--md-on-warning)'
             : 'var(--md-on-success-container)'
         "
-        animated
       >
         <span
           class="material-symbols-outlined is-filled"
-          style="font-size: 20px"
+          style="font-size: 19px"
           aria-hidden="true"
         >
           {{
@@ -200,16 +175,16 @@
         <div class="t-body-sm health-sub truncate">{{ healthSubtitle }}</div>
       </div>
       <span class="health-cta t-label-md">
-        {{ ssaidStore.safeMode ? 'Resume' : 'Details' }}
+        {{ ssaidStore.safeMode ? 'Resume' : 'Logs' }}
       </span>
     </button>
 
-    <!-- 4. Segmented Live Device Identity Inspector -->
+    <!-- 4. Live System Properties Inspector -->
     <section class="m3-section" aria-labelledby="inspector-heading">
       <div class="inspector-head">
         <div class="inspector-titles">
           <div class="inspector-title-line">
-            <h3 id="inspector-heading" class="t-title-lg inspector-heading">What Apps See</h3>
+            <h3 id="inspector-heading" class="t-title-md inspector-heading">System Properties</h3>
             <span
               class="inspector-pill t-label-md tabular"
               :class="
@@ -220,8 +195,8 @@
             >
               {{
                 identityView === 'spoofed'
-                  ? `${spoofedFieldCount}/${liveRows.length} disguised`
-                  : 'Real Phone'
+                  ? `${spoofedFieldCount}/${liveRows.length} spoofed`
+                  : 'Real Hardware'
               }}
             </span>
           </div>
@@ -231,9 +206,9 @@
                 ? ssaidStore.safeMode
                   ? 'Paused while Safe Mode is active'
                   : configStore.isGlobalEnabled
-                    ? 'Tap any item to copy • Showing your active profile'
-                    : 'Main Profile is off — apps see your real phone'
-                : "Your phone's real hardware details"
+                    ? 'Tap any property to copy'
+                    : 'Global Spoof off — showing stock properties'
+                : 'Stock device properties'
             }}
           </p>
         </div>
@@ -242,7 +217,7 @@
           <M3Segmented
             :model-value="identityView"
             :options="[
-              { value: 'spoofed', label: 'Active' },
+              { value: 'spoofed', label: 'Spoofed' },
               { value: 'original', label: 'Real' },
             ]"
             @update:model-value="onIdentityViewChange"
@@ -250,21 +225,19 @@
         </div>
       </div>
 
-      <!-- M3E Wavy Disguise Coverage Indicator -->
       <div v-if="identityView === 'spoofed' && liveRows.length > 0" class="coverage-bar">
         <M3WavyProgress
           variant="linear"
           :value="spoofedCoverage"
           :wavy="spoofedCoverage > 0 && spoofedCoverage < 1"
           :width="320"
-          :thickness="4"
+          :thickness="3.5"
           :color="spoofedFieldCount > 0 ? 'var(--md-primary)' : 'var(--md-outline)'"
           track-color="var(--md-surface-container-highest)"
-          label="Identity disguise coverage"
+          label="Spoofed property coverage"
         />
       </div>
 
-      <!-- Segmented Material 3 Expressive Property Rows -->
       <div class="m3-group">
         <button
           v-for="row in visibleInspectorRows"
@@ -288,7 +261,7 @@
             >
               <span class="prop-dot" aria-hidden="true" />
               <span>
-                {{ identityView === 'original' ? 'Real' : row.spoofed ? 'Disguised' : 'Real' }}
+                {{ identityView === 'original' ? 'Real' : row.spoofed ? 'Spoofed' : 'Real' }}
               </span>
             </span>
           </div>
@@ -318,7 +291,9 @@
       >
         <span>
           {{
-            showAllProps ? 'Show fewer details' : `Show all ${activeInspectorRows.length} details`
+            showAllProps
+              ? 'Show fewer properties'
+              : `Show all ${activeInspectorRows.length} properties`
           }}
         </span>
         <span
@@ -331,6 +306,13 @@
         </span>
       </button>
     </section>
+
+    <!-- Device Picker before enabling or changing Global Spoof -->
+    <DevicePickerSheet
+      v-model="globalPickerOpen"
+      title="Select Global Spoof Device"
+      @select="onGlobalDevicePicked"
+    />
   </main>
 </template>
 
@@ -341,13 +323,13 @@ import M3Switch from '../components/m3/M3Switch.vue'
 import M3Segmented from '../components/m3/M3Segmented.vue'
 import M3ShapeBadge from '../components/m3/M3ShapeBadge.vue'
 import M3WavyProgress from '../components/m3/M3WavyProgress.vue'
+import DevicePickerSheet, { type DevicePickResult } from '../components/m3/DevicePickerSheet.vue'
 import { useConfigStore } from '../stores/config'
 import { useAppsStore } from '../stores/apps'
 import { useSsaidStore } from '../stores/ssaid'
 import { useNavigationStore } from '../stores/navigation'
 import { evaluateDeviceSafety } from '../utils/propSafety'
 import { readRealHardwareInfo, type RealHardwareInfo } from '../utils/hardwareProps'
-import { OFFLINE_DEVICE_PRESETS, presetToTemplate } from '../utils/offlinePresets'
 import { showToast } from '../utils/toast'
 import type { ExpressiveShapeName } from '../utils/m3eShapes'
 import type { DeviceInfo } from '../types'
@@ -361,6 +343,7 @@ const navStore = useNavigationStore()
 
 const identityView = ref<'spoofed' | 'original'>('spoofed')
 const showAllProps = ref(false)
+const globalPickerOpen = ref(false)
 const realHardware = ref<RealHardwareInfo>({
   model: 'Loading...',
   brand: '—',
@@ -440,116 +423,71 @@ const customAppsPreview = computed(() => {
   const pkgSet = new Set<string>(configStore.configuredPackages)
   for (const t of ssaidStore.targets) pkgSet.add(t.package)
   const pkgs = Array.from(pkgSet)
-  if (pkgs.length === 0) return 'Tap to customize apps'
+  if (pkgs.length === 0) return 'No app overrides'
   const names = pkgs.slice(0, 3).map((pkg) => {
     const match = appsStore.installedApps.find((a) => a.packageName === pkg)
     if (match?.appName) return match.appName
-    const tail = pkg.split('.').pop() || pkg
+    const tail = pkg.split('@')[0].split('.').pop() || pkg
     return tail.charAt(0).toUpperCase() + tail.slice(1)
   })
   return names.join(', ')
 })
 
-const heroToneClass = computed(() => {
-  if (ssaidStore.safeMode) return 'hero-stage--warn'
-  if (configStore.isGlobalEnabled) return 'hero-stage--active'
-  return 'hero-stage--idle'
+const globalToneClass = computed(() => {
+  if (ssaidStore.safeMode) return 'global-card--warn'
+  if (configStore.isGlobalEnabled) return 'global-card--active'
+  return 'global-card--idle'
 })
 
-const heroBadgeShape = computed<ExpressiveShapeName>(() => {
+const globalBadgeShape = computed<ExpressiveShapeName>(() => {
   if (ssaidStore.safeMode) return 'sunny'
-  if (configStore.isGlobalEnabled) return 'softBurst'
+  if (configStore.isGlobalEnabled) return 'cookie9'
   return 'pentagon'
 })
 
-const heroStatusIcon = computed(() => {
-  if (ssaidStore.safeMode) return 'warning'
-  if (configStore.isGlobalEnabled) return 'verified_user'
-  if (customAppsCount.value > 0) return 'shield_lock'
-  return 'pause_circle'
-})
-
-const heroStatusText = computed(() => {
+const globalStatusText = computed(() => {
   if (ssaidStore.safeMode) return 'Safe Mode'
   if (configStore.isGlobalEnabled) return 'Active'
   if (customAppsCount.value > 0) return 'Per-App Only'
   return 'Off'
 })
 
-const heroKicker = computed(() => {
-  if (ssaidStore.safeMode) return 'AUTO-RECOVERY ACTIVE'
-  if (configStore.isGlobalEnabled) return 'ACTIVE PHONE IDENTITY'
-  return 'PHONE IDENTITY PAUSED'
-})
-
-const heroDeviceName = computed(() => {
+const globalDeviceName = computed(() => {
   if (!configStore.isGlobalEnabled) {
-    return customAppsCount.value > 0 ? 'Per-App Mode' : 'Real Phone'
+    return customAppsCount.value > 0 ? 'Per-App Spoof Only' : 'Stock Device'
   }
-  return globalSummary.value || 'Not Selected'
+  return globalSummary.value || 'No Device Selected'
 })
 
-function formatPatchShort(patch?: string): string {
-  if (!patch) return ''
-  const parts = patch.split('-')
-  if (parts.length < 2) return patch
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ]
-  const m = parseInt(parts[1], 10)
-  if (m >= 1 && m <= 12) return `${months[m - 1]} ${parts[0]}`
-  return patch
-}
-
-const heroDeviceSubtitle = computed(() => {
+const globalDeviceSubtitle = computed(() => {
   if (!configStore.isGlobalEnabled) {
     return customAppsCount.value > 0
-      ? `${customAppsCount.value} app${customAppsCount.value === 1 ? '' : 's'} using custom identities`
-      : 'Turn ON to disguise your phone for all apps, or customize individual apps'
+      ? `${customAppsCount.value} app${customAppsCount.value === 1 ? '' : 's'} spoofed individually`
+      : 'Global spoof disabled • Turn on to select a target device'
   }
   const p = effectiveGlobalProps.value
   const parts = [
-    p?.android_version ? `Android ${p.android_version}` : '',
+    p?.brand || p?.manufacturer || '',
     p?.device || p?.model || '',
-    formatPatchShort(p?.security_patch) || (p?.brand ? p.brand : ''),
+    p?.android_version ? `Android ${p.android_version}` : '',
   ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' • ') : 'Tap Switch Profile to choose a phone'
+  return parts.length > 0 ? parts.join(' • ') : 'Tap Change Device to select a profile'
 })
 
-const activeShieldTags = computed<string[]>(() => {
+const activeFlagTags = computed<string[]>(() => {
   if (!configStore.isGlobalEnabled || ssaidStore.safeMode) return []
   const p = effectiveGlobalProps.value
   if (!p) return []
   const tags: string[] = []
   if (p.drm_security_level) {
-    tags.push(String(p.drm_security_level).toUpperCase() === 'L1' ? 'Streaming HD' : 'Streaming SD')
+    tags.push(`Widevine ${String(p.drm_security_level).toUpperCase()}`)
   }
-  if (p.browser_spoof) tags.push('Browser Privacy')
-  if (p.hide_vpn) tags.push('VPN Hidden')
-  if (p.hide_adb) tags.push('Dev Mode Hidden')
+  if (p.browser_spoof) tags.push('Browser Spoof')
+  if (p.hide_vpn) tags.push('Hide VPN')
+  if (p.hide_adb) tags.push('Hide ADB')
   if (p.ram_gb) tags.push(`${p.ram_gb}GB RAM`)
-  if (p.location_lat !== undefined && p.location_lon !== undefined) tags.push('Custom Location')
   if (p.locale) tags.push(p.locale)
-  if (customAppsCount.value > 0)
-    tags.push(`${customAppsCount.value} Custom App${customAppsCount.value === 1 ? '' : 's'}`)
-  return tags.slice(0, 5)
-})
-
-const heroAppsLabel = computed(() => {
-  const custom = customAppsCount.value
-  if (custom > 0) return `Apps (${custom})`
-  return 'Manage Apps'
+  return tags.slice(0, 4)
 })
 
 const totalAuditIssues = computed(() => {
@@ -572,23 +510,20 @@ const hasHealthWarning = computed(
 
 const healthTitle = computed(() => {
   if (ssaidStore.safeMode) return 'Safe Mode Active'
-  if (configStore.configHealthError) return 'Configuration Error'
+  if (configStore.configHealthError) return 'Config Error'
   if (totalAuditIssues.value > 0) {
-    return `${totalAuditIssues.value} Profile Notice${totalAuditIssues.value === 1 ? '' : 's'}`
+    return `${totalAuditIssues.value} Config Warning${totalAuditIssues.value === 1 ? '' : 's'}`
   }
-  if (ssaidStore.pendingReboot) return 'Restart Recommended'
-  return 'Protection & Activity'
+  if (ssaidStore.pendingReboot) return 'Reboot Pending'
+  return 'Boot-Guard & Logs'
 })
 
 const healthSubtitle = computed(() => {
-  if (ssaidStore.safeMode) return 'Protection paused after startup issues • Tap to resume'
-  if (configStore.configHealthError)
-    return 'config.toml is missing, empty, or invalid • Tap to repair'
-  if (totalAuditIssues.value > 0) return 'Review profile notices and recent activity'
-  if (ssaidStore.pendingReboot) return 'Restart your phone to apply new Private App IDs'
-  return ssaidStore.bootGuardEnabled
-    ? 'Auto-Recovery on • All good'
-    : 'Ready • Everything looks good'
+  if (ssaidStore.safeMode) return 'Spoofing paused after failed boot • Tap to resume'
+  if (configStore.configHealthError) return 'config.toml is missing or invalid • Tap to repair'
+  if (totalAuditIssues.value > 0) return 'Inspect property warnings & module logs'
+  if (ssaidStore.pendingReboot) return 'Reboot to apply pending SSAID changes'
+  return ssaidStore.bootGuardEnabled ? 'Boot-Guard active • Clean' : 'Boot-Guard off • Clean'
 })
 
 interface LiveRow {
@@ -638,20 +573,20 @@ const liveRows = computed<LiveRow[]>(() => {
     { label: 'Device', value: dev.val, original: hw.device, spoofed: dev.spoofed },
     { label: 'Build ID', value: bid.val, original: hw.buildId, spoofed: bid.spoofed },
     {
-      label: 'Security patch',
+      label: 'Security Patch',
       value: patch.val,
       original: hw.securityPatch,
       spoofed: patch.spoofed,
     },
     {
-      label: 'System Fingerprint',
+      label: 'Build Fingerprint',
       value: fp.val,
       original: hw.fingerprint,
       spoofed: fp.spoofed,
       multiline: true,
     },
     { label: 'Manufacturer', value: mfg.val, original: hw.manufacturer, spoofed: mfg.spoofed },
-    { label: 'Product Name', value: nm.val, original: hw.name, spoofed: nm.spoofed },
+    { label: 'Product', value: nm.val, original: hw.name, spoofed: nm.spoofed },
     {
       label: 'Vendor Fingerprint',
       value: vfp.val,
@@ -659,9 +594,9 @@ const liveRows = computed<LiveRow[]>(() => {
       spoofed: vfp.spoofed,
       multiline: true,
     },
-    { label: 'Serial Number', value: ser.val, original: hw.serial, spoofed: ser.spoofed },
+    { label: 'Serial', value: ser.val, original: hw.serial, spoofed: ser.spoofed },
     {
-      label: 'Chipset Platform',
+      label: 'SoC Platform',
       value: socPlat.val,
       original: hw.socPlatform,
       spoofed: socPlat.spoofed,
@@ -672,8 +607,8 @@ const liveRows = computed<LiveRow[]>(() => {
   if (active && g?.drm_security_level) {
     const level = String(g.drm_security_level).toUpperCase()
     rows.splice(5, 0, {
-      label: 'Streaming Quality',
-      value: level === 'L1' ? 'HD (L1)' : 'Standard (L3)',
+      label: 'Widevine DRM',
+      value: level,
       spoofed: true,
     })
   }
@@ -689,17 +624,17 @@ const liveRows = computed<LiveRow[]>(() => {
   }
   if (active && (g?.gpu_renderer || g?.gl_version)) {
     rows.push({
-      label: 'Graphics',
+      label: 'GPU / OpenGL',
       value: [g?.gpu_vendor, g?.gpu_renderer, g?.gl_version].filter(Boolean).join(' • '),
       spoofed: true,
     })
   }
   if (active && g?.wifi_mac) {
-    rows.push({ label: 'Wi-Fi Address', value: g.wifi_mac, spoofed: true })
+    rows.push({ label: 'Wi-Fi MAC', value: g.wifi_mac, spoofed: true })
   }
   if (active && g?.location_lat !== undefined && g?.location_lon !== undefined) {
     rows.push({
-      label: 'Location',
+      label: 'Coordinates',
       value: `${g.location_lat.toFixed(4)}, ${g.location_lon.toFixed(4)}`,
       spoofed: true,
     })
@@ -719,27 +654,18 @@ function onIdentityViewChange(val: string) {
 const originalRows = computed<LiveRow[]>(() => {
   const hw = realHardware.value
   return [
-    { label: 'Real Model', value: hw.model, spoofed: false },
-    { label: 'Real Brand', value: hw.brand, spoofed: false },
-    { label: 'Real Device', value: hw.device, spoofed: false },
-    {
-      label: 'Android Version',
-      value: `Android ${hw.androidVersion}`,
-      spoofed: false,
-    },
-    { label: 'Device ID', value: hw.androidId, spoofed: false },
-    { label: 'Real System Fingerprint', value: hw.fingerprint, spoofed: false, multiline: true },
-    { label: 'Real Manufacturer', value: hw.manufacturer, spoofed: false },
-    {
-      label: 'Real Vendor Fingerprint',
-      value: hw.vendorFingerprint,
-      spoofed: false,
-      multiline: true,
-    },
+    { label: 'Model', value: hw.model, spoofed: false },
+    { label: 'Brand', value: hw.brand, spoofed: false },
+    { label: 'Device', value: hw.device, spoofed: false },
+    { label: 'Android Version', value: `Android ${hw.androidVersion}`, spoofed: false },
+    { label: 'Android ID (SSAID)', value: hw.androidId, spoofed: false },
+    { label: 'Build Fingerprint', value: hw.fingerprint, spoofed: false, multiline: true },
+    { label: 'Manufacturer', value: hw.manufacturer, spoofed: false },
+    { label: 'Vendor Fingerprint', value: hw.vendorFingerprint, spoofed: false, multiline: true },
     { label: 'Build ID', value: hw.buildId, spoofed: false },
     { label: 'Security Patch', value: hw.securityPatch, spoofed: false },
-    { label: 'Serial Number', value: hw.serial, spoofed: false },
-    { label: 'Chipset Platform', value: hw.socPlatform, spoofed: false },
+    { label: 'Serial', value: hw.serial, spoofed: false },
+    { label: 'SoC Platform', value: hw.socPlatform, spoofed: false },
     { label: 'Hardware', value: hw.hardware, spoofed: false },
   ]
 })
@@ -764,44 +690,76 @@ async function copyPropValue(label: string, val: string) {
   }
 }
 
+function openGlobalDevicePicker() {
+  globalPickerOpen.value = true
+}
+
+/** Turning Global Spoof ON always prompts the user to choose a device first. */
 async function onToggleGlobal(next: boolean) {
+  if (next) {
+    globalPickerOpen.value = true
+    return
+  }
   try {
-    if (next && !configStore.getGlobalDeviceSummary()) {
-      const savedNames = Object.keys(configStore.getTemplates())
-      if (savedNames.length > 0) {
-        await configStore.setGlobalFromTemplate(savedNames[0])
-      } else {
-        const flagship = OFFLINE_DEVICE_PRESETS[0]
-        await configStore.setTemplate(flagship.displayName, presetToTemplate(flagship))
-        await configStore.setGlobalFromTemplate(flagship.displayName)
-      }
-      showToast('Main Profile activated', 'success')
-      return
-    }
-    await configStore.setGlobalEnabled(next)
-    showToast(next ? 'Main Profile turned on' : 'Main Profile paused (Per-App settings stay on)')
+    await configStore.setGlobalEnabled(false)
+    showToast('Global Spoof off (per-app rules stay active)')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Could not update Main Profile', 'error')
+    showToast(err instanceof Error ? err.message : 'Could not update Global Spoof', 'error')
+  }
+}
+
+async function onGlobalDevicePicked(result: DevicePickResult) {
+  try {
+    const existing = configStore.getTemplates()
+    if (result.source === 'saved' && existing[result.name]) {
+      await configStore.setGlobalFromTemplate(result.name)
+    } else {
+      const {
+        packages: _p,
+        ssaid_targets: _st,
+        version: _v,
+        version_code: _vc,
+        author: _a,
+        description: _d,
+        ...fields
+      } = result.template
+      await configStore.setGlobalConfig({
+        ...configStore.globalConfig,
+        ...fields,
+        enabled: true,
+        template: undefined,
+        exclude_packages: configStore.globalConfig.exclude_packages || [],
+      })
+    }
+    showToast(
+      `Global Spoof → ${result.template.marketname || result.template.model || result.name}`,
+      'success'
+    )
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Could not apply Global Spoof', 'error')
   }
 }
 </script>
 
 <style scoped>
-/* 1. Sculptural Material 3 Expressive Hero Stage */
-.hero-stage {
+/* 1. Compact Global Spoof Card */
+.global-card {
   position: relative;
   overflow: hidden;
-  border-radius: var(--md-shape-xl);
-  padding: 20px;
+  border-radius: var(--md-shape-lg);
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  box-shadow: var(--surface-card-shadow);
   transition:
     background var(--dur-spring) var(--ease-state),
     border-color var(--dur-spring) var(--ease-state);
 }
 
-.hero-stage--idle {
+.global-card--idle {
   --hero-fg: var(--md-on-surface);
   --hero-fg-muted: var(--md-on-surface-variant);
   --hero-chip-bg: var(--md-surface-container-high);
@@ -812,36 +770,36 @@ async function onToggleGlobal(next: boolean) {
   --hero-btn-primary-fg: var(--md-on-primary);
   --hero-btn-tonal-bg: var(--md-surface-container-high);
   --hero-btn-tonal-fg: var(--md-on-surface);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
+  background: var(--surface-card);
+  border: 1px solid var(--surface-card-border);
 }
 
-.hero-stage--active {
+.global-card--active {
   --hero-fg: var(--md-on-primary-container);
   --hero-fg-muted: var(--md-on-primary-container);
-  --hero-chip-bg: rgba(255, 255, 255, 0.16);
+  --hero-chip-bg: rgba(255, 255, 255, 0.14);
   --hero-chip-fg: var(--md-on-primary-container);
   --hero-emblem-bg: var(--md-primary);
   --hero-emblem-fg: var(--md-on-primary);
   --hero-btn-primary-bg: var(--md-primary);
   --hero-btn-primary-fg: var(--md-on-primary);
-  --hero-btn-tonal-bg: rgba(255, 255, 255, 0.14);
+  --hero-btn-tonal-bg: rgba(255, 255, 255, 0.12);
   --hero-btn-tonal-fg: var(--md-on-primary-container);
-  background:
-    radial-gradient(120% 100% at 96% 4%, rgba(255, 255, 255, 0.14) 0%, transparent 56%),
-    var(--md-primary-container);
-  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--md-primary-container) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 28%, transparent);
 }
 
-:root:not(.dark) .hero-stage--active {
+:root[data-surface='solid'] .global-card--active {
+  background: var(--md-primary-container);
+  border-color: transparent;
+}
+
+:root:not(.dark) .global-card--active {
   --hero-chip-bg: rgba(0, 32, 36, 0.08);
   --hero-btn-tonal-bg: rgba(0, 32, 36, 0.09);
-  background:
-    radial-gradient(120% 100% at 96% 4%, rgba(255, 255, 255, 0.55) 0%, transparent 58%),
-    var(--md-primary-container);
 }
 
-.hero-stage--warn {
+.global-card--warn {
   --hero-fg: var(--md-on-warning-container);
   --hero-fg-muted: var(--md-on-warning-container);
   --hero-chip-bg: rgba(0, 0, 0, 0.12);
@@ -856,219 +814,191 @@ async function onToggleGlobal(next: boolean) {
   border: 1px solid transparent;
 }
 
-.hero-top {
+.global-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
-.hero-status-chip {
+.global-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.global-label {
+  color: var(--hero-fg);
+}
+
+.global-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
+  gap: 5px;
+  padding: 3px 9px;
   border-radius: var(--md-shape-full);
   background: var(--hero-chip-bg);
   color: var(--hero-chip-fg);
 }
 
-.hero-identity {
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
 }
 
-.hero-emblem {
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
-  background: var(--hero-emblem-bg);
-  color: var(--hero-emblem-fg);
+.global-device-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition:
-    border-radius var(--dur-spring) var(--ease-spring),
-    transform var(--dur-spring) var(--ease-spring);
+  gap: 12px;
+  min-width: 0;
 }
 
-.hero-emblem.is-active {
-  border-radius: 26px 26px 26px 10px;
-}
-
-.hero-copy {
+.global-device-copy {
   min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
-.hero-kicker {
-  color: var(--hero-fg-muted);
-  opacity: 0.78;
-}
-
-.hero-title {
-  margin: 0;
+.global-device-name {
   color: var(--hero-fg);
-  word-break: break-word;
 }
 
-.hero-sub {
-  margin: 1px 0 0;
+.global-device-sub {
   color: var(--hero-fg-muted);
-  opacity: 0.86;
+  opacity: 0.82;
 }
 
-.hero-shields {
+.global-flags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.hero-shield-tag {
-  padding: 4px 11px;
+.global-flag-pill {
+  padding: 3px 9px;
   border-radius: var(--md-shape-full);
   background: var(--hero-chip-bg);
   color: var(--hero-chip-fg);
 }
 
-.hero-actions {
+.global-actions {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
-  padding-top: 2px;
 }
 
-.hero-btn {
+.global-btn {
   position: relative;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 48px;
-  padding: 10px 16px;
-  font-size: 13.5px;
-  font-weight: 600;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 560;
   white-space: nowrap;
 }
 
-.hero-btn--primary {
+.global-btn--primary {
   background: var(--hero-btn-primary-bg);
   color: var(--hero-btn-primary-fg);
 }
 
-.hero-btn--tonal {
+.global-btn--tonal {
   background: var(--hero-btn-tonal-bg);
   color: var(--hero-btn-tonal-fg);
 }
 
-/* 2. Harmonious Tonal Bento Metrics */
-.bento-grid {
+/* 2. Compact 2-Column Overview Tiles */
+.stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
-.metric-tile {
-  position: relative;
-  overflow: hidden;
+.stat-tile {
   border-radius: var(--md-shape-lg);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
-  padding: 16px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
   text-align: left;
   transition:
     background var(--dur-state) var(--ease-state),
-    transform var(--dur-spring) var(--ease-spring),
-    border-radius var(--dur-spring) var(--ease-spring),
-    border-color var(--dur-state) var(--ease-state);
+    transform var(--dur-spring) var(--ease-spring);
 }
 
-.metric-tile:hover {
-  background: var(--md-surface-container);
-  transform: translateY(-2px);
+.stat-tile:hover {
+  background: var(--surface-card-hover);
 }
 
-.metric-tile:hover .metric-arrow {
-  transform: translate(2px, -2px);
-  opacity: 1;
-  color: var(--md-primary);
+.stat-tile:active {
+  transform: scale(0.97);
 }
 
-.metric-tile:active {
-  transform: scale(0.96);
-  border-radius: calc(var(--md-shape-md) + 4px);
-}
-
-.metric-top {
+.stat-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.metric-arrow {
-  color: var(--md-on-surface-variant);
-  opacity: 0.7;
-  transition:
-    transform var(--dur-spring) var(--ease-spring),
-    color var(--dur-state) var(--ease-state),
-    opacity var(--dur-state) var(--ease-state);
+.stat-num {
+  color: var(--md-on-surface);
 }
 
-.metric-body {
+.stat-body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
-.metric-num {
+.stat-title {
   color: var(--md-on-surface);
 }
 
-.metric-title {
-  margin-top: 2px;
-  color: var(--md-on-surface);
-}
-
-.metric-sub {
+.stat-sub {
   color: var(--md-on-surface-variant);
 }
 
-/* 3. System Health & Boot-Guard Bar */
+/* 3. Boot-Guard & Logs Bar */
 .health-bar {
   width: 100%;
-  min-height: 66px;
+  min-height: 58px;
   border-radius: var(--md-shape-lg);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
-  padding: 12px 14px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
+  padding: 10px 14px;
   display: flex;
   align-items: center;
   gap: 12px;
   text-align: left;
   transition:
     background var(--dur-state) var(--ease-state),
-    transform var(--dur-spring-fast) var(--ease-spring-fast),
-    border-radius var(--dur-spring) var(--ease-spring);
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .health-bar:hover {
-  background: var(--md-surface-container);
+  background: var(--surface-card-hover);
 }
 
 .health-bar:active {
-  transform: scale(0.98);
-  border-radius: var(--md-shape-md);
+  transform: scale(0.985);
 }
 
 .health-bar.is-warn {
@@ -1095,7 +1025,7 @@ async function onToggleGlobal(next: boolean) {
 }
 
 .health-cta {
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
@@ -1107,13 +1037,13 @@ async function onToggleGlobal(next: boolean) {
   color: var(--md-on-warning);
 }
 
-/* 4. Segmented Live Identity Inspector */
+/* 4. Live System Properties Inspector */
 .inspector-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 2px 4px 4px;
+  padding: 2px 2px 4px;
   flex-wrap: wrap;
 }
 
@@ -1135,7 +1065,7 @@ async function onToggleGlobal(next: boolean) {
 }
 
 .inspector-pill {
-  padding: 3px 10px;
+  padding: 2px 9px;
   border-radius: var(--md-shape-full);
 }
 
@@ -1150,17 +1080,17 @@ async function onToggleGlobal(next: boolean) {
 }
 
 .inspector-sub {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   color: var(--md-on-surface-variant);
 }
 
 .id-seg-wrap {
-  width: 164px;
+  width: 158px;
   flex-shrink: 0;
 }
 
 .coverage-bar {
-  padding: 0 4px 4px;
+  padding: 0 2px 4px;
   display: flex;
   align-items: center;
 }
@@ -1171,16 +1101,16 @@ async function onToggleGlobal(next: boolean) {
 
 .prop-row {
   width: 100%;
-  padding: 13px 16px;
+  padding: 11px 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   text-align: left;
   min-width: 0;
 }
 
 .prop-row:hover {
-  background: var(--md-surface-container);
+  background: var(--surface-card-hover);
 }
 
 .prop-row:active {
@@ -1231,7 +1161,7 @@ async function onToggleGlobal(next: boolean) {
 
 .prop-val--spoofed {
   color: var(--md-on-surface);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .prop-val--raw {
@@ -1244,10 +1174,11 @@ async function onToggleGlobal(next: boolean) {
 
 .expand-props-btn {
   width: 100%;
-  min-height: 46px;
+  min-height: 42px;
   margin-top: 2px;
   border-radius: var(--md-shape-full);
-  background: var(--md-surface-container-high);
+  background: var(--surface-card);
+  border: 1px solid var(--surface-card-border);
   color: var(--md-on-surface);
   display: inline-flex;
   align-items: center;
@@ -1255,17 +1186,15 @@ async function onToggleGlobal(next: boolean) {
   gap: 6px;
   transition:
     background var(--dur-state) var(--ease-state),
-    transform var(--dur-spring-fast) var(--ease-spring-fast),
-    border-radius var(--dur-spring) var(--ease-spring);
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
 }
 
 .expand-props-btn:hover {
-  background: var(--md-surface-container-highest);
+  background: var(--surface-card-hover);
 }
 
 .expand-props-btn:active {
   transform: scale(0.98);
-  border-radius: var(--md-shape-md);
 }
 
 .expand-chev {

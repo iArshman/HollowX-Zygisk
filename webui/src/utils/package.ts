@@ -18,6 +18,49 @@ export function parsePackageUser(packageName: string): { base: string; userId: n
   return { base: match[1], userId: Number(match[2]) }
 }
 
+export type AndroidUserProfileKind = 'personal' | 'work' | 'clone' | 'other'
+
+/**
+ * Classify an Android userId (and optional `pm list users` name/flags) into Personal, Work, Clone, or Other.
+ * - user 0: Personal
+ * - MIUI/HyperOS Dual Apps (999), Samsung Dual Messenger (95), OnePlus/OPlus Multi-App (999/998),
+ *   or name containing clone/dual/multi/parallel/twin/xpace -> Clone
+ * - Work Profile (managed/work/island/shelter, or typical Android managed profile IDs 10..94) -> Work
+ */
+export function classifyUserProfile(
+  userId: number,
+  userName?: string,
+  userFlagsHex?: string
+): AndroidUserProfileKind {
+  if (!userId || userId === 0) return 'personal'
+  const lower = (userName || '').toLowerCase()
+  if (
+    userId === 999 ||
+    userId === 998 ||
+    userId === 95 ||
+    /(dual|clone|multi|parallel|xpace|twin|second|999)/.test(lower)
+  ) {
+    return 'clone'
+  }
+  // Android UserInfo.FLAG_MANAGED_PROFILE = 0x20 (32)
+  const flags = userFlagsHex ? parseInt(userFlagsHex, 16) : 0
+  if (
+    (Number.isFinite(flags) && (flags & 0x20) !== 0) ||
+    /(work|managed|island|shelter|corp|profile)/.test(lower) ||
+    (userId >= 10 && userId < 95)
+  ) {
+    return 'work'
+  }
+  return 'other'
+}
+
+export function formatUserProfileLabel(kind: AndroidUserProfileKind, userId: number): string {
+  if (kind === 'work') return `Work • u${userId}`
+  if (kind === 'clone') return `Clone • u${userId}`
+  if (kind === 'other' && userId > 0) return `User ${userId}`
+  return ''
+}
+
 /**
  * 运行时会依次查找的配置键，镜像 src/lib.rs：
  *   get_merged_config("{base}@{userId}") or_else get_merged_config("{base}")

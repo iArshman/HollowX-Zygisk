@@ -125,7 +125,7 @@ onUnmounted(() => {
   max-height: 92dvh;
   background: var(--md-surface);
   border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
-  border-top: 1px solid var(--md-outline-subtle);
+  border-top: 1px solid var(--surface-card-border);
   box-shadow: var(--md-shadow-elev);
   display: flex;
   flex-direction: column;

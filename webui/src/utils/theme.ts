@@ -1,8 +1,8 @@
-import type { AccentSeed, ContrastLevel, FontKey, MotionScheme, ShapeScale } from '../types'
-import { applySchemeToRoot, isValidHexColor, schemeFromSeed } from './m3eColor'
+import type { AccentSeed, SurfaceStyle } from '../types'
+import { applySchemeToRoot, schemeFromSeed } from './m3eColor'
 
 export interface AccentSeedOption {
-  id: Exclude<AccentSeed, 'custom'>
+  id: AccentSeed
   label: string
   seed: string
   swatch: string
@@ -10,96 +10,43 @@ export interface AccentSeedOption {
 }
 
 export const ACCENT_SEEDS: AccentSeedOption[] = [
-  { id: 'emerald', label: 'Teal', seed: '#00696E', swatch: '#5ED6DC' },
-  { id: 'cobalt', label: 'Blue', seed: '#0B57D0', swatch: '#8AB4F8' },
-  { id: 'violet', label: 'Purple', seed: '#6750A4', swatch: '#CFBCFF' },
+  { id: 'teal', label: 'Teal', seed: '#00696E', swatch: '#5ED6DC' },
   { id: 'green', label: 'Green', seed: '#2E6A45', swatch: '#7EDB9F' },
-  { id: 'amber', label: 'Amber', seed: '#8B5000', swatch: '#FDB87C' },
-  { id: 'crimson', label: 'Coral', seed: '#984061', swatch: '#FFB1C8' },
-  { id: 'mono', label: 'Mono', seed: '#4A4459', swatch: '#B8B2C4', keepChroma: true },
+  { id: 'mono', label: 'Mono', seed: '#545B62', swatch: '#B9C0C7', keepChroma: true },
+  { id: 'blue', label: 'Blue', seed: '#0B57D0', swatch: '#8AB4F8' },
 ]
 
-export interface FontOption {
-  key: FontKey
-  label: string
-  preview: string
-  displayFamily: string
-  bodyFamily: string
-  google?: string
-}
-
-export const FONT_OPTIONS: FontOption[] = [
-  {
-    key: 'robotoFlex',
-    label: 'Roboto Flex',
-    preview: 'Expressive variable sans',
-    displayFamily:
-      "'Roboto Flex', 'Google Sans Flex', 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-    bodyFamily:
-      "'Roboto Flex', 'Google Sans Text', 'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-    google: 'Roboto+Flex:opsz,wght@8..144,400..800',
-  },
-  {
-    key: 'roboto',
-    label: 'Roboto',
-    preview: 'Classic crisp geometric',
-    displayFamily: "Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-    bodyFamily: "Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-    google: 'Roboto:wght@400;500;600;700',
-  },
-  {
-    key: 'robotoSerif',
-    label: 'Roboto Serif',
-    preview: 'Editorial warm serif',
-    displayFamily: "'Roboto Serif', Georgia, 'Times New Roman', serif",
-    bodyFamily: "'Roboto Serif', Georgia, 'Times New Roman', serif",
-    google: 'Roboto+Serif:opsz,wght@8..144,400..700',
-  },
-  {
-    key: 'system',
-    label: 'System',
-    preview: 'Native device font',
-    displayFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-    bodyFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-  },
-]
-
-export interface M3EAppearanceConfig {
+export interface AppearanceConfig {
   theme: 'system' | 'light' | 'dark'
   accentSeed: AccentSeed
-  customSeedHex?: string
-  contrast: ContrastLevel
-  shapeScale: ShapeScale
-  fontKey: FontKey
-  emphasizedType: boolean
-  motionScheme: MotionScheme
+  surfaceStyle: SurfaceStyle
 }
 
-const loadedFonts = new Set<string>()
+let robotoFlexLoaded = false
 
-/** Non-blocking Google Fonts progressive enhancement (gracefully falls back offline). */
-export function ensureFontLoaded(fontKey: FontKey) {
-  if (typeof document === 'undefined') return
-  const opt = FONT_OPTIONS.find((f) => f.key === fontKey)
-  if (!opt?.google || loadedFonts.has(opt.google)) return
-  loadedFonts.add(opt.google)
+/** Progressive non-blocking load for Roboto Flex (falls back cleanly offline). */
+export function ensureRobotoFlexLoaded() {
+  if (typeof document === 'undefined' || robotoFlexLoaded) return
+  robotoFlexLoaded = true
   const link = document.createElement('link')
   link.rel = 'stylesheet'
-  link.href = `https://fonts.googleapis.com/css2?family=${opt.google}&display=swap`
+  link.href =
+    'https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..700&display=swap'
   link.onerror = () => {
-    loadedFonts.delete(opt.google!)
+    robotoFlexLoaded = false
     link.remove()
   }
   document.head.appendChild(link)
 }
 
-export function resolveSeedMeta(
-  seed: AccentSeed,
-  customHex?: string
-): { hex: string; keepChroma: boolean } {
-  if (seed === 'custom' && customHex && isValidHexColor(customHex)) {
-    return { hex: customHex.trim().toUpperCase(), keepChroma: false }
-  }
+export function normalizeAccentSeed(raw: unknown): AccentSeed {
+  if (raw === 'teal' || raw === 'green' || raw === 'mono' || raw === 'blue') return raw
+  if (raw === 'emerald') return 'teal'
+  if (raw === 'cobalt') return 'blue'
+  return 'teal'
+}
+
+export function resolveSeedMeta(seed: AccentSeed): { hex: string; keepChroma: boolean } {
   const found = ACCENT_SEEDS.find((s) => s.id === seed) ?? ACCENT_SEEDS[0]
   return { hex: found.seed, keepChroma: Boolean(found.keepChroma) }
 }
@@ -111,37 +58,30 @@ export function resolveIsDark(theme: 'system' | 'light' | 'dark'): boolean {
   return theme === 'dark' || (theme === 'system' && prefersDark)
 }
 
-export function applyM3EAppearance(cfg: M3EAppearanceConfig) {
+export function applyAppearance(cfg: AppearanceConfig) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   const isDark = resolveIsDark(cfg.theme)
+  const seed = normalizeAccentSeed(cfg.accentSeed)
+  const surface: SurfaceStyle = cfg.surfaceStyle === 'solid' ? 'solid' : 'glass'
 
   root.classList.toggle('dark', isDark)
   root.setAttribute('data-theme', isDark ? 'dark' : 'light')
-  root.setAttribute('data-seed', cfg.accentSeed || 'emerald')
-  root.setAttribute('data-contrast', cfg.contrast || 'standard')
-  root.setAttribute('data-shape', cfg.shapeScale || 'rounded')
-  root.setAttribute('data-motion', cfg.motionScheme || 'expressive')
-  root.setAttribute('data-type-emph', cfg.emphasizedType ? 'on' : 'off')
+  root.setAttribute('data-seed', seed)
+  root.setAttribute('data-surface', surface)
 
-  // 1. Dynamic tonal color scheme (CIE L*a*b* / LCH)
-  const { hex, keepChroma } = resolveSeedMeta(cfg.accentSeed, cfg.customSeedHex)
+  const { hex, keepChroma } = resolveSeedMeta(seed)
   const scheme = schemeFromSeed(hex, {
     dark: isDark,
-    contrast: cfg.contrast || 'standard',
+    contrast: 'standard',
     keepChroma,
   })
   applySchemeToRoot(root, scheme)
 
-  // Keep Android browser / WebView status-bar theme-color synchronized
   const metaTheme = document.querySelector('meta[name="theme-color"]')
   if (metaTheme) {
     metaTheme.setAttribute('content', scheme.surface)
   }
 
-  // 2. Font family axis
-  const fontOpt = FONT_OPTIONS.find((f) => f.key === cfg.fontKey) ?? FONT_OPTIONS[0]
-  root.style.setProperty('--font-display', fontOpt.displayFamily)
-  root.style.setProperty('--font-sans', fontOpt.bodyFamily)
-  ensureFontLoaded(fontOpt.key)
+  ensureRobotoFlexLoaded()
 }

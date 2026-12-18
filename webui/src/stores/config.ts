@@ -644,6 +644,24 @@ export const useConfigStore = defineStore('config', () => {
     return Boolean(getAppConfig(packageName)) || Boolean(getAppTemplate(packageName))
   }
 
+  function hasOwnPackageOverride(packageName: string): boolean {
+    const resolved = resolvePackageConfig(
+      packageName,
+      config.value.apps || [],
+      getTemplateEntries()
+    )
+    return Boolean(resolved && !resolved.inherited)
+  }
+
+  function isPackageOverrideInherited(packageName: string): boolean {
+    const resolved = resolvePackageConfig(
+      packageName,
+      config.value.apps || [],
+      getTemplateEntries()
+    )
+    return Boolean(resolved && resolved.inherited)
+  }
+
   return {
     config,
     moduleVersion,
@@ -690,5 +708,7 @@ export const useConfigStore = defineStore('config', () => {
     replaceConfig,
     resetToDefaultConfig,
     isPackageConfigured,
+    hasOwnPackageOverride,
+    isPackageOverrideInherited,
   }
 })

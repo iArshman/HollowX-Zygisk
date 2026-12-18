@@ -1,5 +1,5 @@
 <template>
-  <TopAppBar title="Profiles" subtitle="Saved phones for your device or apps" />
+  <TopAppBar title="Profiles" />
 
   <main class="st-main m3-stagger">
     <!-- Expressive Connected Action Group -->
@@ -62,8 +62,7 @@
       </M3ShapeBadge>
       <h2 class="t-title-md empty-title">No Phone Profiles Yet</h2>
       <p class="t-body-sm">
-        Pick any popular flagship or certified phone to use as your Main Profile or assign to
-        specific apps.
+        Pick a flagship or certified device to use for Global Spoof or assign to individual apps.
       </p>
       <button
         type="button"
@@ -114,7 +113,7 @@
                   {{ tpl.marketname || name }}
                 </h2>
                 <span v-if="isActiveGlobalPersona(name)" class="status-badge status-badge--main">
-                  Main Active
+                  Global Active
                 </span>
                 <span v-if="templateAppCount(tpl) > 0" class="status-badge status-badge--apps">
                   {{ templateAppCount(tpl) }} {{ templateAppCount(tpl) === 1 ? 'App' : 'Apps' }}
@@ -167,10 +166,10 @@
             }}
           </span>
           <span v-if="tpl.drm_security_level" class="spec-chip spec-chip--drm t-label-md">
-            {{ tpl.drm_security_level === 'L1' ? 'Streaming HD' : 'Streaming SD' }}
+            Widevine {{ tpl.drm_security_level }}
           </span>
           <span v-if="personaSsaidCount(tpl) > 0" class="spec-chip spec-chip--drm t-label-md">
-            {{ personaSsaidCount(tpl) }} Private ID{{ personaSsaidCount(tpl) === 1 ? '' : 's' }}
+            {{ personaSsaidCount(tpl) }} SSAID{{ personaSsaidCount(tpl) === 1 ? '' : 's' }}
           </span>
         </div>
 
@@ -186,7 +185,7 @@
             class="m3-conn-btn st-pill-btn st-pill-btn--error footer-btn"
             @click="deactivateGlobal"
           >
-            Pause Main
+            Disable Global
           </button>
           <button
             v-else
@@ -194,7 +193,7 @@
             class="m3-conn-btn st-pill-btn st-pill-btn--secondary footer-btn"
             @click="activateGlobal(name)"
           >
-            Set as Main
+            Set Global
           </button>
 
           <button
@@ -443,18 +442,18 @@ async function activateGlobal(name: string) {
     const tpl = configStore.getTemplate(name)
     await configStore.setGlobalFromTemplate(name)
     await applyPersonaSsaids(tpl)
-    showToast(`Main Profile set to ${tpl?.marketname || name}`, 'success')
+    showToast(`Global Spoof → ${tpl?.marketname || name}`, 'success')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to set Main Profile', 'error')
+    showToast(err instanceof Error ? err.message : 'Failed to set Global Spoof', 'error')
   }
 }
 
 async function deactivateGlobal() {
   try {
     await configStore.setGlobalEnabled(false)
-    showToast('Main Profile paused (per-app overrides stay active)')
+    showToast('Global Spoof off (per-app overrides stay active)')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Failed to pause Main Profile', 'error')
+    showToast(err instanceof Error ? err.message : 'Failed to disable Global Spoof', 'error')
   }
 }
 
@@ -581,12 +580,15 @@ async function onImportFile(e: Event) {
 
 .persona-card {
   border-radius: var(--md-shape-lg);
-  background: var(--md-surface-container-low);
-  border: 1.5px solid var(--md-outline-subtle);
-  padding: 18px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   transition:
     background var(--dur-state) var(--ease-state),
     border-color var(--dur-state) var(--ease-state),
@@ -594,8 +596,7 @@ async function onImportFile(e: Event) {
 }
 
 .persona-card:hover {
-  transform: translateY(-1px);
-  background: var(--md-surface-container);
+  background: var(--surface-card-hover);
 }
 
 .persona-card.is-active {

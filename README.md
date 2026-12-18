@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="assets/banner.jpg" alt="HollowX — Device Identity & Privacy Engine" width="100%" />
+<img src="assets/banner.jpg" alt="HollowX — Android Device Spoofer" width="100%" />
 
 <h1>HollowX</h1>
 
 <p>
-  <strong>Complete Android device identity, privacy shields, Widevine DRM, carrier, and per-app Android ID control — without LSPosed.</strong>
+  <strong>Per-app &amp; global Android device spoofing, Android ID (SSAID), Widevine DRM, carrier/location, and anti-leak flags — without LSPosed.</strong>
 </p>
 
 <p>
@@ -20,7 +20,7 @@
 <p>
   <a href="https://github.com/iArshman/HollowX-Zygisk/releases/latest"><strong>Download Latest Flashable ZIP</strong></a>
   &nbsp;•&nbsp;
-  <a href="#product-preview"><strong>UI Showcase</strong></a>
+  <a href="#product-preview"><strong>Screenshots</strong></a>
   &nbsp;•&nbsp;
   <a href="#features"><strong>Features</strong></a>
   &nbsp;•&nbsp;
@@ -31,34 +31,34 @@
 
 ---
 
-## Why HollowX?
+## Overview
 
-**HollowX** is a lightweight, zero-LSPosed Zygisk module paired with a clean **Material 3 Expressive WebUI**. Every everyday privacy and identity toggle is presented in plain English—while full hardware, chipset, GPU, and custom-property controls stay cleanly tucked inside **Advanced** sections for power users.
+**HollowX** is a lightweight, zero-LSPosed Zygisk module with a clean **Material 3 Expressive WebUI**. Spoof your device globally or per app with separate controls for each package, including Work Profile and Clone/Dual App instances, while keeping hardware, chipset, GPU, and custom-property overrides tucked inside collapsible **Advanced** panels.
 
-Whether you want your entire phone to appear as a flagship Pixel, disguise a gaming app as a ROG Phone, protect browsers from fingerprinting, hide VPN or Developer Mode, control Widevine HD/SD streaming, or give specific apps a fresh Private App ID—HollowX handles it all from one place with zero extra frameworks.
-
-> **Note:** HollowX is focused on device identity spoofing and anti-leak privacy—it is **not** a Play Integrity Fix module.
+> **Note:** HollowX focuses on device identity spoofing and anti-leak overrides—it is **not** a Play Integrity Fix module.
 
 ---
 
 ## Features
 
-- **Global + Per-App Simultaneous Mode**  
-  Run a **Main Profile** across your device while automatically protecting core Android services, **and** override individual apps with completely different phones at the same time—or keep your real phone untouched and customize only specific apps.
-- **One-Tap Privacy Shields**  
-  Toggle **Hide VPN**, **Hide Developer Mode**, **Browser & Web Privacy** (WebView & browser anti-fingerprinting), **Pretend Installed from Play Store**, and **Streaming Quality (Widevine HD L1 / Standard L3)** globally or per app.
-- **Unified Private App ID (Android ID)**  
-  Give any app its own unique 16-character Android ID with one switch and a 1-tap **New ID** generator—applies immediately on app relaunch and persists across reboots.
-- **54,827+ Certified Phones, 1,670 Carriers & Quick Location**  
-  Search over **54,800 Google Play certified devices**, pick from **16 flagship presets**, apply **1,670 global carrier/SIM/timezone profiles** completely offline, or tap a **Quick Location** city preset—plus share reusable `.persona` profiles.
-- **Live "What Apps See" Inspector**  
-  Verify **Model**, **Brand**, **Device**, **Build ID**, **Security Patch**, **System Fingerprint**, **Streaming Quality**, **Hardware Specs**, **Graphics**, **Wi-Fi Address**, and more right on the Home screen with an **Active / Real** comparison toggle and 1-tap copy.
-- **System Stealth & Auto-Recovery (Boot-Guard)**  
-  Enable **Hide Unlocked Bootloader**, **Normal Security Status**, **Hide USB Debugging**, and **Hide Custom ROM & Emulator Traces** in Settings. Built-in **Boot-Guard Auto-Recovery** tracks incomplete Android startups after `post-fs-data` and automatically enters `safe_mode` after 2 consecutive failed boots (reverting SSAID edits, skipping stealth props, and pausing Zygisk/companion spoofing; it does not cover pre-`post-fs-data` kernel/bootloader panics).
-- **Material 3 Expressive WebUI & 4-Axis Appearance Studio**  
-  Crafted with Material 3 Expressive motion, sculptural organic shape badges, wavy progress bars, 7-shape morphing loaders, and connected corner-morphing buttons. Customize **Dark / Light / Auto**, **7 tonal palettes + custom hex seed** (CIE L\*a\*b\* / LCH), **Standard / Medium / High contrast**, **Square / Rounded / Full shape scales**, **4 typefaces** (`Roboto Flex`, `Roboto`, `Roboto Serif`, `System`) with **Emphasized Headlines**, and **Expressive spring vs Standard motion**—all offline-ready with a 13 KB bundled icon subset.
-- **Instant Changes — No Reboot Required**  
-  Switch phones, toggle shields, or assign per-app profiles and simply tap **Relaunch**—changes take effect right away (permanent SSAID edits require a reboot).
+- **Global Spoof + Per-App Spoof**  
+  Run **Global Spoof** across non-system apps while automatically protecting core Android services, **and** override individual packages with different device profiles—or leave Global Spoof off and spoof only selected apps. Enabling Global or Per-App spoofing prompts you to pick a target device first.
+- **Work Profile &amp; Clone / Dual App Support**  
+  Automatically detects multi-user installs (`Work • u10`, `Clone • u999`, secondary users) with dedicated **Work** and **Clone** filter chips and per-user override switches so cloned or work-profile apps are clearly distinguished from personal installs.
+- **Per-App Android ID (SSAID)**  
+  Assign any package its own 16-hex **Android ID (SSAID)** with a 1-tap randomizer—applies immediately on app relaunch and persists across reboots via ABX/XML patching.
+- **Spoof &amp; Anti-Leak Flags**  
+  Toggle **Hide VPN**, **Hide Developer Mode**, **Browser Fingerprint Spoof**, **Spoof Play Store Installer** (`com.android.vending`), and **Widevine DRM Level** (`L1` / `L3`) globally or per app.
+- **54,827+ Certified Devices, 1,670 Carriers &amp; Quick Location**  
+  Search over **54,800 Google Play certified devices**, pick from **16 flagship presets**, apply **1,670 offline carrier/PLMN/timezone profiles**, or set quick GPS coordinates—plus export/import reusable `.persona` profiles.
+- **Live System Properties Inspector**  
+  Verify **Model**, **Brand**, **Device**, **Build ID**, **Security Patch**, **System Fingerprint**, **Widevine DRM**, **Hardware Specs**, **GPU**, **Wi-Fi MAC**, and more directly on the Home screen with a **Spoofed / Real** toggle and tap-to-copy.
+- **System Stealth &amp; Boot-Guard**  
+  Configure bootloader, Verified Boot, ADB, and emulator/custom-ROM stealth flags in Settings. Built-in **Boot-Guard** tracks incomplete startups after `post-fs-data` and enters `safe_mode` after 2 consecutive failed boots (reverting SSAID edits, skipping stealth props, and pausing Zygisk/companion spoofing; pre-`post-fs-data` kernel/bootloader panics are outside its scope).
+- **Clean Dark-First WebUI**  
+  Dark-first Material 3 Expressive interface with **Glass** (frosted translucent) and **Solid** surface styles, 4 curated color palettes (**Teal**, **Green**, **Mono**, **Blue**), `Roboto Flex` typography, and an offline 13 KB bundled icon subset.
+- **Instant Apply — No Reboot Required**  
+  Switch profiles, toggle flags, or update per-app configs and tap **Relaunch**—changes take effect immediately (SSAID-only persistence applies on next boot).
 
 ---
 
@@ -69,34 +69,34 @@ Whether you want your entire phone to appear as a flagship Pixel, disguise a gam
     <td align="center" width="33%">
       <img src="assets/screenshots/ui-dashboard.png" alt="HollowX Home Dashboard" width="240" /><br />
       <strong>Home Dashboard</strong><br />
-      <sub>Active phone identity, shields &amp; quick stats</sub>
+      <sub>Global Spoof, Per-App &amp; SSAID stats, Boot-Guard</sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/ui-inspector.png" alt="What Apps See Live Inspector" width="240" /><br />
-      <strong>What Apps See</strong><br />
-      <sub>Live Disguised vs Real view &amp; tap-to-copy</sub>
+      <img src="assets/screenshots/ui-inspector.png" alt="System Properties Inspector" width="240" /><br />
+      <strong>System Properties</strong><br />
+      <sub>Live Spoofed vs Real inspector &amp; tap-to-copy</sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/ui-apps.png" alt="Per-App Privacy and Identity List" width="240" /><br />
-      <strong>Per-App Controls</strong><br />
-      <sub>Browser Privacy, Private ID &amp; Streaming badges</sub>
+      <img src="assets/screenshots/ui-apps.png" alt="Per-App Spoof with Work and Clone Filters" width="240" /><br />
+      <strong>Per-App Spoof</strong><br />
+      <sub>Work &amp; Clone filter chips, per-user badges &amp; toggles</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="assets/screenshots/ui-app-config.png" alt="Per-App Identity and Privacy Shields" width="240" /><br />
-      <strong>App Privacy Sheet</strong><br />
-      <sub>Unified Private App ID, Privacy Shields &amp; Mode</sub>
+      <img src="assets/screenshots/ui-app-config.png" alt="Per-App Spoof Configuration" width="240" /><br />
+      <strong>Per-App Config</strong><br />
+      <sub>Device profile, Android ID (SSAID) &amp; anti-leak flags</sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/ui-profiles.png" alt="Saved Phone Profiles" width="240" /><br />
+      <img src="assets/screenshots/ui-profiles.png" alt="Saved Device Profiles" width="240" /><br />
       <strong>Saved Profiles</strong><br />
-      <sub>Reusable phone profiles &amp; 1-tap app assignment</sub>
+      <sub>Reusable device profiles &amp; 1-tap assignment</sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/ui-settings.png" alt="Expressive Appearance Studio, System Stealth and Recovery" width="240" /><br />
-      <strong>Appearance &amp; Stealth</strong><br />
-      <sub>M3E theme studio, stealth toggles &amp; recovery</sub>
+      <img src="assets/screenshots/ui-settings.png" alt="Appearance, System Stealth and Boot-Guard" width="240" /><br />
+      <strong>Settings &amp; Stealth</strong><br />
+      <sub>Glass/Solid surfaces, palettes, stealth &amp; Boot-Guard</sub>
     </td>
   </tr>
 </table>
@@ -108,7 +108,7 @@ Whether you want your entire phone to appear as a flagship Pixel, disguise a gam
 1. **Download** the CI-built flashable ZIP (`HollowX-v*.zip`) from [**GitHub Releases**](https://github.com/iArshman/HollowX-Zygisk/releases/latest) (do **not** flash GitHub's raw source archive — compiled `arm64-v8a.so` / `armeabi-v7a.so` binaries are built by CI or `cargo run -p xtask -- build -r`).
 2. **Flash** the ZIP in **KernelSU**, **KernelSU-Next**, **APatch**, or **Magisk** (with **ZygiskNext**, **ReZygisk**, or built-in Magisk Zygisk enabled) and reboot once.
 3. **Open WebUI**: Built-in on **KernelSU**, **KernelSU-Next**, and **APatch**. **Magisk has no built-in WebUI** — install **KsuWebUIStandalone** or **MMRL / WebUI-X** (then launch from that app, Magisk's Action button, or `hollowx open-webui`).
-4. **Pick a Profile** (Main Profile, per-app overrides, or both) and tap **Relaunch** on your target apps—changes apply immediately.
+4. **Select a Device** for Global Spoof or individual apps, then tap **Relaunch**—changes take effect immediately.
 
 ---
 

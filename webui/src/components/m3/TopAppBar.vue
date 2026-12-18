@@ -3,7 +3,7 @@
     <div v-if="!title" class="st-topbar-brand">
       <M3ShapeBadge
         :shape="isEngineLive ? 'cookie9' : 'pentagon'"
-        :size="46"
+        :size="38"
         :bg="isEngineLive ? 'var(--md-primary-container)' : 'var(--md-surface-container-high)'"
         :fg="isEngineLive ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)'"
         animated
@@ -11,24 +11,20 @@
       >
         <span
           class="material-symbols-outlined is-filled"
-          style="font-size: 21px"
+          style="font-size: 19px"
           aria-hidden="true"
         >
           shield_person
         </span>
       </M3ShapeBadge>
-      <div class="st-brand-text">
-        <div class="st-brand-line">
-          <h1 class="t-headline-md st-brand-title">HollowX</h1>
-          <span class="st-ver-pill t-mono-sm">{{ configStore.moduleVersion || 'v2.0.3' }}</span>
-        </div>
-        <p class="t-body-sm st-brand-sub">Device Identity &amp; Privacy</p>
+      <div class="st-brand-line">
+        <h1 class="t-headline-md st-brand-title">HollowX</h1>
+        <span class="st-ver-pill t-mono-sm">{{ cleanVersion }}</span>
       </div>
     </div>
 
     <div v-else class="st-topbar-page">
-      <h1 class="t-headline-lg st-page-title truncate">{{ title }}</h1>
-      <p v-if="subtitle" class="t-body-sm st-brand-sub truncate">{{ subtitle }}</p>
+      <h1 class="t-headline-md st-page-title truncate">{{ title }}</h1>
     </div>
 
     <button
@@ -36,24 +32,20 @@
       type="button"
       class="st-icon-circle reboot-btn"
       :class="{ 'is-pending': ssaidStore.pendingReboot }"
-      :aria-label="ssaidStore.pendingReboot ? 'Restart phone (pending changes)' : 'Restart phone'"
+      :aria-label="ssaidStore.pendingReboot ? 'Reboot device (pending changes)' : 'Reboot device'"
       @click="rebootConfirmOpen = true"
     >
-      <span class="material-symbols-outlined" style="font-size: 21px" aria-hidden="true">
+      <span class="material-symbols-outlined" style="font-size: 20px" aria-hidden="true">
         restart_alt
       </span>
       <span v-if="ssaidStore.pendingReboot" class="reboot-dot" aria-hidden="true" />
     </button>
   </header>
 
-  <M3Sheet
-    v-model="rebootConfirmOpen"
-    title="Restart Phone"
-    subtitle="Apply pending privacy &amp; ID changes"
-  >
+  <M3Sheet v-model="rebootConfirmOpen" title="Reboot Device">
     <p class="t-body-md reboot-copy">
-      Most phone profiles and app shields work right away when you reopen the app. A restart is only
-      needed after changing a Permanent App ID or System Stealth settings.
+      Device and per-app spoof changes apply on app relaunch. Reboot is only needed after editing
+      persistent Android ID (SSAID) or system stealth properties.
     </p>
     <template #footer>
       <button
@@ -68,7 +60,7 @@
         class="st-pill-btn st-pill-btn--error st-pill-btn--lg"
         @click="confirmReboot"
       >
-        Restart Now
+        Reboot Now
       </button>
     </template>
   </M3Sheet>
@@ -85,7 +77,6 @@ import { showToast } from '../../utils/toast'
 
 defineProps<{
   title?: string
-  subtitle?: string
   hideReboot?: boolean
 }>()
 
@@ -93,6 +84,13 @@ const configStore = useConfigStore()
 const ssaidStore = useSsaidStore()
 const rebootConfirmOpen = ref(false)
 const isScrolled = ref(false)
+
+/** Strip commit hashes/build metadata (e.g. "v2.0.3 (b2b1f6f)" or "v2.0.3-g1234" -> "v2.0.3"). */
+const cleanVersion = computed(() => {
+  const raw = (configStore.moduleVersion || 'v2.0.3').trim()
+  const match = raw.match(/^(v?\d+\.\d+(?:\.\d+)?)/i)
+  return match ? match[1] : raw.split(/[\s(-]/)[0] || 'v2.0.3'
+})
 
 const isEngineLive = computed(
   () =>
@@ -131,52 +129,43 @@ async function confirmReboot() {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--md-surface-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--surface-topbar);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
   border-bottom: 1px solid transparent;
-  padding: calc(14px + var(--safe-top)) 16px 12px;
+  padding: calc(10px + var(--safe-top)) 16px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   transition:
     background var(--dur-state) var(--ease-state),
-    border-color var(--dur-state) var(--ease-state),
-    box-shadow var(--dur-state) var(--ease-state);
+    border-color var(--dur-state) var(--ease-state);
 }
 
 .st-topbar.is-scrolled {
-  background: var(--md-nav-glass);
-  border-bottom-color: var(--md-outline-subtle);
+  border-bottom-color: var(--surface-card-border);
 }
 
 @media (min-width: 840px) {
   .st-topbar {
-    padding: calc(18px + var(--safe-top)) 24px 14px;
+    padding: calc(14px + var(--safe-top)) 24px 12px;
   }
 }
 
 .st-topbar-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .st-topbar-page {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
   min-width: 0;
   flex: 1;
-}
-
-.st-brand-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  min-height: 38px;
 }
 
 .st-brand-line {
@@ -192,11 +181,11 @@ async function confirmReboot() {
 }
 
 .st-ver-pill {
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: var(--md-shape-full);
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .st-page-title {
@@ -205,13 +194,10 @@ async function confirmReboot() {
   line-height: 1.15;
 }
 
-.st-brand-sub {
-  margin: 0;
-  color: var(--md-on-surface-variant);
-}
-
 .reboot-btn {
   position: relative;
+  width: 42px;
+  height: 42px;
 }
 
 .reboot-btn.is-pending {
@@ -221,10 +207,10 @@ async function confirmReboot() {
 
 .reboot-dot {
   position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 8px;
-  height: 8px;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
   border-radius: 9999px;
   background: var(--md-warning);
   border: 1.5px solid var(--md-warning-container);

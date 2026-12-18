@@ -58,91 +58,79 @@
   --md-shadow-elev: 0 8px 28px rgba(15, 24, 28, 0.1), 0 2px 6px rgba(15, 24, 28, 0.05);
   --md-shadow-nav: 0 12px 34px rgba(15, 24, 28, 0.14), 0 2px 8px rgba(15, 24, 28, 0.06);
 
-  /* Axis 2: Expressive Shape Scale (Rounded default) */
+  /* Fixed Defaults: Rounded Shape, Roboto Flex (Emphasized OFF), Expressive Motion */
   --md-shape-xs: 8px;
   --md-shape-sm: 12px;
-  --md-shape-md: 18px;
-  --md-shape-lg: 24px;
-  --md-shape-xl: 30px;
+  --md-shape-md: 16px;
+  --md-shape-lg: 20px;
+  --md-shape-xl: 24px;
   --md-shape-inner: 8px;
   --md-shape-pressed: 12px;
   --md-shape-full: 9999px;
 
-  /* Axis 3: Expressive Typography */
   --font-display:
-    'Roboto Flex', 'Google Sans Flex', 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    sans-serif;
+    'Roboto Flex', 'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-sans:
-    'Roboto Flex', 'Google Sans Text', 'Google Sans', Roboto, -apple-system, BlinkMacSystemFont,
-    'Segoe UI', sans-serif;
+    'Roboto Flex', 'Google Sans Text', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
   --font-mono: 'JetBrains Mono', 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --weight-display: 760;
-  --weight-headline: 700;
-  --weight-title: 640;
-  --weight-label: 620;
+  --weight-display: 640;
+  --weight-headline: 600;
+  --weight-title: 560;
+  --weight-label: 560;
 
-  /* Axis 4: Expressive Spring Motion Scheme (default) */
   --ease-state: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --ease-spring-fast: cubic-bezier(0.34, 1.3, 0.64, 1);
   --ease-spatial: cubic-bezier(0.22, 1.2, 0.36, 1);
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
   --dur-fast: 140ms;
-  --dur-state: 190ms;
-  --dur-spring: 360ms;
-  --dur-spring-slow: 460ms;
-  --dur-enter: 340ms;
-  --dur-exit: 210ms;
+  --dur-state: 180ms;
+  --dur-spring: 340ms;
+  --dur-spring-fast: 240ms;
+  --dur-spring-slow: 440ms;
+  --dur-enter: 300ms;
+  --dur-exit: 190ms;
+
+  /* Surface Style Tokens (Glass default, Solid override below) */
+  --surface-card: color-mix(in srgb, var(--md-surface-container-low) 72%, transparent);
+  --surface-card-hover: color-mix(in srgb, var(--md-surface-container) 82%, transparent);
+  --surface-card-border: color-mix(in srgb, var(--md-on-surface) 11%, transparent);
+  --surface-card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62), 0 6px 20px rgba(15, 24, 28, 0.06);
+  --surface-blur: blur(22px) saturate(1.45);
+  --surface-topbar: color-mix(in srgb, var(--md-surface) 74%, transparent);
+  --surface-dock: color-mix(in srgb, var(--md-surface-container-low) 74%, transparent);
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --nav-height: 88px;
+  --nav-height: 82px;
 }
 
 :root.dark {
   color-scheme: dark;
-  --md-surface: #0e1415;
+  --md-surface: #0c1112;
   --md-on-surface: #e2eaea;
+  --surface-card: color-mix(in srgb, var(--md-surface-container-low) 64%, transparent);
+  --surface-card-hover: color-mix(in srgb, var(--md-surface-container) 78%, transparent);
+  --surface-card-border: color-mix(in srgb, #ffffff 10%, transparent);
+  --surface-card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --surface-topbar: color-mix(in srgb, var(--md-surface) 68%, transparent);
+  --surface-dock: color-mix(in srgb, var(--md-surface-container) 68%, transparent);
 }
 
-/* Axis 2 overrides: Shape Scale */
-:root[data-shape='square'] {
-  --md-shape-xs: 4px;
-  --md-shape-sm: 6px;
-  --md-shape-md: 10px;
-  --md-shape-lg: 14px;
-  --md-shape-xl: 18px;
-  --md-shape-inner: 4px;
-  --md-shape-pressed: 6px;
-}
-
-:root[data-shape='full'] {
-  --md-shape-xs: 12px;
-  --md-shape-sm: 18px;
-  --md-shape-md: 24px;
-  --md-shape-lg: 32px;
-  --md-shape-xl: 38px;
-  --md-shape-inner: 11px;
-  --md-shape-pressed: 18px;
-}
-
-/* Axis 3 overrides: Standard vs Emphasized Typography */
-:root[data-type-emph='off'] {
-  --weight-display: 600;
-  --weight-headline: 580;
-  --weight-title: 540;
-  --weight-label: 540;
-}
-
-/* Axis 4 overrides: Standard (crisp damped) vs Expressive (spring bounce) */
-:root[data-motion='standard'] {
-  --ease-spring: cubic-bezier(0.2, 0, 0, 1);
-  --ease-spatial: cubic-bezier(0.2, 0, 0, 1);
-  --dur-spring: 220ms;
-  --dur-spring-slow: 280ms;
-  --dur-enter: 230ms;
-  --dur-exit: 170ms;
+/* Solid Surface Mode (opaque clean Material surfaces) */
+:root[data-surface='solid'] {
+  --surface-card: var(--md-surface-container-low);
+  --surface-card-hover: var(--md-surface-container);
+  --surface-card-border: var(--md-outline-subtle);
+  --surface-card-shadow: none;
+  --surface-blur: none;
+  --surface-topbar: var(--md-surface);
+  --surface-dock: var(--md-surface-container);
 }
 
 *,
@@ -421,7 +409,11 @@ button {
 
 .m3-group-item {
   position: relative;
-  background: var(--md-surface-container-low);
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
   border-radius: var(--md-shape-xs);
   transition:
     background var(--dur-state) var(--ease-state),
@@ -709,8 +701,10 @@ button.m3-group-item:active,
   min-height: 38px;
   padding: 7px 15px;
   border-radius: var(--md-shape-sm);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
   color: var(--md-on-surface-variant);
   font-size: 12.5px;
   font-weight: var(--weight-label);
@@ -884,10 +878,6 @@ select:focus-visible,
 [role='button']:focus-visible {
   outline: 2.5px solid var(--md-primary);
   outline-offset: 2px;
-}
-
-:root[data-motion='standard'] .m3-stagger > * {
-  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

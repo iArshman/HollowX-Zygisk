@@ -1,30 +1,17 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type {
-  AccentSeed,
-  ContrastLevel,
-  FontKey,
-  MotionScheme,
-  Settings,
-  ShapeScale,
-} from '../types'
+import type { AccentSeed, Settings, SurfaceStyle } from '../types'
 import { setLocale } from '../utils/i18n'
-import { applyM3EAppearance } from '../utils/theme'
-import { isValidHexColor } from '../utils/m3eColor'
+import { applyAppearance, normalizeAccentSeed } from '../utils/theme'
 
-const SETTINGS_KEY = 'hollowx_settings_v3'
+const SETTINGS_KEY = 'hollowx_settings_v4'
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
   language: 'system',
   showSystemApps: false,
-  accentSeed: 'emerald',
-  customSeedHex: '#6750A4',
-  contrast: 'standard',
-  shapeScale: 'rounded',
-  fontKey: 'robotoFlex',
-  emphasizedType: true,
-  motionScheme: 'expressive',
+  accentSeed: 'teal',
+  surfaceStyle: 'glass',
 }
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -34,25 +21,15 @@ export const useSettingsStore = defineStore('settings', () => {
   const language = ref<Settings['language']>(DEFAULT_SETTINGS.language)
   const showSystemApps = ref(DEFAULT_SETTINGS.showSystemApps)
   const accentSeed = ref<AccentSeed>(DEFAULT_SETTINGS.accentSeed)
-  const customSeedHex = ref<string>(DEFAULT_SETTINGS.customSeedHex)
-  const contrast = ref<ContrastLevel>(DEFAULT_SETTINGS.contrast)
-  const shapeScale = ref<ShapeScale>(DEFAULT_SETTINGS.shapeScale)
-  const fontKey = ref<FontKey>(DEFAULT_SETTINGS.fontKey)
-  const emphasizedType = ref<boolean>(DEFAULT_SETTINGS.emphasizedType)
-  const motionScheme = ref<MotionScheme>(DEFAULT_SETTINGS.motionScheme)
+  const surfaceStyle = ref<SurfaceStyle>(DEFAULT_SETTINGS.surfaceStyle)
 
   let mediaListenerBound = false
 
   function syncAppearance() {
-    applyM3EAppearance({
+    applyAppearance({
       theme: theme.value,
       accentSeed: accentSeed.value,
-      customSeedHex: customSeedHex.value,
-      contrast: contrast.value,
-      shapeScale: shapeScale.value,
-      fontKey: fontKey.value,
-      emphasizedType: emphasizedType.value,
-      motionScheme: motionScheme.value,
+      surfaceStyle: surfaceStyle.value,
     })
   }
 
@@ -90,16 +67,8 @@ export const useSettingsStore = defineStore('settings', () => {
     theme.value = settings.value.theme || 'dark'
     language.value = settings.value.language || 'system'
     showSystemApps.value = Boolean(settings.value.showSystemApps)
-    accentSeed.value = settings.value.accentSeed || 'emerald'
-    customSeedHex.value = isValidHexColor(settings.value.customSeedHex || '')
-      ? settings.value.customSeedHex.toUpperCase()
-      : DEFAULT_SETTINGS.customSeedHex
-    contrast.value = settings.value.contrast || 'standard'
-    shapeScale.value = settings.value.shapeScale || 'rounded'
-    fontKey.value = settings.value.fontKey || 'robotoFlex'
-    emphasizedType.value =
-      typeof settings.value.emphasizedType === 'boolean' ? settings.value.emphasizedType : true
-    motionScheme.value = settings.value.motionScheme || 'expressive'
+    accentSeed.value = normalizeAccentSeed(settings.value.accentSeed)
+    surfaceStyle.value = settings.value.surfaceStyle === 'solid' ? 'solid' : 'glass'
 
     bindSystemThemeListener()
     syncAppearance()
@@ -127,54 +96,16 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function setAccentSeed(seed: AccentSeed) {
-    settings.value.accentSeed = seed
-    accentSeed.value = seed
+    const clean = normalizeAccentSeed(seed)
+    settings.value.accentSeed = clean
+    accentSeed.value = clean
     syncAppearance()
     saveSettings()
   }
 
-  function setCustomSeedHex(hex: string) {
-    const clean = hex.trim().toUpperCase()
-    if (!isValidHexColor(clean)) return
-    settings.value.customSeedHex = clean
-    customSeedHex.value = clean
-    settings.value.accentSeed = 'custom'
-    accentSeed.value = 'custom'
-    syncAppearance()
-    saveSettings()
-  }
-
-  function setContrast(next: ContrastLevel) {
-    settings.value.contrast = next
-    contrast.value = next
-    syncAppearance()
-    saveSettings()
-  }
-
-  function setShapeScale(next: ShapeScale) {
-    settings.value.shapeScale = next
-    shapeScale.value = next
-    syncAppearance()
-    saveSettings()
-  }
-
-  function setFontKey(next: FontKey) {
-    settings.value.fontKey = next
-    fontKey.value = next
-    syncAppearance()
-    saveSettings()
-  }
-
-  function setEmphasizedType(next: boolean) {
-    settings.value.emphasizedType = next
-    emphasizedType.value = next
-    syncAppearance()
-    saveSettings()
-  }
-
-  function setMotionScheme(next: MotionScheme) {
-    settings.value.motionScheme = next
-    motionScheme.value = next
+  function setSurfaceStyle(next: SurfaceStyle) {
+    settings.value.surfaceStyle = next
+    surfaceStyle.value = next
     syncAppearance()
     saveSettings()
   }
@@ -185,22 +116,12 @@ export const useSettingsStore = defineStore('settings', () => {
     language,
     showSystemApps,
     accentSeed,
-    customSeedHex,
-    contrast,
-    shapeScale,
-    fontKey,
-    emphasizedType,
-    motionScheme,
+    surfaceStyle,
     loadSettings,
     setTheme,
     setLanguage,
     setShowSystemApps,
     setAccentSeed,
-    setCustomSeedHex,
-    setContrast,
-    setShapeScale,
-    setFontKey,
-    setEmphasizedType,
-    setMotionScheme,
+    setSurfaceStyle,
   }
 })

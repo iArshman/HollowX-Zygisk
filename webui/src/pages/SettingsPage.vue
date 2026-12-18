@@ -1,13 +1,11 @@
 <template>
-  <TopAppBar title="Settings" subtitle="Theme, stealth protection &amp; backup" hide-reboot />
+  <TopAppBar title="Settings" hide-reboot />
 
   <main class="st-main m3-stagger">
-    <!-- 1. Expressive Appearance Studio (4-Axis M3E Engine) -->
+    <!-- 1. Appearance (Dark default, Glass / Solid, 4 Palettes) -->
     <section class="m3-section" aria-labelledby="sec-appearance">
       <div class="m3-section-header">
-        <span id="sec-appearance" class="t-label-sm m3-section-kicker">
-          Expressive Appearance
-        </span>
+        <span id="sec-appearance" class="t-label-sm m3-section-kicker">Appearance</span>
       </div>
 
       <div class="m3-group">
@@ -25,193 +23,65 @@
           />
         </div>
 
-        <!-- Seed Palette + Custom Color Picker -->
+        <!-- Surface Style: iOS Frosted Glass vs Solid -->
+        <div class="m3-group-item set-block-row">
+          <div class="set-copy">
+            <span class="t-title-sm set-title">Surface Style</span>
+            <span class="t-body-sm set-sub">Frosted translucent glass or solid cards</span>
+          </div>
+          <M3Segmented
+            :model-value="settingsStore.surfaceStyle"
+            :options="[
+              {
+                value: 'glass',
+                label: 'Glass',
+                svgPath:
+                  'M12 2L2 7l10 5 10-5-10-5zm0 11.5L4.4 9.7 2 11l10 5 10-5-2.4-1.3L12 13.5zm0 4L4.4 13.7 2 15l10 5 10-5-2.4-1.3L12 17.5z',
+              },
+              {
+                value: 'solid',
+                label: 'Solid',
+                svgPath: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
+              },
+            ]"
+            @update:model-value="onSurfaceChange"
+          />
+        </div>
+
+        <!-- Color Palette: Teal, Green, Mono, Blue -->
         <div class="m3-group-item set-block-row">
           <div class="set-row-inline">
-            <div class="set-copy">
-              <span class="t-title-sm set-title">Color Palette</span>
-              <span class="t-body-sm set-sub">Dynamic tonal scheme from seed</span>
-            </div>
+            <span class="t-title-sm set-title">Color Palette</span>
             <span class="t-mono-sm seed-hex-pill">{{ activeSeedLabel }}</span>
           </div>
 
-          <div class="seed-row" role="radiogroup" aria-label="Accent color palette">
+          <div class="seed-grid" role="radiogroup" aria-label="Accent color palette">
             <button
               v-for="seed in ACCENT_SEEDS"
               :key="seed.id"
               type="button"
               role="radio"
               :aria-checked="settingsStore.accentSeed === seed.id"
-              class="seed-dot"
+              class="seed-pill"
               :class="{ 'is-selected': settingsStore.accentSeed === seed.id }"
-              :style="{ background: seed.swatch, color: onColorFor(seed.swatch) }"
-              :aria-label="seed.label"
-              :title="seed.label"
               @click="settingsStore.setAccentSeed(seed.id)"
             >
               <span
-                v-if="settingsStore.accentSeed === seed.id"
-                class="material-symbols-outlined seed-check"
-                style="font-size: 18px"
-                aria-hidden="true"
+                class="seed-swatch"
+                :style="{ background: seed.swatch, color: onColorFor(seed.swatch) }"
               >
-                check
+                <span
+                  v-if="settingsStore.accentSeed === seed.id"
+                  class="material-symbols-outlined seed-check"
+                  style="font-size: 16px"
+                  aria-hidden="true"
+                >
+                  check
+                </span>
               </span>
-            </button>
-
-            <!-- Custom Seed Hex Picker -->
-            <label
-              class="seed-dot seed-dot--custom"
-              :class="{ 'is-selected': settingsStore.accentSeed === 'custom' }"
-              :style="{
-                background: settingsStore.customSeedHex,
-                color: onColorFor(settingsStore.customSeedHex),
-              }"
-              title="Pick custom seed color"
-            >
-              <input
-                type="color"
-                class="seed-color-input"
-                aria-label="Custom seed color"
-                :value="settingsStore.customSeedHex"
-                @input="onCustomSeedInput"
-              />
-              <span
-                v-if="settingsStore.accentSeed === 'custom'"
-                class="material-symbols-outlined seed-check"
-                style="font-size: 18px"
-                aria-hidden="true"
-              >
-                check
-              </span>
-              <svg
-                v-else
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                class="seed-check"
-                aria-hidden="true"
-              >
-                <path
-                  fill="currentColor"
-                  d="M12 22C6.49 22 2 17.51 2 12S6.49 2 12 2s10 4.04 10 9c0 3.31-2.69 6-6 6h-1.77c-.28 0-.5.22-.5.5 0 .12.05.23.13.33.41.47.64 1.06.64 1.67A2.5 2.5 0 0 1 12 22zm0-18c-4.41 0-8 3.59-8 8s3.59 8 8 8c.28 0 .5-.22.5-.5a.54.54 0 0 0-.14-.35c-.41-.46-.63-1.05-.63-1.65a2.5 2.5 0 0 1 2.5-2.5H16c2.21 0 4-1.79 4-4 0-3.86-3.59-7-8-7zM6.5 13a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"
-                />
-              </svg>
-            </label>
-          </div>
-        </div>
-
-        <!-- Contrast Axis -->
-        <div class="m3-group-item set-block-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Contrast</span>
-            <span class="t-body-sm set-sub">Adjust tonal separation for readability</span>
-          </div>
-          <M3Segmented
-            :model-value="settingsStore.contrast"
-            :options="[
-              { value: 'standard', label: 'Standard' },
-              { value: 'medium', label: 'Medium' },
-              { value: 'high', label: 'High' },
-            ]"
-            @update:model-value="onContrastChange"
-          />
-        </div>
-
-        <!-- Shape Scale Axis -->
-        <div class="m3-group-item set-block-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Shape Scale</span>
-            <span class="t-body-sm set-sub">Corner geometry across cards, sheets &amp; chips</span>
-          </div>
-          <M3Segmented
-            :model-value="settingsStore.shapeScale"
-            :options="[
-              {
-                value: 'square',
-                label: 'Square',
-                svgPath:
-                  'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h14V5H5z',
-              },
-              {
-                value: 'rounded',
-                label: 'Rounded',
-                svgPath:
-                  'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm0 2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H7z',
-              },
-              {
-                value: 'full',
-                label: 'Full',
-                svgPath:
-                  'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16z',
-              },
-            ]"
-            @update:model-value="onShapeScaleChange"
-          />
-        </div>
-
-        <!-- Typography Axis -->
-        <div class="m3-group-item set-block-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Typography</span>
-            <span class="t-body-sm set-sub">Variable &amp; editorial typefaces</span>
-          </div>
-          <div class="font-grid" role="radiogroup" aria-label="Font family">
-            <button
-              v-for="opt in FONT_OPTIONS"
-              :key="opt.key"
-              type="button"
-              role="radio"
-              :aria-checked="settingsStore.fontKey === opt.key"
-              class="font-card"
-              :class="{ 'is-selected': settingsStore.fontKey === opt.key }"
-              @click="settingsStore.setFontKey(opt.key)"
-            >
-              <span class="font-sample" :style="{ fontFamily: opt.displayFamily }">Aa</span>
-              <span class="font-meta">
-                <span class="t-title-sm font-name">{{ opt.label }}</span>
-                <span class="t-body-sm font-desc truncate">{{ opt.preview }}</span>
-              </span>
+              <span class="t-label-md seed-label">{{ seed.label }}</span>
             </button>
           </div>
-        </div>
-
-        <div class="m3-group-item set-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Emphasized Headlines</span>
-            <span class="t-body-sm set-sub">Bolder expressive display &amp; title weights</span>
-          </div>
-          <M3Switch
-            size="md"
-            aria-label="Emphasized Headlines"
-            :model-value="settingsStore.emphasizedType"
-            @update:model-value="settingsStore.setEmphasizedType($event)"
-          />
-        </div>
-
-        <!-- Motion Physics Axis -->
-        <div class="m3-group-item set-block-row">
-          <div class="set-copy">
-            <span class="t-title-sm set-title">Motion Physics</span>
-            <span class="t-body-sm set-sub">Playful spring overshoot or crisp linear motion</span>
-          </div>
-          <M3Segmented
-            :model-value="settingsStore.motionScheme"
-            :options="[
-              {
-                value: 'expressive',
-                label: 'Expressive',
-                svgPath:
-                  'M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z',
-              },
-              {
-                value: 'standard',
-                label: 'Standard',
-                svgPath: 'M13 3L4 14h7v7l9-11h-7V3z',
-              },
-            ]"
-            @update:model-value="onMotionChange"
-          />
         </div>
       </div>
     </section>
@@ -227,8 +97,8 @@
           info
         </span>
         <span>
-          Extra system-wide hiding applied on startup and automatically restored when turned off.
-          Leave off if another hiding module already handles these.
+          Applied at boot via resetprop and restored automatically when toggled off. Leave off if
+          another root-hiding module manages these properties.
         </span>
       </div>
 
@@ -237,7 +107,7 @@
           <div class="set-copy">
             <span class="t-title-sm set-title">Hide Unlocked Bootloader</span>
             <span class="t-body-sm set-sub">
-              Makes banking and security apps see a locked, verified phone.
+              Spoof verifiedbootstate, flash.locked &amp; vbmeta properties
             </span>
           </div>
           <M3Switch
@@ -250,14 +120,14 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Normal Security Status</span>
+            <span class="t-title-sm set-title">Spoof SELinux &amp; Boot Properties</span>
             <span class="t-body-sm set-sub">
-              Hides modified system security and startup flags from strict apps.
+              Hide debuggable, secure, and modified boot security flags
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Normal Security Status"
+            aria-label="Spoof SELinux and Boot Properties"
             :model-value="Boolean(configStore.config.stealth_selinux)"
             @update:model-value="onToggleStealth('stealth_selinux', $event)"
           />
@@ -265,14 +135,14 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Hide USB Debugging</span>
+            <span class="t-title-sm set-title">Hide ADB / USB Debugging</span>
             <span class="t-body-sm set-sub">
-              Hides PC debugging status from apps. Turn off when connecting to a computer.
+              Mask USB debug properties from apps (disable when using ADB)
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Hide USB Debugging"
+            aria-label="Hide ADB and USB Debugging"
             :model-value="Boolean(configStore.config.stealth_adb_usb)"
             @update:model-value="onToggleStealth('stealth_adb_usb', $event)"
           />
@@ -280,14 +150,14 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Hide Custom ROM &amp; Emulator Traces</span>
+            <span class="t-title-sm set-title">Hide Emulator &amp; Custom ROM Traces</span>
             <span class="t-body-sm set-sub">
-              Removes custom ROM and emulator clues so your phone looks like stock software.
+              Clear QEMU, LineageOS, and custom ROM property indicators
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Hide Custom ROM and Emulator Traces"
+            aria-label="Hide Emulator and Custom ROM Traces"
             :model-value="Boolean(configStore.config.stealth_anti_emulator)"
             @update:model-value="onToggleStealth('stealth_anti_emulator', $event)"
           />
@@ -295,23 +165,23 @@
       </div>
     </section>
 
-    <!-- 3. Safety & Recovery -->
+    <!-- 3. Boot-Guard & Recovery -->
     <section class="m3-section" aria-labelledby="sec-safety">
       <div class="m3-section-header">
-        <span id="sec-safety" class="t-label-sm m3-section-kicker">Safety &amp; Recovery</span>
+        <span id="sec-safety" class="t-label-sm m3-section-kicker">Boot-Guard &amp; Recovery</span>
       </div>
 
       <div class="m3-group">
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Auto-Recovery Protection</span>
+            <span class="t-title-sm set-title">Boot-Guard</span>
             <span class="t-body-sm set-sub">
-              Automatically pauses HollowX if your phone fails to start twice
+              Automatically enter safe_mode after 2 consecutive incomplete boots
             </span>
           </div>
           <M3Switch
             size="md"
-            aria-label="Auto-Recovery Protection"
+            aria-label="Boot-Guard"
             :model-value="ssaidStore.bootGuardEnabled"
             @update:model-value="onToggleBootGuard"
           />
@@ -323,8 +193,10 @@
           @click="navStore.requestHealthSheet()"
         >
           <div class="set-copy">
-            <span class="t-title-sm set-title">Protection Status &amp; Activity Logs</span>
-            <span class="t-body-sm set-sub">Check profile notices and recent activity</span>
+            <span class="t-title-sm set-title">Boot-Guard Status &amp; Module Logs</span>
+            <span class="t-body-sm set-sub"
+              >Inspect config audit, hollowx.log &amp; bootguard log</span
+            >
           </div>
           <span
             class="material-symbols-outlined set-chev"
@@ -337,9 +209,9 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Restore Original App IDs</span>
+            <span class="t-title-sm set-title">Restore Stock Android IDs (SSAID)</span>
             <span class="t-body-sm set-sub">
-              Reset all Private App IDs back to your phone defaults
+              Revert all per-app SSAID edits back to original backup
             </span>
           </div>
           <button
@@ -354,8 +226,8 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Reset All Settings</span>
-            <span class="t-body-sm set-sub">Clear saved profiles and app customizations</span>
+            <span class="t-title-sm set-title">Reset Config</span>
+            <span class="t-body-sm set-sub">Reset config.toml to clean defaults</span>
           </div>
           <button
             type="button"
@@ -378,9 +250,7 @@
         <div class="m3-group-item set-row">
           <div class="set-copy">
             <span class="t-title-sm set-title">Backup &amp; Restore</span>
-            <span class="t-body-sm set-sub">
-              Save or restore your profiles, app settings, and Private IDs
-            </span>
+            <span class="t-body-sm set-sub">Export or restore profiles, app rules, and SSAIDs</span>
           </div>
           <div class="m3-connected-group backup-actions">
             <button
@@ -409,10 +279,8 @@
 
         <div class="m3-group-item set-row">
           <div class="set-copy">
-            <span class="t-title-sm set-title">Import from Firmware File</span>
-            <span class="t-body-sm set-sub">
-              Create a phone profile from a build.prop or ROM ZIP file
-            </span>
+            <span class="t-title-sm set-title">Import build.prop / ROM ZIP</span>
+            <span class="t-body-sm set-sub">Convert a firmware dump into a reusable profile</span>
           </div>
           <button type="button" class="st-pill-btn st-pill-btn--tonal" @click="triggerConvertFile">
             Import
@@ -435,7 +303,7 @@
         >
           <div class="set-copy">
             <span class="t-title-sm set-title">Advanced Options</span>
-            <span class="t-body-sm set-sub">Extra root isolation and diagnostic logging</span>
+            <span class="t-body-sm set-sub">Denylist unmount &amp; debug logging</span>
           </div>
           <span
             class="material-symbols-outlined set-chev"
@@ -451,14 +319,14 @@
           <div v-if="showAdvanced" class="adv-sub-group">
             <div class="m3-group-item set-row">
               <div class="set-copy">
-                <span class="t-title-sm set-title">Extra Root Isolation by Default</span>
+                <span class="t-title-sm set-title">Force Denylist Unmount by Default</span>
                 <span class="t-body-sm set-sub">
-                  Apply stronger hiding automatically for all customized apps
+                  Apply force_denylist_unmount automatically on spoofed apps
                 </span>
               </div>
               <M3Switch
                 size="md"
-                aria-label="Extra Root Isolation by Default"
+                aria-label="Force Denylist Unmount by Default"
                 :model-value="Boolean(configStore.config.default_force_denylist_unmount)"
                 @update:model-value="onToggleDefaultUnmount"
               />
@@ -466,14 +334,14 @@
 
             <div class="m3-group-item set-row">
               <div class="set-copy">
-                <span class="t-title-sm set-title">Diagnostic Logging</span>
+                <span class="t-title-sm set-title">Debug Logging</span>
                 <span class="t-body-sm set-sub"
-                  >Save detailed troubleshooting logs for support</span
+                  >Write verbose Zygisk/companion traces to hollowx.log</span
                 >
               </div>
               <M3Switch
                 size="md"
-                aria-label="Diagnostic Logging"
+                aria-label="Debug Logging"
                 :model-value="Boolean(configStore.config.debug)"
                 @update:model-value="onToggleDebug"
               />
@@ -483,50 +351,42 @@
       </div>
     </section>
 
-    <!-- 5. About HollowX Card -->
+    <!-- 5. About HollowX -->
     <article class="about-card">
       <div class="about-top">
         <M3ShapeBadge
-          shape="softBurst"
-          :size="54"
+          shape="cookie9"
+          :size="44"
           bg="var(--md-primary-container)"
           fg="var(--md-on-primary-container)"
-          animated
-          slow-spin
         >
           <span
             class="material-symbols-outlined is-filled"
-            style="font-size: 25px"
+            style="font-size: 22px"
             aria-hidden="true"
           >
             shield_person
           </span>
         </M3ShapeBadge>
         <div class="set-copy">
-          <h2 class="t-headline-md set-heading">HollowX</h2>
-          <p class="t-body-sm set-sub">
-            {{ configStore.moduleVersion || 'v2.0.3' }} • Device Identity &amp; Privacy
-          </p>
+          <h2 class="t-title-md set-heading">HollowX</h2>
+          <p class="t-mono-sm set-sub">{{ cleanVersion }}</p>
         </div>
       </div>
       <div class="about-pills">
-        <span class="about-pill t-mono-sm">54,827 Phones</span>
+        <span class="about-pill t-mono-sm">54,827 Devices</span>
         <span class="about-pill t-mono-sm">1,670 Carriers</span>
-        <span class="about-pill t-mono-sm">Browser Privacy</span>
-        <span class="about-pill t-mono-sm">Streaming HD</span>
-        <span class="about-pill t-mono-sm">Auto-Recovery</span>
+        <span class="about-pill t-mono-sm">Per-App SSAID</span>
+        <span class="about-pill t-mono-sm">Widevine DRM</span>
+        <span class="about-pill t-mono-sm">Boot-Guard</span>
         <span class="about-pill t-mono-sm">Global + Per-App</span>
       </div>
     </article>
 
-    <M3Sheet
-      v-model="resetConfirmOpen"
-      title="Reset All Settings"
-      subtitle="Return to clean defaults"
-    >
+    <M3Sheet v-model="resetConfirmOpen" title="Reset Config">
       <p class="t-body-md reset-copy">
-        This clears all app customizations and saved profiles, returning HollowX to its clean
-        default state (Main Profile off).
+        This clears all per-app overrides and saved profiles, returning config.toml to clean
+        defaults with Global Spoof off.
       </p>
       <template #footer>
         <button
@@ -560,8 +420,8 @@ import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useSsaidStore } from '../stores/ssaid'
 import { useNavigationStore } from '../stores/navigation'
-import type { Config, ContrastLevel, MotionScheme, Settings, ShapeScale } from '../types'
-import { ACCENT_SEEDS, FONT_OPTIONS } from '../utils/theme'
+import type { Config, Settings, SurfaceStyle } from '../types'
+import { ACCENT_SEEDS } from '../utils/theme'
 import { onColorFor } from '../utils/m3eColor'
 import {
   convertPropertyTextToTemplate,
@@ -583,8 +443,13 @@ const showAdvanced = ref(false)
 const convertInput = ref<{ click: () => void; value: string } | null>(null)
 const backupInput = ref<{ click: () => void; value: string } | null>(null)
 
+const cleanVersion = computed(() => {
+  const raw = (configStore.moduleVersion || 'v2.0.3').trim()
+  const match = raw.match(/^(v?\d+\.\d+(?:\.\d+)?)/i)
+  return match ? match[1] : raw.split(/[\s(-]/)[0] || 'v2.0.3'
+})
+
 const activeSeedLabel = computed(() => {
-  if (settingsStore.accentSeed === 'custom') return settingsStore.customSeedHex
   const found = ACCENT_SEEDS.find((s) => s.id === settingsStore.accentSeed)
   return found ? found.label : 'Teal'
 })
@@ -593,23 +458,8 @@ function onThemeChange(val: string) {
   settingsStore.setTheme(val as Settings['theme'])
 }
 
-function onCustomSeedInput(e: Event) {
-  const input = e.target as unknown as { value?: string }
-  if (input?.value) {
-    settingsStore.setCustomSeedHex(input.value)
-  }
-}
-
-function onContrastChange(val: string) {
-  settingsStore.setContrast(val as ContrastLevel)
-}
-
-function onShapeScaleChange(val: string) {
-  settingsStore.setShapeScale(val as ShapeScale)
-}
-
-function onMotionChange(val: string) {
-  settingsStore.setMotionScheme(val as MotionScheme)
+function onSurfaceChange(val: string) {
+  settingsStore.setSurfaceStyle(val === 'solid' ? 'solid' : ('glass' as SurfaceStyle))
 }
 
 async function onToggleStealth(
@@ -621,13 +471,13 @@ async function onToggleStealth(
     if (!liveSynced) {
       showToast(
         next
-          ? 'Saved — live apply failed; restart phone to apply'
-          : 'Saved — live restore failed; restart phone to restore original state',
+          ? 'Saved — live apply failed; reboot to apply'
+          : 'Saved — live restore failed; reboot to restore',
         'error'
       )
       return
     }
-    showToast(next ? 'Stealth protection turned on' : 'Turned off — original state restored')
+    showToast(next ? 'Stealth prop enabled' : 'Stealth prop disabled — restored')
   } catch {
     showToast('Could not update stealth setting', 'error')
   }
@@ -636,9 +486,9 @@ async function onToggleStealth(
 async function onToggleBootGuard(next: boolean) {
   try {
     await ssaidStore.setBootGuard(next)
-    showToast(next ? 'Auto-Recovery enabled' : 'Auto-Recovery disabled')
+    showToast(next ? 'Boot-Guard enabled' : 'Boot-Guard disabled')
   } catch {
-    showToast('Could not update Auto-Recovery', 'error')
+    showToast('Could not update Boot-Guard', 'error')
   }
 }
 
@@ -646,9 +496,9 @@ async function onRestoreSsaid() {
   restoringSsaid.value = true
   try {
     await ssaidStore.restoreAll()
-    showToast('Original App IDs restored — restart phone to apply', 'success')
+    showToast('Original Android IDs (SSAID) restored — reboot to apply', 'success')
   } catch {
-    showToast('Could not restore App IDs', 'error')
+    showToast('Could not restore Android IDs (SSAID)', 'error')
   } finally {
     restoringSsaid.value = false
   }
@@ -659,9 +509,9 @@ async function confirmResetConfig() {
   try {
     await configStore.resetToDefaultConfig()
     resetConfirmOpen.value = false
-    showToast('All settings reset to clean defaults', 'success')
+    showToast('Config reset to clean defaults', 'success')
   } catch {
-    showToast('Could not reset settings', 'error')
+    showToast('Could not reset config', 'error')
   } finally {
     resettingConfig.value = false
   }
@@ -670,7 +520,7 @@ async function confirmResetConfig() {
 async function onToggleDefaultUnmount(next: boolean) {
   try {
     await configStore.setDefaultForceDenylistUnmount(next)
-    showToast(next ? 'Extra root isolation enabled' : 'Extra root isolation disabled')
+    showToast(next ? 'Force denylist unmount enabled' : 'Force denylist unmount disabled')
   } catch {
     showToast('Could not update setting', 'error')
   }
@@ -679,9 +529,9 @@ async function onToggleDefaultUnmount(next: boolean) {
 async function onToggleDebug(next: boolean) {
   try {
     await configStore.setDebug(next)
-    showToast(next ? 'Diagnostic logging enabled' : 'Diagnostic logging disabled')
+    showToast(next ? 'Debug logging enabled' : 'Debug logging disabled')
   } catch {
-    showToast('Could not update diagnostic logging', 'error')
+    showToast('Could not update debug logging', 'error')
   }
 }
 
@@ -769,19 +619,22 @@ async function onRestoreBackupFile(e: Event) {
 
 <style scoped>
 .set-block-row {
-  padding: 15px 16px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .set-callout {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 11px 13px;
   border-radius: var(--md-shape-md);
-  background: var(--md-surface-container);
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
   color: var(--md-on-surface-variant);
   line-height: 1.45;
 }
@@ -800,152 +653,76 @@ async function onRestoreBackupFile(e: Event) {
 }
 
 .seed-hex-pill {
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
   flex-shrink: 0;
 }
 
-.seed-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.seed-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.seed-dot {
-  position: relative;
-  width: 42px;
-  height: 42px;
+.seed-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container);
+  border: 1.5px solid transparent;
+  transition:
+    background var(--dur-state) var(--ease-state),
+    border-color var(--dur-state) var(--ease-state),
+    transform var(--dur-spring-fast) var(--ease-spring-fast);
+}
+
+.seed-pill:active {
+  transform: scale(0.95);
+}
+
+.seed-pill.is-selected {
+  background: var(--md-primary-container-soft);
+  border-color: var(--md-primary);
+}
+
+.seed-swatch {
+  width: 30px;
+  height: 30px;
   border-radius: var(--md-shape-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2.5px solid transparent;
-  cursor: pointer;
   transition:
-    transform var(--dur-spring) var(--ease-spring),
-    border-color var(--dur-state) var(--ease-state),
-    border-radius var(--dur-spring) var(--ease-spring);
+    border-radius var(--dur-spring) var(--ease-spring),
+    transform var(--dur-spring) var(--ease-spring);
 }
 
-.seed-dot:hover {
-  transform: scale(1.07);
-}
-
-.seed-dot:active {
-  transform: scale(0.92);
-}
-
-.seed-dot.is-selected {
-  border-color: var(--md-on-surface);
-  border-radius: 14px;
+.seed-pill.is-selected .seed-swatch {
+  border-radius: 10px;
   transform: scale(1.06);
-}
-
-.seed-dot--custom {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
-}
-
-.seed-color-input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
 }
 
 .seed-check {
   color: inherit;
-  pointer-events: none;
   animation: m3-pop-in var(--dur-spring-fast) var(--ease-spring-fast) both;
 }
 
-.font-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.font-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--md-shape-md);
-  background: var(--md-surface-container);
-  border: 1.5px solid transparent;
-  text-align: left;
-  transition:
-    background var(--dur-state) var(--ease-state),
-    border-color var(--dur-state) var(--ease-state),
-    border-radius var(--dur-spring) var(--ease-spring),
-    transform var(--dur-spring-fast) var(--ease-spring-fast);
-}
-
-.font-card:hover {
-  background: var(--md-surface-container-high);
-}
-
-.font-card:active {
-  transform: scale(0.97);
-}
-
-.font-card.is-selected {
-  background: var(--md-primary-container-soft);
-  border-color: var(--md-primary);
-  border-radius: var(--md-shape-lg);
-}
-
-.font-sample {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--md-surface-container-high);
+.seed-label {
   color: var(--md-on-surface);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  font-weight: 700;
-  flex-shrink: 0;
-  transition:
-    background var(--dur-state) var(--ease-state),
-    color var(--dur-state) var(--ease-state),
-    border-radius var(--dur-spring) var(--ease-spring);
-}
-
-.font-card.is-selected .font-sample {
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-  border-radius: var(--md-shape-full);
-}
-
-.font-meta {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.font-name {
-  color: var(--md-on-surface);
-}
-
-.font-desc {
-  color: var(--md-on-surface-variant);
-  font-size: 11.5px;
 }
 
 .set-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 12px 15px;
 }
 
 .set-action-row {
@@ -954,12 +731,12 @@ async function onRestoreBackupFile(e: Event) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 12px 15px;
   text-align: left;
 }
 
 .set-action-row:hover {
-  background: var(--md-surface-container);
+  background: var(--surface-card-hover);
 }
 
 .adv-sub-group {
@@ -1010,18 +787,21 @@ async function onRestoreBackupFile(e: Event) {
 
 .about-card {
   border-radius: var(--md-shape-lg);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
-  padding: 18px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .about-top {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .about-pills {
@@ -1031,7 +811,7 @@ async function onRestoreBackupFile(e: Event) {
 }
 
 .about-pill {
-  padding: 5px 11px;
+  padding: 4px 10px;
   border-radius: var(--md-shape-full);
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);

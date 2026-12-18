@@ -3,8 +3,13 @@
 // Device Faker: https://github.com/Seyud/device_faker
 
 import { exec, listPackages, getPackagesInfo, pm, io } from 'kernelsu-alt'
-import { normalizePackageName, parsePackageUser } from './package'
-import type { InstalledApp } from '../types'
+import {
+  classifyUserProfile,
+  formatUserProfileLabel,
+  normalizePackageName,
+  parsePackageUser,
+} from './package'
+import type { InstalledApp, UserProfileKind } from '../types'
 
 /**
  * 旧版兼容清单（TODO：确认最低支持 manager 版本后整体删除）
@@ -381,10 +386,15 @@ async function fetchPackageInfos(packageNames: string[]): Promise<KernelSUPackag
 function toInstalledApp(
   packageName: string,
   index: PackageInfoIndex,
-  options: GetAppsInfoOptions = {}
+  options: GetAppsInfoOptions = {},
+  userMeta?: Map<number, AndroidUserMeta>
 ): InstalledApp {
   const { fallbackType, assumeInstalled = false } = options
   const { base, userId } = parsePackageUser(packageName)
+  const meta = userMeta?.get(userId)
+  const userProfileKind: UserProfileKind =
+    meta?.kind ?? classifyUserProfile(userId, meta?.name, meta?.flagsHex)
+  const userProfileLabel = formatUserProfileLabel(userProfileKind, userId)
 
   // 优先精确命中该用户实例；分身自身没有条目时回退到该包跨用户条目（元数据继承）
   const displayInfo = index.perInstance.get(`${base}@${userId}`) ?? index.perBase.get(base)
@@ -399,36 +409,67 @@ function toInstalledApp(
     isSystem:
       displayInfo?.isSystem ??
       (fallbackType === 'system' ? true : fallbackType === 'user' ? false : undefined),
+    userId,
+    userProfileKind,
+    userProfileLabel,
   }
 }
 
-// 模块级缓存：设备上的全部用户 ID
+interface AndroidUserMeta {
+  id: number
+  name: string
+  flagsHex: string
+  kind: UserProfileKind
+}
+
+// 模块级缓存：设备上的全部用户 ID 及元数据
 let cachedUserIds: number[] | null = null
+let cachedUserMeta: Map<number, AndroidUserMeta> | null = null
+
+async function getUserMetaMap(): Promise<Map<number, AndroidUserMeta>> {
+  if (cachedUserMeta !== null) {
+    return cachedUserMeta
+  }
+
+  const map = new Map<number, AndroidUserMeta>()
+  try {
+    const output = await execCommand('pm list users')
+    const regex = /UserInfo\{(\d+):([^:}]+):([0-9a-fA-F]+)\}/g
+    let match: RegExpExecArray | null
+    while ((match = regex.exec(output)) !== null) {
+      const id = Number(match[1])
+      const name = match[2].trim()
+      const flagsHex = match[3]
+      map.set(id, {
+        id,
+        name,
+        flagsHex,
+        kind: classifyUserProfile(id, name, flagsHex),
+      })
+    }
+  } catch {
+    // fallback to userId heuristics
+  }
+
+  if (!map.has(0)) {
+    map.set(0, { id: 0, name: 'Owner', flagsHex: '13', kind: 'personal' })
+  }
+  cachedUserMeta = map
+  return map
+}
 
 /**
  * 枚举设备上所有用户 ID（经 pm list users），结果缓存。
  * 失败或无用户时安全降级返回 [0]。
- *
- * TODO(legacy-compat): 仅旧路径使用；`pm` 接口的 `userId` 字段已包含该信息，可删除。
  */
 async function getUserIds(): Promise<number[]> {
   if (cachedUserIds !== null) {
     return cachedUserIds
   }
 
-  try {
-    const output = await execCommand('pm list users')
-    const ids: number[] = []
-    const regex = /UserInfo\{(\d+):/g
-    let match: RegExpExecArray | null
-    while ((match = regex.exec(output)) !== null) {
-      ids.push(Number(match[1]))
-    }
-    cachedUserIds = ids.length > 0 ? ids : [0]
-  } catch {
-    cachedUserIds = [0]
-  }
-
+  const map = await getUserMetaMap()
+  const ids = Array.from(map.keys())
+  cachedUserIds = ids.length > 0 ? ids : [0]
   return cachedUserIds
 }
 
@@ -499,9 +540,13 @@ export async function getAppsInfo(packageNames: string[], options: GetAppsInfoOp
 
   // pm / 旧 getPackagesInfo 都只认裸包名：传 base 名一次拿到该包在所有用户下的条目。
   const basePackages = Array.from(new Set(uniquePackages.map((pkg) => parsePackageUser(pkg).base)))
-  const index = buildPackageInfoIndex(await fetchPackageInfos(basePackages))
+  const [rawInfos, userMeta] = await Promise.all([
+    fetchPackageInfos(basePackages),
+    getUserMetaMap(),
+  ])
+  const index = buildPackageInfoIndex(rawInfos)
 
-  return uniquePackages.map((packageName) => toInstalledApp(packageName, index, options))
+  return uniquePackages.map((packageName) => toInstalledApp(packageName, index, options, userMeta))
 }
 
 /**
@@ -517,7 +562,8 @@ async function loadInstalledAppsViaPm(type: PackageQueryType): Promise<Installed
       return null
     }
 
-    const index = buildPackageInfoIndex(await fetchPackageInfos(names))
+    const [rawInfos, userMeta] = await Promise.all([fetchPackageInfos(names), getUserMetaMap()])
+    const index = buildPackageInfoIndex(rawInfos)
     if (index.perInstance.size === 0) {
       return null
     }
@@ -536,7 +582,7 @@ async function loadInstalledAppsViaPm(type: PackageQueryType): Promise<Installed
     }
 
     return Array.from(instances).map((pkg) =>
-      toInstalledApp(pkg, index, { fallbackType: type, assumeInstalled: true })
+      toInstalledApp(pkg, index, { fallbackType: type, assumeInstalled: true }, userMeta)
     )
   } catch {
     return null

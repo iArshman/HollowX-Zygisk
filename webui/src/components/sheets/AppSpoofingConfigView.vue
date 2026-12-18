@@ -14,7 +14,16 @@
           </span>
         </button>
         <div class="cfg-header-titles">
-          <h1 class="t-headline-md cfg-title truncate">{{ app.appName }}</h1>
+          <div class="cfg-title-row">
+            <h1 class="t-headline-md cfg-title truncate">{{ app.appName }}</h1>
+            <span
+              v-if="app.userProfileKind && app.userProfileKind !== 'personal'"
+              class="cfg-profile-badge t-label-sm"
+              :class="`cfg-profile-badge--${app.userProfileKind}`"
+            >
+              {{ app.userProfileLabel }}
+            </span>
+          </div>
           <p class="t-mono-md cfg-pkg truncate">{{ app.packageName }}</p>
         </div>
       </div>
@@ -35,9 +44,9 @@
 
     <!-- Main Config Content -->
     <main class="cfg-main m3-stagger">
-      <!-- 1. Identity Source: Main Profile vs Custom Phone -->
+      <!-- 1. Spoof Mode: Global vs Per-App -->
       <section class="cfg-section">
-        <span class="t-label-md cfg-kicker">PHONE IDENTITY</span>
+        <span class="t-label-md cfg-kicker">SPOOF TARGET</span>
         <div class="src-grid">
           <button
             type="button"
@@ -54,7 +63,7 @@
               {{ identitySource === 'global' ? 'check_circle' : 'public' }}
             </span>
             <div class="src-text">
-              <div class="t-title-sm src-title truncate">Main Profile</div>
+              <div class="t-title-sm src-title truncate">Global Spoof</div>
               <div class="t-body-sm src-sub truncate">{{ globalModelSubtitle }}</div>
             </div>
           </button>
@@ -74,28 +83,28 @@
               {{ identitySource === 'custom' ? 'check_circle' : 'smartphone' }}
             </span>
             <div class="src-text">
-              <div class="t-title-sm src-title truncate">Custom Phone</div>
-              <div class="t-body-sm src-sub truncate">Just for this app</div>
+              <div class="t-title-sm src-title truncate">Per-App Spoof</div>
+              <div class="t-body-sm src-sub truncate">Custom for this app</div>
             </div>
           </button>
         </div>
 
-        <!-- Global Bypass Toggle (visible only in Main Profile mode when Global is active) -->
+        <!-- Global Exclusion Toggle (visible only in Global mode when Global Spoof is active) -->
         <article
           v-if="identitySource === 'global' && configStore.isGlobalEnabled"
           class="cfg-card bypass-card"
         >
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Use Real Phone Instead</span>
+              <span class="t-title-sm copy-title">Exclude from Global Spoof</span>
               <span class="t-body-sm copy-sub">
-                Let this app see your real device instead of your Main Profile.
+                Expose your real device properties to this app instead of Global Spoof.
               </span>
             </div>
             <M3Switch
               v-model="excludeFromGlobal"
               size="md"
-              aria-label="Use real phone instead of Main Profile"
+              aria-label="Exclude from Global Spoof"
             />
           </div>
         </article>
@@ -122,7 +131,7 @@
                 </span>
               </M3ShapeBadge>
               <div class="selected-titles">
-                <span class="t-label-md selected-kicker">DISGUISED AS</span>
+                <span class="t-label-md selected-kicker">SPOOFING AS</span>
                 <h2 class="t-title-md selected-name truncate">{{ selectedPhoneLabel }}</h2>
               </div>
             </div>
@@ -135,37 +144,37 @@
             </button>
           </header>
 
-          <!-- Full Phone vs Private ID Only -->
+          <!-- Full Device vs SSAID Only -->
           <div class="mode-block">
-            <span class="t-label-md field-label">Protection Mode</span>
+            <span class="t-label-md field-label">Spoof Scope</span>
             <M3Segmented
               v-model="appMode"
               :options="[
-                { value: 'full', label: 'Full Phone' },
-                { value: 'device-id', label: 'Private ID Only' },
+                { value: 'full', label: 'Full Device' },
+                { value: 'device-id', label: 'SSAID Only' },
               ]"
               variant="primary"
             />
             <p class="t-body-sm mode-hint">
               {{
                 appMode === 'full'
-                  ? 'Disguises phone model, privacy shields, and Private App ID.'
-                  : 'Keeps your real phone, only gives this app a fresh Private ID.'
+                  ? 'Spoofs device properties, anti-leak flags, and Android ID (SSAID).'
+                  : 'Keeps real device props and overrides only Android ID (SSAID).'
               }}
             </p>
           </div>
         </article>
 
-        <!-- 3. Unified Private App ID -->
+        <!-- 3. Android ID (SSAID) -->
         <article class="cfg-card">
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="t-title-md copy-title">Private App ID</span>
+              <span class="t-title-md copy-title">Android ID (SSAID)</span>
               <span class="t-body-sm copy-sub">
                 {{
                   appMode === 'device-id'
-                    ? 'Gives this app its own unique Android ID so it cannot recognize your device (restart once to apply).'
-                    : 'Gives this app its own unique Android ID — applies right away on relaunch.'
+                    ? 'Assigns a unique 16-hex SSAID to this package (reboot required for SSAID-only mode).'
+                    : 'Assigns a unique 16-hex Android ID — applies immediately on relaunch and persists via Boot-Guard.'
                 }}
               </span>
             </div>
@@ -173,7 +182,7 @@
               size="md"
               :model-value="appMode === 'device-id' ? true : ssaidEnabled"
               :disabled="appMode === 'device-id'"
-              aria-label="Enable Private App ID"
+              aria-label="Enable Android ID (SSAID)"
               @update:model-value="onToggleSsaid"
             />
           </div>
@@ -183,8 +192,8 @@
               v-model="ssaidHex"
               type="text"
               maxlength="16"
-              placeholder="16-character private ID"
-              aria-label="Private App ID value"
+              placeholder="16-char hex SSAID"
+              aria-label="Android ID (SSAID) value"
               class="st-input ssaid-input t-mono-md"
             />
             <button
@@ -192,23 +201,23 @@
               class="st-pill-btn st-pill-btn--secondary ssaid-btn"
               @click="onGeneratePrivateId"
             >
-              New ID
+              Randomize
             </button>
           </div>
           <p
             v-if="(ssaidEnabled || appMode === 'device-id') && ssaidHex && !isValidSsaid(ssaidHex)"
             class="t-body-sm err-note"
           >
-            Must be 16 letters/numbers (0-9, a-f).
+            Must be 16 hex characters (0-9, a-f).
           </p>
         </article>
 
-        <!-- 4. Privacy Shields (Plain-English Toggles) -->
+        <!-- 4. Anti-Leak & Spoof Flags -->
         <article v-if="appMode === 'full'" class="cfg-card">
           <header class="card-head">
             <div>
-              <h2 class="t-title-md card-title">Privacy Shields</h2>
-              <p class="t-body-sm card-sub">Simple one-tap protections for this app</p>
+              <h2 class="t-title-md card-title">Spoof &amp; Anti-Leak Flags</h2>
+              <p class="t-body-sm card-sub">Per-app environment overrides</p>
             </div>
           </header>
 
@@ -216,7 +225,7 @@
             <div class="toggle-copy">
               <span class="t-title-sm copy-title">Hide VPN</span>
               <span class="t-body-sm copy-sub">
-                Stops this app from knowing you are connected to a VPN
+                Mask active VPN transport flags from this package
               </span>
             </div>
             <M3Switch v-model="form.hide_vpn" size="md" aria-label="Hide VPN" />
@@ -226,7 +235,7 @@
             <div class="toggle-copy">
               <span class="t-title-sm copy-title">Hide Developer Mode</span>
               <span class="t-body-sm copy-sub">
-                Hides USB debugging and developer options from this app
+                Hide ADB and Developer Options status from this package
               </span>
             </div>
             <M3Switch v-model="form.hide_adb" size="md" aria-label="Hide Developer Mode" />
@@ -234,44 +243,44 @@
 
           <div class="toggle-row adv-switch-row">
             <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Browser &amp; Web Privacy</span>
+              <span class="t-title-sm copy-title">Browser Fingerprint Spoof</span>
               <span class="t-body-sm copy-sub">
-                Protects against browser fingerprinting and hides hardware clues
+                Align WebView / browser GPU, UA, and hardware clues with the spoofed device
               </span>
             </div>
             <M3Switch
               :model-value="form.browser_spoof"
               size="md"
-              aria-label="Browser and Web Privacy"
+              aria-label="Browser Fingerprint Spoof"
               @update:model-value="onToggleBrowserSpoof"
             />
           </div>
 
           <div class="toggle-row adv-switch-row">
             <div class="toggle-copy">
-              <span class="t-title-sm copy-title">Pretend Installed from Play Store</span>
+              <span class="t-title-sm copy-title">Spoof Play Store Installer</span>
               <span class="t-body-sm copy-sub">
-                Makes sideloaded apps appear installed from Google Play
+                Report com.android.vending as the installer package
               </span>
             </div>
             <M3Switch
               v-model="spoofInstallerPlay"
               size="md"
-              aria-label="Pretend installed from Play Store"
+              aria-label="Spoof Play Store Installer"
             />
           </div>
 
           <div class="mode-block">
-            <span class="t-label-md field-label">Streaming Quality (Widevine)</span>
+            <span class="t-label-md field-label">Widevine DRM Level</span>
             <M3Segmented
               v-model="drmLevel"
               :options="[
                 { value: '', label: 'Default' },
-                { value: 'L1', label: 'HD (L1)' },
-                { value: 'L3', label: 'Standard (L3)' },
+                { value: 'L1', label: 'Widevine L1' },
+                { value: 'L3', label: 'Widevine L3' },
               ]"
             />
-            <p class="t-body-sm mode-hint">Helps fix HD playback issues in streaming apps.</p>
+            <p class="t-body-sm mode-hint">Override reported Widevine security level.</p>
           </div>
         </article>
 
@@ -792,7 +801,7 @@
         :disabled="saving"
         @click="onUseGlobal"
       >
-        Reset to Main
+        Reset Override
       </button>
       <button
         type="button"
@@ -806,7 +815,7 @@
 
     <DevicePickerSheet
       v-model="devicePickerOpen"
-      title="Choose Phone for App"
+      title="Select Device to Spoof"
       @select="onPickDevice"
     />
 
@@ -927,15 +936,15 @@ const carrier = reactive<CarrierState>({
 })
 
 const globalModelSubtitle = computed(() => {
-  if (!configStore.isGlobalEnabled) return 'Real Phone'
-  return configStore.getGlobalDeviceSummary() || 'Main Profile'
+  if (!configStore.isGlobalEnabled) return 'Off (Real Device)'
+  return configStore.getGlobalDeviceSummary() || 'Global Spoof'
 })
 
 const selectedPhoneLabel = computed(() => {
   if (selectedTemplateName.value) return selectedTemplateName.value
   if (form.marketname) return form.marketname
   if (form.model) return form.model
-  return 'Custom Phone'
+  return 'Custom Device'
 })
 
 const hasCarrier = computed(() => hasCarrierState(carrier))
@@ -1132,7 +1141,7 @@ function hydrateFromStore(pkg: string) {
   } else if (ssaidEntry) {
     identitySource.value = 'custom'
     appMode.value = 'device-id'
-    selectedTemplateName.value = 'Private ID Only'
+    selectedTemplateName.value = 'SSAID Only'
     applyDeviceInfoToForm(null)
   } else {
     identitySource.value = 'global'
@@ -1197,7 +1206,7 @@ function onToggleBrowserSpoof(next: boolean) {
   if (next && (!form.hide_vpn || !form.hide_adb)) {
     form.hide_vpn = true
     form.hide_adb = true
-    showToast('Browser Privacy turned on (VPN & Dev Mode also hidden)', 'success')
+    showToast('Browser Fingerprint Spoof enabled (Hide VPN & Dev Mode on)', 'success')
   }
 }
 
@@ -1316,7 +1325,7 @@ async function onUseGlobal() {
     if (ssaidStore.targets.some((t) => t.package === pkg)) {
       await ssaidStore.removeTarget(pkg)
     }
-    showToast(`${props.app.appName} now uses Main Profile`, 'success')
+    showToast(`${props.app.appName} override cleared`, 'success')
     navStore.closeAppConfig()
   } catch (err) {
     showToast(err instanceof Error ? err.message : 'Failed to reset app', 'error')
@@ -1331,7 +1340,7 @@ async function onSaveAndApply() {
     identitySource.value === 'custom' && (appMode.value === 'device-id' || ssaidEnabled.value)
 
   if (wantSsaid && !isValidSsaid(ssaidHex.value)) {
-    showToast('Private App ID must be 16 letters/numbers (0-9, a-f)', 'error')
+    showToast('Android ID (SSAID) must be 16 hex characters (0-9, a-f)', 'error')
     return
   }
 
@@ -1345,8 +1354,8 @@ async function onSaveAndApply() {
       }
       showToast(
         excludeFromGlobal.value
-          ? `${props.app.appName} will use your real phone`
-          : `${props.app.appName} set to Main Profile`,
+          ? `${props.app.appName} excluded from Global Spoof`
+          : `${props.app.appName} uses Global Spoof`,
         'success'
       )
       navStore.closeAppConfig()
@@ -1359,12 +1368,12 @@ async function onSaveAndApply() {
     if (appMode.value === 'device-id') {
       await configStore.clearAppConfig(pkg)
       await ssaidStore.setTarget(pkg, ssaidHex.value.trim().toLowerCase())
-      showToast('Private App ID saved — restart phone once to apply', 'success')
+      showToast('Android ID (SSAID) saved — reboot once to apply', 'success')
       navStore.closeAppConfig()
       return
     }
 
-    // Sync unified Private App ID into instant live android_id as well so it works on relaunch!
+    // Sync unified Android ID (SSAID) into instant live android_id as well so it works on relaunch
     if (ssaidEnabled.value) {
       if (!hasGeneratorTokens(form.android_id)) {
         form.android_id = ssaidHex.value.trim().toLowerCase()
@@ -1429,9 +1438,10 @@ async function onRelaunch() {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--md-surface-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: var(--surface-topbar);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border-bottom: 1px solid var(--surface-card-border);
   padding: calc(14px + var(--safe-top)) 16px 12px;
   display: flex;
   align-items: center;
@@ -1452,9 +1462,35 @@ async function onRelaunch() {
   flex: 1;
 }
 
+.cfg-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .cfg-title {
   margin: 0;
   color: var(--md-on-surface);
+}
+
+.cfg-profile-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-weight: 600;
+}
+
+.cfg-profile-badge--work {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.cfg-profile-badge--clone {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 }
 
 .cfg-pkg {
@@ -1510,13 +1546,16 @@ async function onRelaunch() {
 
 .src-card {
   border-radius: var(--md-shape-md);
-  background: var(--md-surface-container-low);
-  padding: 13px 14px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  box-shadow: var(--surface-card-shadow);
+  padding: 12px 13px;
   display: flex;
   align-items: center;
   gap: 10px;
   text-align: left;
-  border: 1.5px solid var(--md-outline-subtle);
+  border: 1px solid var(--surface-card-border);
   transition:
     background var(--dur-spring) var(--ease-spring),
     border-color var(--dur-state) var(--ease-state),
@@ -1564,12 +1603,15 @@ async function onRelaunch() {
 
 .cfg-card {
   border-radius: var(--md-shape-lg);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
-  padding: 18px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 
 .bypass-card {
@@ -1810,10 +1852,10 @@ button.carrier-pill:active {
   z-index: 30;
   width: 100%;
   max-width: 640px;
-  background: var(--md-nav-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid var(--md-outline-subtle);
+  background: var(--surface-dock);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border-top: 1px solid var(--surface-card-border);
   padding: 12px 16px calc(12px + var(--safe-bottom));
   display: flex;
   align-items: center;

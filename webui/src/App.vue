@@ -179,6 +179,26 @@ onMounted(async () => {
   overflow-x: clip;
 }
 
+:root[data-surface='glass'] .app-root {
+  background:
+    radial-gradient(
+      95% 48% at 12% 0%,
+      color-mix(in srgb, var(--md-primary) 16%, transparent) 0%,
+      transparent 65%
+    ),
+    radial-gradient(
+      85% 42% at 92% 18%,
+      color-mix(in srgb, var(--md-tertiary) 13%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      90% 44% at 50% 100%,
+      color-mix(in srgb, var(--md-primary) 11%, transparent) 0%,
+      transparent 68%
+    ),
+    var(--md-surface);
+}
+
 .app-layout {
   min-height: 100dvh;
   width: 100%;
@@ -204,7 +224,7 @@ onMounted(async () => {
   bottom: 0;
   z-index: 30;
   pointer-events: none;
-  padding: 0 14px calc(12px + var(--safe-bottom));
+  padding: 0 14px calc(10px + var(--safe-bottom));
   display: flex;
   justify-content: center;
 }
@@ -213,13 +233,13 @@ onMounted(async () => {
   pointer-events: auto;
   width: 100%;
   max-width: 460px;
-  background: var(--md-nav-glass);
-  backdrop-filter: blur(24px) saturate(1.25);
-  -webkit-backdrop-filter: blur(24px) saturate(1.25);
-  border: 1px solid var(--md-outline-subtle);
+  background: var(--surface-dock);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
   border-radius: var(--md-shape-full);
-  box-shadow: var(--md-shadow-nav);
-  padding: 7px 10px;
+  box-shadow: var(--surface-card-shadow), var(--md-shadow-nav);
+  padding: 6px 8px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;

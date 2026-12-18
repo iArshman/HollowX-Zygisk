@@ -1,8 +1,7 @@
 <template>
   <M3Sheet
     :model-value="modelValue"
-    title="Protection &amp; Activity"
-    subtitle="Auto-Recovery, profile safety check &amp; logs"
+    title="Boot-Guard &amp; Logs"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <!-- 0. Config Health Warning -->
@@ -64,19 +63,19 @@
             </span>
           </M3ShapeBadge>
           <div>
-            <h3 class="t-title-md hl-title">Auto-Recovery Protection</h3>
+            <h3 class="t-title-md hl-title">Boot-Guard</h3>
             <p class="t-body-sm hl-sub">
               {{
                 ssaidStore.safeMode
-                  ? 'Safe Mode active — all phone disguise & stealth features are paused'
-                  : 'Monitors phone startup and pauses changes automatically if a boot issue occurs'
+                  ? 'Safe Mode active — all spoofing & stealth overrides are paused'
+                  : 'Tracks boot completion and triggers safe_mode after 2 consecutive failed boots'
               }}
             </p>
           </div>
         </div>
         <M3Switch
           size="md"
-          aria-label="Auto-Recovery Protection"
+          aria-label="Boot-Guard"
           :model-value="ssaidStore.bootGuardEnabled"
           @update:model-value="onToggleBootGuard"
         />
@@ -90,7 +89,7 @@
 
       <div v-if="ssaidStore.safeMode" class="hl-banner hl-banner--warn">
         <span class="t-body-sm">
-          HollowX paused protection after {{ ssaidStore.bootAttempts }} incomplete startup(s).
+          HollowX entered safe_mode after {{ ssaidStore.bootAttempts }} incomplete boot(s).
         </span>
         <button type="button" class="st-pill-btn st-pill-btn--primary" @click="onResumeSafeMode">
           Resume
@@ -99,13 +98,13 @@
 
       <div class="hl-metrics">
         <div class="hl-metric">
-          <span class="t-body-sm hl-sub">ID Storage</span>
+          <span class="t-body-sm hl-sub">SSAID Format</span>
           <span class="t-mono-md hl-val">
-            {{ ssaidStore.abxSupported ? 'Modern Ready' : 'Standard' }}
+            {{ ssaidStore.abxSupported ? 'ABX Ready' : 'XML Standard' }}
           </span>
         </div>
         <div class="hl-metric">
-          <span class="t-body-sm hl-sub">Private App IDs</span>
+          <span class="t-body-sm hl-sub">Android IDs (SSAID)</span>
           <span class="t-mono-md hl-val tabular">
             {{ ssaidStore.targetCount }} set • {{ ssaidStore.appliedCount }} active
           </span>
@@ -113,19 +112,19 @@
       </div>
     </article>
 
-    <!-- 2. Profile Safety Check -->
+    <!-- 2. Config Audit -->
     <article class="hl-card">
       <div class="hl-head">
-        <h3 class="t-title-md hl-title">Profile Safety Check</h3>
+        <h3 class="t-title-md hl-title">Config Audit</h3>
         <span
           class="hl-badge t-label-md"
           :class="auditItems.length === 0 ? 'hl-badge--ok' : 'hl-badge--warn'"
         >
-          {{ auditItems.length === 0 ? 'All Good' : `${auditItems.length} Notice(s)` }}
+          {{ auditItems.length === 0 ? 'Clean' : `${auditItems.length} Warning(s)` }}
         </span>
       </div>
       <p v-if="auditItems.length === 0" class="t-body-sm hl-sub">
-        All your profiles and app settings look clean with no compatibility warnings.
+        All active profiles and per-app configs passed prop-safety checks.
       </p>
       <div v-else class="audit-list">
         <div
@@ -143,10 +142,10 @@
       </div>
     </article>
 
-    <!-- 3. Activity Logs -->
+    <!-- 3. Module Logs -->
     <article class="hl-card">
       <div class="hl-head">
-        <h3 class="t-title-md hl-title">Activity Logs</h3>
+        <h3 class="t-title-md hl-title">Module Logs</h3>
         <div class="m3-connected-group hl-log-actions">
           <button
             type="button"
@@ -169,8 +168,8 @@
       <M3Segmented
         v-model="logSource"
         :options="[
-          { value: 'main', label: 'Identity Engine' },
-          { value: 'guard', label: 'Startup & Stealth' },
+          { value: 'main', label: 'hollowx.log' },
+          { value: 'guard', label: 'bootguard.log' },
         ]"
       />
       <div v-if="logLoading" class="hl-wave-progress">
@@ -224,7 +223,7 @@ const auditItems = computed<AuditRow[]>(() => {
     for (const f of rep.findings) {
       rows.push({
         key: `global-${f.id}`,
-        scope: 'Global Main Profile',
+        scope: 'Global Spoof',
         field: f.field,
         level: f.level,
         message: f.message,
@@ -315,9 +314,9 @@ watch(
 async function onToggleBootGuard(next: boolean) {
   try {
     await ssaidStore.setBootGuard(next)
-    showToast(next ? 'Auto-Recovery enabled' : 'Auto-Recovery disabled')
+    showToast(next ? 'Boot-Guard enabled' : 'Boot-Guard disabled')
   } catch {
-    showToast('Could not update Auto-Recovery', 'error')
+    showToast('Could not update Boot-Guard', 'error')
   }
 }
 
@@ -354,12 +353,15 @@ async function onRetryLoadConfig() {
 <style scoped>
 .hl-card {
   border-radius: var(--md-shape-lg);
-  background: var(--md-surface-container-low);
-  border: 1px solid var(--md-outline-subtle);
-  padding: 18px;
+  background: var(--surface-card);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 
 .hl-head {

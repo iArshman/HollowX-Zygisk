@@ -6,7 +6,14 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { InstalledApp } from '../types'
 import { getAppsInfo, getInstalledApps } from '../utils/ksu'
-import { normalizePackageName } from '../utils/package'
+import {
+  classifyUserProfile,
+  formatUserProfileLabel,
+  normalizePackageName,
+  packageDisplayName,
+  packageInstanceKey,
+  parsePackageUser,
+} from '../utils/package'
 
 interface LoadInstalledAppsOptions {
   includeSystem?: boolean
@@ -41,23 +48,38 @@ export const useAppsStore = defineStore('apps', () => {
     existing: InstalledApp | undefined,
     incoming: InstalledApp
   ): InstalledApp {
+    const displayPkg = packageDisplayName(incoming.packageName)
+    const parsed = parsePackageUser(displayPkg)
+    const userId = incoming.userId ?? existing?.userId ?? parsed.userId
+    const userProfileKind =
+      incoming.userProfileKind ?? existing?.userProfileKind ?? classifyUserProfile(userId)
+    const userProfileLabel =
+      incoming.userProfileLabel ??
+      existing?.userProfileLabel ??
+      formatUserProfileLabel(userProfileKind, userId)
     return {
-      packageName: incoming.packageName,
-      appName: incoming.appName || existing?.appName || incoming.packageName,
+      packageName: displayPkg,
+      appName: incoming.appName || existing?.appName || displayPkg,
       icon: incoming.icon || existing?.icon || '',
       versionName: incoming.versionName || existing?.versionName || '',
       versionCode: incoming.versionCode ?? existing?.versionCode ?? 0,
       installed: incoming.installed ?? existing?.installed,
       isSystem: incoming.isSystem ?? existing?.isSystem,
+      userId,
+      userProfileKind,
+      userProfileLabel,
     }
   }
 
   function upsertInstalledApps(apps: InstalledApp[]) {
     if (apps.length === 0) return
 
-    const appMap = new Map(installedApps.value.map((app) => [app.packageName, app]))
+    const appMap = new Map(
+      installedApps.value.map((app) => [packageInstanceKey(app.packageName), app])
+    )
     for (const app of apps) {
-      appMap.set(app.packageName, mergeInstalledApp(appMap.get(app.packageName), app))
+      const key = packageInstanceKey(app.packageName)
+      appMap.set(key, mergeInstalledApp(appMap.get(key), app))
       resolvedPackages.add(normalizePackageName(app.packageName))
     }
 
@@ -69,7 +91,8 @@ export const useAppsStore = defineStore('apps', () => {
 
     const nextInfo = { ...resolvedPackageInfo.value }
     for (const app of apps) {
-      nextInfo[app.packageName] = mergeInstalledApp(nextInfo[app.packageName], app)
+      const displayPkg = packageDisplayName(app.packageName)
+      nextInfo[displayPkg] = mergeInstalledApp(nextInfo[displayPkg], app)
       resolvedPackages.add(normalizePackageName(app.packageName))
     }
 
